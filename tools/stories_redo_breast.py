@@ -32,9 +32,9 @@ CLEAN = "clean/"; VOICE = "voice/"
 STORIES = [
     dict(shots=[("A.mp4", 0, 4.0, 0), ("B.mp4", 0, 6.5, 330)],
          audio=[("tts", "p1.wav", None, None, 4.6)],
-         head=["7 ЛЕТ НАЗАД ОНА", "СДЕЛАЛА ГРУДЬ.", "НО РЕЗУЛЬТАТ ПЕРЕСТАЛ", "ЕЁ УСТРАИВАТЬ…"],
+         head=["7 ЛЕТ НАЗАД ПАЦИЕНТКА", "СДЕЛАЛА ГРУДЬ.", "НО РЕЗУЛЬТАТ ПЕРЕСТАЛ", "ЕЁ УСТРАИВАТЬ…"],
          lines=[("Моя пациентка уже проходила через увеличение груди в другой клинике.", BOLD),
-                ("Со временем форма изменилась, и она начала задумываться о повторной операции.", THIN)]),
+                ("Со временем форма изменилась, и пациентка начала задумываться о повторной операции.", THIN)]),
     dict(shots=[("C.mp4", 0, 8.0, 0)],
          audio=[("orig", "IMG_3241.MP4", 25.0, 33.0, 0.0)],
          head=["ПОЧЕМУ ТАК", "ПРОИЗОШЛО?"], size=92,
@@ -48,7 +48,7 @@ STORIES = [
          note="Это первые сутки после операции, восстановление ещё впереди."),
     dict(shots=[("F.mp4", 0, 12.1, 0)],
          audio=[("tts", "p4a.wav", None, None, 0.3), ("orig", "IMG_3309.MP4", 130.2, 131.75, 8.0), ("tts", "p4b.wav", None, None, 9.6)],
-         head=[], lines=[], cta=True),
+         head=[], lines=[], bare=True),   # no text on the last story
 ]
 
 
@@ -62,6 +62,8 @@ def wrap(text, f, width):
 
 
 def overlay(st, path):
+    if st.get("bare"):
+        Image.new("RGBA", (W, H), (0, 0, 0, 0)).save(path); return
     sl = Slide(W, H, Image.new("RGBA", (W * S, H * S), (0, 0, 0, 0)))
     for i in range(3):
         cx = X + 6 + i * 24; sl.d.ellipse(((cx - 6) * S, 164 * S, (cx + 6) * S, 176 * S), fill=POWDER + (255,))
@@ -98,13 +100,11 @@ def overlay(st, path):
             y += 14
             for r in nrows: sl.text((X, y), r, fn, POWDER); y += 40
     im = sl.im.resize((W, H), Image.LANCZOS)
-    a = im.split()[3].filter(ImageFilter.GaussianBlur(9)).point(lambda v: int(min(255, v * 2.0) * 0.7))
-    halo = Image.new("RGBA", im.size, DEEP + (0,)); halo.putalpha(a)
     ys = np.arange(H, dtype=np.float32)
     top = np.clip(1 - ys / 820, 0, 1) ** 1.4 * (0.6 if st["head"] else 0.25)
     bot = np.clip((ys - 900) / (1600 - 900), 0, 1) ** 1.1 * 0.82
     arr = np.zeros((H, W, 4), np.uint8); arr[..., :3] = DEEP; arr[..., 3] = (np.maximum(top, bot) * 255)[:, None]
-    base = Image.fromarray(arr, "RGBA"); base.alpha_composite(halo); base.alpha_composite(im)
+    base = Image.fromarray(arr, "RGBA"); base.alpha_composite(im)   # no dark outline under the type
     base.save(path)
 
 

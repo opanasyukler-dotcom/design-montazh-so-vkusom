@@ -5,7 +5,7 @@ frame with OpenCV's CSRT tracker; when the tracker loses an object its last box 
 For a seated talking-head shot, kind 'face_auto' uses the Haar face detector on every frame (smoothed).
 
 usage (from python): clean(src, start, end, objects, out, sticker_png)
-objects: list of (kind, cx, cy, w, h) with kind in face | face_auto | nipple | nipple_blue | groin
+objects: list of (kind, cx, cy, w, h) with kind in face | face_auto | face_keys | face_static | nipple | nipple_keys | nipple_blue | blue_all | groin
 (nipple_blue follows the dark-blue stickers the patient already wears, found by colour on every frame)
 """
 import subprocess
@@ -70,6 +70,8 @@ def clean(src, a, b, objects, out, sticker):
         return sorted(c, key=lambda v: -v[0])[:3]
     trackers, boxes = [], []
     for kind, cx, cy, bw, bh in objects:
+        if kind == "face_keys":     # cx = hand-marked face centres (t, x, y), bw x bh = face oval size: smooth, no jumps
+            boxes.append([0, 0, int(bw), int(bh)]); trackers.append(None); continue
         if kind == "nipple_keys":   # cx = list of (t from clip start, x, y) keyframes marked by hand, bw = sticker size
             boxes.append([0, 0, int(bw), int(bw)]); trackers.append(None); continue
         box = (int(cx - bw / 2), int(cy - bh / 2), int(bw), int(bh)); boxes.append(list(box))
@@ -80,6 +82,11 @@ def clean(src, a, b, objects, out, sticker):
     while ok and n < int((b - a) * fps):
         for i, (kind, *_s) in enumerate(objects):
             if kind == "face_static": continue           # fixed safety zone over the area the head moves in
+            if kind == "face_keys":
+                keys = objects[i][1]; t = n / fps; fw, fh = objects[i][3], objects[i][4]
+                x_ = np.interp(t, [k[0] for k in keys], [k[1] for k in keys]); y_ = np.interp(t, [k[0] for k in keys], [k[2] for k in keys])
+                boxes[i] = [int(x_ - fw / 2), int(y_ - fh / 2), fw, fh]
+                continue
             if kind == "nipple_keys":
                 keys = objects[i][1]; t = n / fps
                 x_ = np.interp(t, [k[0] for k in keys], [k[1] for k in keys]); y_ = np.interp(t, [k[0] for k in keys], [k[2] for k in keys])
@@ -123,7 +130,9 @@ def clean(src, a, b, objects, out, sticker):
                 for cx, cy, d_ in boxes[i]: put_sticker(fr, cx, cy, max(d_, 30) * 1.45, cache, sticker)
                 continue
             x, y, ww, hh = boxes[i]; cx, cy = x + ww / 2, y + hh / 2
-            if kind == "face_static":
+            if kind == "face_keys":
+                blur_ellipse(fr, cx, cy, ww / 2, hh / 2, pixel=True)
+            elif kind == "face_static":
                 blur_ellipse(fr, cx, cy, ww / 2, hh / 2, pixel=True)
             elif kind in ("face", "face_auto"):
                 blur_ellipse(fr, cx, cy - hh * 0.05, ww * 0.95, hh * 0.95, pixel=True)
