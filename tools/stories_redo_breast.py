@@ -4,7 +4,8 @@ Same look as the stories 'Хочу увеличить грудь…': three powd
 thin lines, static text straight on the footage with a soft dark halo and light gradients.
 Every shot keeps its own synced sound; quotes were located with Whisper (sherpa-onnx), cuts sit in pauses.
 
-usage: python3 stories_redo_breast.py SRC_DIR OUT_DIR [story numbers...]
+usage: python3 stories_redo_breast.py WORK_DIR OUT_DIR [story numbers...]
+WORK_DIR holds the source videos, clean/ (anonymised clips) and voice/ (synthesised patient lines)
 """
 import os, sys, subprocess, tempfile
 import numpy as np
@@ -14,7 +15,7 @@ SRC, OUT = sys.argv[1:3]
 ONLY = {int(a) for a in sys.argv[3:]}
 TMP = tempfile.mkdtemp()
 first = os.path.join(TMP, "f.png")
-subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", "1", "-i", os.path.join(SRC, "IMG_3309.MP4"), "-frames:v", "1", first], check=True)
+subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", "1", "-i", os.path.join(SRC, "clean", "F.mp4"), "-frames:v", "1", first], check=True)
 sys.argv = [sys.argv[0], first, TMP]
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from surgeon_style import Slide, mont, POWDER, NAVY, DEEP, WHITE, S  # noqa: E402
@@ -23,21 +24,30 @@ W, H, FPS, X = 1080, 1920, 30, 78
 BOLD, THIN = 700, 300
 
 # shots: (file, from, to, keep sound, push_down px) — push_down moves the frame down so a face clears the headline
+# Anonymised version: video comes from the cleaned clips (face blurred, nipples under the brand sticker,
+# groin blurred — tools/anonymize_clip.py); the patient's own voice is removed and her lines are re-voiced
+# with a soft synthetic female voice (Piper ru_RU-irina). The surgeon's voice stays original.
+# shots: (clean clip, from, to, push_down px)   audio: (kind, file, from, to, place at s)
+CLEAN = "clean/"; VOICE = "voice/"
 STORIES = [
-    dict(shots=[("IMG_3239a.MP4", 15.0, 19.0, False, 0), ("IMG_3309.MP4", 72.8, 79.3, True, 330)],
+    dict(shots=[("A.mp4", 0, 4.0, 0), ("B.mp4", 0, 6.5, 330)],
+         audio=[("tts", "p1.wav", None, None, 4.6)],
          head=["7 ЛЕТ НАЗАД ОНА", "СДЕЛАЛА ГРУДЬ.", "НО РЕЗУЛЬТАТ ПЕРЕСТАЛ", "ЕЁ УСТРАИВАТЬ…"],
          lines=[("Моя пациентка уже проходила через увеличение груди в другой клинике.", BOLD),
                 ("Со временем форма изменилась, и она начала задумываться о повторной операции.", THIN)]),
-    dict(shots=[("IMG_3241.MP4", 25.0, 33.0, True, 0)],
+    dict(shots=[("C.mp4", 0, 8.0, 0)],
+         audio=[("orig", "IMG_3241.MP4", 25.0, 33.0, 0.0)],
          head=["ПОЧЕМУ ТАК", "ПРОИЗОШЛО?"], size=92,
          lines=[("Имплант располагается выше, а собственные ткани груди опустились.", BOLD),
                 ("Также после предыдущей операции осталось очень короткое расстояние от ареолы до подгрудной складки.", THIN),
                 ("Поэтому повторная коррекция требовала особенно тщательного планирования.", THIN)]),
-    dict(shots=[("IMG_3281.MP4", 28.3, 35.1, True, 0), ("IMG_3281.MP4", 81.55, 82.9, True, 0)],
+    dict(shots=[("D.mp4", 0, 3.2, 0), ("E.mp4", 0, 5.2, 0)],
+         audio=[("orig", "IMG_3281.MP4", 28.3, 35.1, 0.0), ("tts", "p3.wav", None, None, 6.72)],
          head=["А ВОТ И ПЕРВЫЙ", "РЕЗУЛЬТАТ"], size=92,
          lines=[("Выполнили повторную подтяжку груди, замену имплантов и абдоминопластику.", BOLD)],
          note="Это первые сутки после операции, восстановление ещё впереди."),
-    dict(shots=[("IMG_3309.MP4", 123.9, 134.3, True, 0)],
+    dict(shots=[("F.mp4", 0, 12.1, 0)],
+         audio=[("tts", "p4a.wav", None, None, 0.3), ("orig", "IMG_3309.MP4", 130.2, 131.75, 8.0), ("tts", "p4b.wav", None, None, 9.6)],
          head=[], lines=[], cta=True),
 ]
 
@@ -98,37 +108,46 @@ def overlay(st, path):
     base.save(path)
 
 
-def shot(fn, a, b, sound, push, path):
+def shot(fn, a, b, push, path):
     d = b - a
     if push:
         vf = (f"[0:v]scale={W}:{H}:flags=lanczos,split[p][q];[q]crop={W}:{push}:0:0,scale={W}:{push},gblur=sigma=40,"
               f"eq=brightness=-0.15[top];[p]pad={W}:{H + push}:0:{push}[pp];[pp][top]overlay=0:0,crop={W}:{H}:0:0,fps={FPS},setsar=1[v]")
     else:
         vf = f"[0:v]scale={W}:{H}:flags=lanczos,fps={FPS},setsar=1[v]"
-    args = ["ffmpeg", "-v", "error", "-y", "-ss", f"{a}", "-t", f"{d}", "-i", os.path.join(SRC, fn)]
-    if sound:
-        af = f"[0:a]afade=in:d=0.05,afade=out:st={d - 0.1}:d=0.1,aresample=48000,aformat=channel_layouts=stereo[a]"
-    else:
-        args += ["-f", "lavfi", "-t", f"{d}", "-i", "anullsrc=r=48000:cl=stereo"]; af = "[1:a]anull[a]"
-    subprocess.run(args + ["-filter_complex", vf + ";" + af, "-map", "[v]", "-map", "[a]", "-t", f"{d}",
-                           "-c:v", "libx264", "-crf", "15", "-preset", "fast", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", path],
-                   check=True)
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", f"{a}", "-t", f"{d}", "-i", os.path.join(SRC, CLEAN, fn),
+                    "-filter_complex", vf, "-map", "[v]", "-an", "-t", f"{d}", "-c:v", "libx264", "-crf", "15", "-preset", "fast",
+                    "-pix_fmt", "yuv420p", path], check=True)
+    return d
 
 
 def render(n, st):
-    parts = []
-    for j, s in enumerate(st["shots"]):
-        p = os.path.join(TMP, f"s{n}_{j}.mp4"); shot(*s, p); parts.append(p)
+    parts, dur = [], 0.0
+    for j, s_ in enumerate(st["shots"]):
+        p = os.path.join(TMP, f"s{n}_{j}.mp4"); dur += shot(*s_, p); parts.append(p)
     ov = os.path.join(TMP, f"ov{n}.png"); overlay(st, ov)
-    k = len(parts)
-    fc = "".join(f"[{i}:v][{i}:a]" for i in range(k)) + f"concat=n={k}:v=1:a=1[cv][a];[cv][{k}:v]overlay=0:0:shortest=1,format=yuv420p[v]"
+    k = len(parts); ins = sum((["-i", p] for p in parts), []) + ["-loop", "1", "-i", ov]
+    fc = "".join(f"[{i}:v]" for i in range(k)) + f"concat=n={k}:v=1:a=0[cv];[cv][{k}:v]overlay=0:0:shortest=1,format=yuv420p[v];"
+    labels = []
+    for j, (kind, f, a, b, at) in enumerate(st["audio"]):
+        idx = k + 1 + j
+        if kind == "orig":
+            ins += ["-ss", f"{a}", "-t", f"{b - a}", "-i", os.path.join(SRC, f)]
+            chain = f"[{idx}:a]afade=in:d=0.05,afade=out:st={b - a - 0.1}:d=0.1"
+        else:   # synthetic patient voice: soft, warm, a little air around it
+            ins += ["-i", os.path.join(SRC, VOICE, f)]
+            chain = (f"[{idx}:a]aresample=48000,highpass=f=90,lowpass=f=8500,equalizer=f=3000:t=q:w=1:g=-2,"
+                     f"aecho=0.8:0.5:40:0.12,volume=1.6")
+        fc += chain + f",aresample=48000,aformat=channel_layouts=stereo,adelay={int(at * 1000)}|{int(at * 1000)}[a{j}];"
+        labels.append(f"[a{j}]")
+    fc += "".join(labels) + f"amix=inputs={len(labels)}:normalize=0:duration=longest,apad,atrim=duration={dur}[a]"
     out = os.path.join(OUT, f"{n:02d}.mp4")
-    subprocess.run(["ffmpeg", "-v", "error", "-y"] + sum((["-i", p] for p in parts), []) + ["-loop", "1", "-i", ov,
-                    "-filter_complex", fc, "-map", "[v]", "-map", "[a]", "-r", str(FPS), "-c:v", "libx264", "-crf", "17",
-                    "-preset", "medium", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", out], check=True)
+    subprocess.run(["ffmpeg", "-v", "error", "-y"] + ins + ["-filter_complex", fc, "-map", "[v]", "-map", "[a]", "-t", f"{dur}",
+                    "-r", str(FPS), "-c:v", "libx264", "-crf", "17", "-preset", "medium", "-c:a", "aac", "-b:a", "192k",
+                    "-movflags", "+faststart", out], check=True)
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-sseof", "-0.5", "-i", out, "-frames:v", "1", "-q:v", "2",
                     os.path.join(OUT, f"{n:02d}_last.jpg")], check=True)
-    print("done", n, flush=True)
+    print("done", n, round(dur, 2), flush=True)
 
 
 if __name__ == "__main__":
