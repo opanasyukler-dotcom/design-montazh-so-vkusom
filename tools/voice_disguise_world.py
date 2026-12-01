@@ -3,8 +3,8 @@ phrases only, pitch lowered and the vocal-tract (formant) envelope warped, so ti
 import subprocess, numpy as np, pyworld as pw
 SR = 48000
 SEGS = [(0.0, 2.2), (2.95, 3.45), (13.55, 15.05), (35.2, 38.25), (40.3, 43.45)]
-PITCH = 0.86      # ~ -2.6 semitones (a stronger drop made the voice rough)
-FORMANT = 0.88    # envelope stretched down: a different vocal tract
+PITCH = 1.22      # ~ +3.4 semitones: a lighter, higher voice (lowering gave a rasp)
+FORMANT = 1.12    # shorter vocal tract: a different, younger timbre
 x = np.frombuffer(subprocess.run(["ffmpeg","-v","error","-i","target.mp4","-ac","1","-ar",str(SR),"-f","f64le","-"],capture_output=True).stdout,np.float64).copy()
 out = x.copy()
 for a, b in SEGS:
