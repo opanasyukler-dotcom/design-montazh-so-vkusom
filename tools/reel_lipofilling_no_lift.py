@@ -450,14 +450,15 @@ def click():
 
 
 # ---------------- voice: the patient and the surgeon, whole sentences
-VO = [("A", "IMG_1723", [(29.96, 31.20)]),                          # не хочу ни надрезов
-      ("B", "IMG_1723", [(25.92, 29.30)]),                          # нужна подтяжка для хорошего результата. тоже не хотите?
-      ("B2", "IMG_1723", [(29.96, 31.20)]),                         # не хочу ни надрезов
-      ("C", "IMG_1729", [(13.78, 17.45)]),                          # она у вас очень стройная. это и галифе, и внутренние бёдра, и колени
+VO = [("A", "IMG_1723", [(4.36, 14.72)]),                          # ну, я была 62, потом 57, и потом вернулась 61, а вернулась не сюда, ушла грудь. она как ушла, она не пришла
+      ("B", "IMG_1723", [(23.86, 29.30)]),                          # про подтяжку говорила, да? да. по идее нужна подтяжка для хорошего результата. тоже не хотите?
+      ("B2", "IMG_1723", [(29.96, 31.22), (33.04, 34.10)]),         # не хочу ни надрезов. — имейте полное право
+      ("C", "IMG_1729", [(9.10, 20.40)]),                           # забираем жир со всех жировых ловушек… она очень стройная. это и галифе, и внутренние бёдра, и колени, и будем вводить в область груди
       ("D", "IMG_1771", [(1.80, 5.90)]),                            # закончили мы операцию, получили достаточно хороший объём
-      ("E", "IMG_1794", [(20.20, 24.44)])]                          # по 250, с одной стороны, 280 с другой
-GAP = {"B": 1.9, "B2": 0.35, "C": 0.45, "D": 0.45, "E": 0.45}
-SEG = []; _t = 0.9
+      ("D2", "IMG_1771", [(9.36, 23.20)]),                          # но здесь, честно говоря, операция требовала подтяжку… поэтому исправили грудь только с помощью липофилинга
+      ("E", "IMG_1794", [(20.20, 24.44), (26.22, 31.46), (32.48, 34.28)])]   # по 250 … 280; мы набрали больше, чем предполагали … 400 с лишним было жира; у вас галифе просто идеально
+GAP = {"B": 0.45, "B2": 0.35, "C": 0.5, "D": 0.5, "D2": 3.2, "E": 0.5}       # D2: a clean look at the result on the table before her words go on
+SEG = []; _t = 0.1
 for _b, _s, _parts in VO:
     if SEG: _t += GAP[_b]
     _d = sum(o - a for a, o in _parts); SEG.append((_b, _s, _parts, _t, _d)); _t += _d
@@ -476,10 +477,10 @@ def Sr(b, t):
         if u <= acc + o - a: return a + u - acc
         acc += o - a
     return parts[-1][1] + u - acc
-T_A2 = 2.2                                                                   # the hook: the ДО photo, then the ДО video
-T_S = {b: vstart(b) - 0.12 for b, *_ in VO}; T_S["A"] = 0.0; T_S["B"] = vstart("B") - 0.3          # the hook holds ~4 s
-T_CMP = vend("E") + 0.5; CMP_D = 2.1; T_FIN = T_CMP + 3 * CMP_D; T_Z = T_FIN + 3.6; DUR = T_Z + 2.4
-V = {k: Src(os.path.join(WORK, f"{k}.mp4")) for k in ("IMG_1721", "IMG_1723", "IMG_1729", "IMG_1771", "IMG_1772", "IMG_1794")}
+T_S = {b: vstart(b) - 0.12 for b, *_ in VO}; T_S["A"] = 0.0
+T_CMP = vend("E") + 0.5; CMP_D = 2.3; T_FIN = T_CMP + 3 * CMP_D; T_Z = T_FIN + 3.8; DUR = T_Z + 2.4
+V = {k: Src(os.path.join(WORK, f"{k}.mp4")) for k in ("IMG_1729", "IMG_1771", "IMG_1772")}
+V["IMG_1723"] = Src(os.path.join(WORK, "IMG_1723c.mp4")); V["IMG_1794"] = Src(os.path.join(WORK, "IMG_1794c.mp4"))   # privacy pass: tools/censor_clips.py
 def photo(n): return cv2.imread(os.path.join(WORK, f"{n}.jpg"))[..., ::-1].copy()
 DO_F = photo("IMG_1708")
 COLS = {a: cv2.imread(os.path.join(WORK, f"col_{a}.png"))[..., ::-1].copy() for a in ("front", "34", "side")}
@@ -487,14 +488,18 @@ def clip(k, st, z=1.0, fx=0.5, fy=0.5): return full(V[k].at(st), fx, fy, z)
 def synced(k, b, t, z=1.0, fx=0.5, fy=0.5): return clip(k, Sr(b, t), z, fx, fy)
 
 # ---------------- captions
-FIX = {"ни": "ни", "объем,": "объём,", "внутренние": "внутренние", "бёдра,": "бёдра,"}
-KEY = {"надрезов,", "надрезов.", "подтяжка", "результата.", "стройная.", "галифе,", "бёдра,", "колени,", "хороший", "объём,", "250,", "280,"}
+FIX = {"объем,": "объём,", "объем": "объём", "бедра,": "бёдра,", "бёдра,": "бёдра,", "Синчок": "Синячок"}
+KEY = {"грудь.", "ушла,", "пришла.", "подтяжка", "результата.", "надрезов.", "право.", "стройная.", "галифе,", "бёдра,", "колени,", "груди.", "хороший", "объём,", "подтяжку,",
+       "рубцов,", "липофилинга.", "250", "280", "400", "идеально."}
 _W = {k: [(FIX.get(w, w), a, e) for w, a, e in eval(open(os.path.join(SRC, f"tr_{k}.txt")).read().replace("np.float64", ""))] for k in ("IMG_1723", "IMG_1729", "IMG_1771", "IMG_1794")}
-_W["IMG_1723"] = [x for x in _W["IMG_1723"] if not (25.0 <= x[1] < 32.5)] + [("Нужна", 25.94, 26.24), ("подтяжка", 26.24, 26.86), ("для", 26.86, 27.14), ("хорошего", 27.14, 27.54),
-    ("результата.", 27.54, 28.44), ("Тоже", 28.52, 28.72), ("не", 28.72, 28.92), ("хотите?", 28.92, 29.26), ("Не", 29.96, 30.12), ("хочу", 30.12, 30.40), ("ни", 30.40, 30.62), ("надрезов.", 30.62, 31.18)]
-_W["IMG_1729"] = [(("Она" if w == "она" and 13.7 < a < 13.9 else w), a, e) for w, a, e in _W["IMG_1729"]]
+_W["IMG_1723"] = [x for x in _W["IMG_1723"] if not (23.5 <= x[1] < 34.5)] + [("Про", 23.86, 24.02), ("подтяжку", 24.02, 24.54), ("говорила,", 24.54, 25.0), ("да?", 25.1, 25.22), ("Да.", 25.26, 25.5),
+    ("По", 25.5, 25.66), ("идее", 25.66, 25.94), ("нужна", 25.94, 26.24), ("подтяжка", 26.24, 26.86), ("для", 26.86, 27.14), ("хорошего", 27.14, 27.54), ("результата.", 27.54, 28.44),
+    ("Тоже", 28.52, 28.72), ("не", 28.72, 28.92), ("хотите?", 28.92, 29.26), ("Не", 29.96, 30.12), ("хочу", 30.12, 30.40), ("ни", 30.40, 30.62), ("надрезов.", 30.62, 31.18),
+    ("Имейте", 33.06, 33.52), ("полное", 33.52, 33.80), ("право.", 33.80, 34.06)]
+_W["IMG_1723"] = [(("вернулась" if w == "вернулась" else w), a, e) for w, a, e in _W["IMG_1723"] if not (w == "а" and 11.2 < a < 11.6)]
 _W["IMG_1794"] = [x for x in _W["IMG_1794"] if not (19.5 <= x[1] < 24.6)] + [("По", 20.20, 20.54), ("250", 20.54, 21.48), ("с", 21.78, 22.08), ("одной", 22.08, 22.20), ("стороны,", 22.20, 22.66),
     ("280", 22.66, 23.84), ("с", 23.96, 24.10), ("другой.", 24.10, 24.44)]
+_W["IMG_1729"] = [(("Она" if w == "она" and 13.7 < a < 13.9 else w), a, e) for w, a, e in _W["IMG_1729"]]
 
 def _words():
     out = []
@@ -580,84 +585,106 @@ def counter_card(fr, t, t0, cx, cy, top_txt, vals, step=0.22, col=PINK, t1=1e9):
         k = min(len(vals) - 1, int((t - t0 - 0.1) / step)) if t > t0 + 0.1 else 0
         text_c(fr, vals[k], cx, cy + 18, bebas(110), col); text_c(fr, top_txt, cx, cy - 72, mont(24, 500), WHITE)
 
-# A — the hook: her breasts ДО up close (photo, then the video); «не хочу ни надрезов»
-HA = low(Drop(["МНЕ РЕКОМЕНДОВАЛИ ПОДТЯЖКУ.", "*НО Я НЕ ХОЧУ РУБЦЫ*"], 84, LX, 0, maxw=920))
-def s_a(t):
-    if t < T_A2: fr = dark(full(DO_F, 0.5, 0.27, lerp(2.0, 1.85, eo(t / T_A2))))
-    else: fr = dark(flash(clip("IMG_1721", 19.0 + (t - T_A2), lerp(1.7, 1.6, eo((t - T_A2) / 2.0)), 0.5, 0.45), t - T_A2))
-    chip(fr, "ДО", LX, 262, cl(t / 0.3)); HA.draw(fr, t, 0.05, T_S["B"] - 0.3)
-    tn = Rs("A", 30.62)
-    if t > tn: strike_pill(fr, "надрезы", LX, 420, cl((t - tn) / 1.2))
-    return fr
 def strike_pill(fr, txt, x, y, p):
     label(fr, txt, x, y, min(1, p * 3), 30); a = alpha_img(txt, mont(30, 400)); q = eio((p - 0.5) / 0.35)
     if q > 0: path_draw(fr, [(x + 16, y + 2), (x + 30 + a.shape[1], y - 2)], q, PINK, 5)
-# B — the marking: «нужна подтяжка… тоже не хотите?» «не хочу ни надрезов»
+# A — opens on the surgeon with the patient at the marking: her story (62 → 57 → 61 kg, the breast went and didn't come back)
+HA = low(Drop(["ЕСЛИ Я НЕ ХОЧУ РУБЦЫ,", "ТО МНЕ НЕВОЗМОЖНО ДОБИТЬСЯ", "*ГРУДИ МОЕЙ МЕЧТЫ?*"], 76, LX, 0, maxw=920))
+def s_a(t):
+    fr = dark(synced("IMG_1723", "A", t, 1.0, 0.5, 0.45)); HA.draw(fr, t, 0.05)
+    for w0, v in ((5.76, "62"), (7.06, "57"), (9.28, "61")):
+        pass
+    tk = Rs("A", 5.76)
+    if tk < t < vend("A") + 0.2:
+        k = 0 if t < Rs("A", 7.06) else (1 if t < Rs("A", 9.28) else 2); v = ("62", "57", "61")[k]
+        s_ = 0.82 * eback((t - tk) / 0.35) * (1 - eio((t - vend("A") + 0.1) / 0.3)); navy_card(fr, 830, 450, 150, 110, s_)
+        if s_ > 0.6: text_c(fr, v, 810, 470, bebas(110), PINK); text_c(fr, "КГ", 920, 500, mont(26, 500), WHITE)
+    tg = Rs("A", 12.16)                                                    # «ушла грудь»
+    if t > tg: label(fr, "ушла грудь", LX, 330, eo((t - tg) / 0.3), 30)
+    return fr
+# B — «нужна подтяжка… тоже не хотите?» «не хочу ни надрезов» «имейте полное право»
 HB = low(Drop(["ПОЭТОМУ МЫ ОБСУДИЛИ", "*ДРУГОЙ ВАРИАНТ*"], 92, LX, 0, maxw=920)); TB = None
 def s_b(t):
     global TB
-    b = "B" if t < T_S["B2"] else "B2"; fr = dark(synced("IMG_1723", b, t, lerp(1.05, 1.12, eo((t - T_S["B"]) / 5.0)), 0.45, 0.42))
+    b = "B" if t < T_S["B2"] else "B2"; fr = dark(synced("IMG_1723", b, t, lerp(1.05, 1.12, eo((t - T_S["B"]) / 6.0)), 0.45, 0.42))
     tl = Rs("B", 26.24)
-    if t > tl: strike_pill(fr, "подтяжка", LX, 330, cl((t - Rs("B2", 30.62)) / 1.2) if t > Rs("B2", 30.62) else 0.34 * min(1, (t - tl) / 0.3) * 3 / 3)
-    if t > vend("B2") - 0.2:
-        HB.draw(fr, t, vend("B2") - 0.2); TB = TB or small(HB, ["увеличение груди собственным жиром"]); TB.draw(fr, t, vend("B2") + 0.2)
+    if t > tl: strike_pill(fr, "подтяжка", LX, 330, cl((t - Rs("B2", 30.62)) / 1.2) if t > Rs("B2", 30.62) else 0.34)
+    tn = Rs("B2", 30.62)
+    if t > tn: strike_pill(fr, "надрезы", LX, 400, cl((t - tn) / 1.2))
+    if t > Rs("B2", 33.06):
+        HB.draw(fr, t, Rs("B2", 33.06)); TB = TB or small(HB, ["увеличение груди собственным жиром"]); TB.draw(fr, t, Rs("B2", 33.5))
     return fr
-# C — the donor zones on a slim patient: galifé, inner thighs, knees (the marking of the legs)
+# C — the donor zones on a slim patient
 HC = low(Drop(["А ГДЕ ВЗЯТЬ ЖИР,", "*ЕСЛИ ПАЦИЕНТКА СТРОЙНАЯ?*"], 84, LX, 0, maxw=920))
 ZN = [(15.54, "галифе"), (16.06, "внутренние бёдра"), (17.18, "колени")]
 def s_c(t):
     tk = Rs("C", 15.28)
-    if t < tk: fr = dark(synced("IMG_1729", "C", t, lerp(1.1, 1.0, eo((t - T_S["C"]) / 2.0)), 0.5, 0.5))
-    else: fr = dark(flash(clip("IMG_1723", 61.0 + (t - tk) * 1.4, 1.15, 0.45, 0.55), t - tk))       # the surgeon marking her thighs and knees
+    if t < tk: fr = dark(synced("IMG_1729", "C", t, lerp(1.1, 1.0, eo((t - T_S["C"]) / 3.0)), 0.5, 0.5))
+    else: fr = dark(flash(clip("IMG_1723", 61.0 + (t - tk) * 1.2, 1.15, 0.45, 0.55), t - tk))
     HC.draw(fr, t, T_S["C"] + 0.05)
     for k, (w0, lab) in enumerate(ZN):
         u = t - Rs("C", w0)
         if u > 0: label(fr, lab, LX, 330 + k * 66, eo(u / 0.3), 28)
     return fr
-# D — the OR: «закончили… хороший объём»; then the result on the table
+# D — the OR: «хороший объём»; then the result on the table — the title shows, then leaves the picture clean; then her words on
 HD = low(Drop(["ЛИПОФИЛИНГ ГРУДИ", "*БЕЗ ПОДТЯЖКИ*"], 100, LX, 0, maxw=920)); TD = None
 def s_d(t):
     global TD
-    tm = Rs("D", 3.72)
-    if t < tm: fr = dark(synced("IMG_1771", "D", t, lerp(1.05, 1.12, eo((t - T_S["D"]) / 2.0)), 0.5, 0.45))
-    else: fr = dark(flash(clip("IMG_1772", 2.0 + (t - tm), 1.0, 0.5, 0.5), t - tm))
-    HD.draw(fr, t, T_S["D"] + 0.05); TD = TD or small(HD, ["добавили объём собственной жировой тканью"]); TD.draw(fr, t, T_S["D"] + 0.6)
-    tv = Rs("D", 5.54)
-    for k, (x, y) in enumerate(((860, 560), (240, 620), (780, 800))): sparkle(fr, x, y, 34, t, tv + 0.15 * k)
+    tm = vend("D") + 0.15; tb = T_S["D2"]
+    if t < tm: fr = dark(synced("IMG_1771", "D", t, lerp(1.05, 1.12, eo((t - T_S["D"]) / 3.0)), 0.5, 0.45))
+    elif t < tb: fr = flash(clip("IMG_1772", 1.0 + (t - tm), lerp(1.0, 1.06, eo((t - tm) / 3.2)), 0.5, 0.5), t - tm)   # the result, clean (no gradient)
+    else: fr = dark(flash(synced("IMG_1771", "D2", t, lerp(1.05, 1.1, eo((t - tb) / 8.0)), 0.5, 0.45), t - tb))
+    if t < tm + 1.2:
+        HD.draw(fr, t, T_S["D"] + 0.05, tm + 0.9); TD = TD or small(HD, ["добавили объём собственной жировой тканью"])
+        if t < tm + 0.9: TD.draw(fr, t, T_S["D"] + 0.6)
+    if t >= tb:
+        for k, (w0, lab) in enumerate(((11.84, "требовалась подтяжка"), (17.48, "без рубцов"), (22.44, "только липофилинг"))):
+            u = t - Rs("D2", w0)
+            if u > 0: (strike_pill(fr, lab, LX, 330, cl(u / 1.2)) if k == 0 else label(fr, lab, LX, 330 + k * 66, eo(u / 0.3), 28))
     return fr
-# E — the first dressing: «по 250 … 280»; the numbers count up on two cards
+# E — the first examination: 250 / 280 ml, 400+ of fat collected, the galifé was ideal
 HE = low(Drop(["*250 И 280 МЛ*"], 120, LX, 0, maxw=920)); TE = None
 def s_e(t):
     global TE
-    fr = dark(synced("IMG_1794", "E", t, lerp(1.85, 1.75, eo((t - T_S["E"]) / 4.0)), 0.83, 0.62))     # her chest, the face off the top
+    fr = dark(synced("IMG_1794", "E", t, lerp(1.3, 1.22, eo((t - T_S["E"]) / 8.0)), 0.72, 0.52))
     for j, (w0, val, cx) in enumerate(((20.54, 250, 330), (22.66, 280, 750))):
         u = t - Rs("E", w0)
-        if u > 0:
+        if u > 0 and t < Rs("E", 26.22):
             s_ = 0.82 * eback(u / 0.35); navy_card(fr, cx, 470, 170, 105, s_)
             if s_ > 0.6: text_c(fr, str(int(val * eo(u / 0.6))), cx, 480, bebas(110), PINK); text_c(fr, "МЛ", cx, 555, mont(24, 500), WHITE)
-    HE.draw(fr, t, Rs("E", 22.66)); TE = TE or small(HE, ["объём введённой жировой ткани в каждую грудь"]); TE.draw(fr, t, Rs("E", 23.0))
+    tf = Rs("E", 29.98)                                                    # «400 с лишним было жира»
+    if t > tf:
+        s_ = 0.82 * eback((t - tf) / 0.35); navy_card(fr, 540, 470, 210, 105, s_)
+        if s_ > 0.6: text_c(fr, f"{int(400 * eo((t - tf) / 0.6))}+ МЛ", 540, 480, bebas(100), PINK); text_c(fr, "ЖИРА СОБРАЛИ", 540, 555, mont(22, 500), WHITE)
+    HE.draw(fr, t, Rs("E", 22.66), Rs("E", 26.0)); TE = TE or small(HE, ["объём введённой жировой ткани в каждую грудь"])
+    if t < Rs("E", 26.0): TE.draw(fr, t, Rs("E", 23.0))
     return fr
-# F — three ПОСЛЕ (top) / ДО (bottom) comparisons; no darkening, a shadow under the letters only
-HF = Drop(["ДОБАВИЛИ НАПОЛНЕННОСТЬ", "*БЕЗ ИМПЛАНТОВ И ПОДТЯЖКИ*"], 72, LX, 0, maxw=920)
-def text_shadow(fr, hd, t, t0):
-    m = np.zeros((H, W, 3), np.float32); hd.draw(m, t, t0); a = cv2.GaussianBlur(m[..., 0], (0, 0), 9) * 1.6; shade(fr, np.clip(a, 0, 0.75)[..., None], BLK)
+# F — three ПОСЛЕ (top) / ДО (bottom) comparisons; the text in the middle, on the divider, off both chests
+HF = Drop(["ДОБАВИЛИ НАПОЛНЕННОСТЬ", "*БЕЗ ИМПЛАНТОВ И ПОДТЯЖКИ*"], 64, LX, 0, maxw=920)
+TM = Track(["результат спустя 1 месяц после операции"], 28, 540, 0, 300, center=True)
+def text_shadow(fr, hd, t, t0, t1=1e9):
+    m = np.zeros((H, W, 3), np.float32); hd.draw(m, t, t0, t1); a = cv2.GaussianBlur(m[..., 0], (0, 0), 9) * 1.6; shade(fr, np.clip(a, 0, 0.8)[..., None], BLK)
+def center_drop(hd):
+    """centre each line of a headline on the frame"""
+    mw = max(w for _, w in hd.rows); hd.rows = [([(a_, c_, dx + (mw - w) / 2) for a_, c_, dx in g], w) for g, w in hd.rows]; hd.x = W / 2 - mw / 2; return hd
+center_drop(HF)
+def mid_text(fr, hd, t, t0):
+    hd.y = 950 - hd.h; text_shadow(fr, hd, t, t0); hd.draw(fr, t, t0)
+    TM.y = 1000 + TM.top; text_shadow(fr, TM, t, t0 + 0.4); TM.draw(fr, t, t0 + 0.4)
 CMP = ("front", "34", "side")
 def s_cmp(t):
     u = t - T_CMP; k = min(2, int(u / CMP_D)); v = u - k * CMP_D; fr = COLS[CMP[k]].astype(np.float32) / 255
     if k and v < 0.25: q = eio(v / 0.25); fr = (COLS[CMP[k - 1]].astype(np.float32) / 255) * (1 - q) + fr * q
-    fr = fr.copy(); chip(fr, "ПОСЛЕ", LX, 262); chip(fr, "ДО", LX, 1000)
-    HF.y = 1336 - HF.h; text_shadow(fr, HF, t, T_CMP + 0.2); HF.draw(fr, t, T_CMP + 0.2); return fr
-# G — the finale over the front comparison: the question
-HG = Drop(["А ЕСЛИ Я ТОЖЕ НЕ ХОЧУ", "*НИ ИМПЛАНТЫ, НИ ПОДТЯЖКУ?*"], 76, LX, 0, maxw=920)
-TG = Track(["на консультации обсудим, какой результат", "можно получить с помощью липофилинга"], 28, LX, 0, 300)
+    fr = fr.copy(); chip(fr, "ПОСЛЕ", LX, 262); chip(fr, "ДО", LX, 1090); mid_text(fr, HF, t, T_CMP + 0.2); return fr
+# G — the finale question over the front comparison, in the middle
+HG = center_drop(Drop(["А ЕСЛИ Я ТОЖЕ НЕ ХОЧУ", "*НИ ИМПЛАНТЫ, НИ ПОДТЯЖКУ?*"], 64, LX, 0, maxw=920))
 def s_fin(t):
-    fr = COLS["front"].astype(np.float32).copy() / 255; chip(fr, "ПОСЛЕ", LX, 262); chip(fr, "ДО", LX, 1000)
-    HG.y = 1290 - HG.h; text_shadow(fr, HG, t, T_FIN + 0.1); HG.draw(fr, t, T_FIN + 0.1)
-    TG.y = HG.y + HG.h + 20 + TG.top; m = np.zeros((H, W, 3), np.float32); TG.draw(m, t, T_FIN + 0.7); shade(fr, np.clip(cv2.GaussianBlur(m[..., 0], (0, 0), 6) * 1.6, 0, 0.7)[..., None], BLK); TG.draw(fr, t, T_FIN + 0.7)
-    return fr
+    fr = COLS["front"].astype(np.float32).copy() / 255; chip(fr, "ПОСЛЕ", LX, 262); chip(fr, "ДО", LX, 1090); mid_text(fr, HG, t, T_FIN + 0.1); return fr
 HZ = Drop(["ЗАПИСАТЬСЯ", "*НА КОНСУЛЬТАЦИЮ*"], 92, LX, 820, maxw=920)
+TZ2 = Track(["на консультации обсудим, какой результат", "можно получить с помощью липофилинга"], 30, LX, 0, 300)
 def s_z(t):
     fr = gbg(t); blend(fr, logo_alpha(300), 540 - 150, 520, PINK, eo((t - T_Z - 0.1) / 0.5)); HZ.draw(fr, t, T_Z + 0.2)
+    TZ2.y = 820 + HZ.h + 40 + TZ2.top; TZ2.draw(fr, t, T_Z + 0.7)
     if t > DUR - 0.8: fr = fr * (1 - eio((t - DUR + 0.8) / 0.8))
     return fr
 
@@ -673,17 +700,22 @@ def base(t):
 LOGO_W = logo_alpha(200)
 def render(t):
     fr = np.asarray(base(t), np.float32).copy()
-    if t < T_Z: subtitles(fr, t); blend(fr, LOGO_W, W // 2 - LOGO_W.shape[1] // 2, 1540, WHITE, 0.8)
+    if t < T_Z:
+        subtitles(fr, t)
+        if not (vend("D") + 0.15 <= t < T_S["D2"]): blend(fr, LOGO_W, W // 2 - LOGO_W.shape[1] // 2, 1540, WHITE, 0.8)
     return fr
 def SFX_HOOK(put, typing, TICK):
-    typing(HA, 0.05, 0.4); typing(HB, vend("B2") - 0.2); typing(HC, T_S["C"] + 0.05); typing(HD, T_S["D"] + 0.05); typing(HE, Rs("E", 22.66), 0.35)
+    typing(HA, 0.05, 0.4); typing(HB, Rs("B2", 33.06)); typing(HC, T_S["C"] + 0.05); typing(HD, T_S["D"] + 0.05); typing(HE, Rs("E", 22.66), 0.35)
     typing(HF, T_CMP + 0.2); typing(HG, T_FIN + 0.1); typing(HZ, T_Z + 0.2)
-    put(felt(80, 0.3), Rs("A", 30.62) + 0.6, 0.4); put(TICK, Rs("B", 26.24), 0.5); put(felt(80, 0.3), Rs("B2", 30.62) + 0.6, 0.4)
+    for w0 in (5.76, 7.06, 9.28): put(TICK, Rs("A", w0), 0.45)
+    put(TICK, Rs("A", 12.16), 0.45); put(TICK, Rs("B", 26.24), 0.5); put(felt(80, 0.3), Rs("B2", 30.62) + 0.6, 0.4)
     for w0, _ in ZN: put(TICK, Rs("C", w0), 0.5)
-    put(swoosh(0.4), Rs("D", 3.72), 0.12)
-    for k in range(3): put(glass(1318.5 + 200 * k), Rs("D", 5.54) + 0.15 * k, 0.05)
+    put(swoosh(0.5), vend("D") + 0.15, 0.12)
+    for k in range(3): put(glass(1318.5 + 200 * k), vend("D") + 0.5 + 0.15 * k, 0.05)
+    put(felt(80, 0.3), Rs("D2", 11.84) + 0.6, 0.35); put(TICK, Rs("D2", 17.48), 0.45); put(TICK, Rs("D2", 22.44), 0.45)
     for w0 in (20.54, 22.66):
         for j in range(5): put(tick(), Rs("E", w0) + 0.12 * j, 0.25)
+    for j in range(5): put(tick(), Rs("E", 29.98) + 0.12 * j, 0.25)
     put(glass(1174.7), T_Z + 0.2, 0.08)
 # ---------------- audio
 MUSIC = os.path.join(SRC, "music.wav"); M0 = 0.5; G_VO, G_GAP = 0.022, 0.075
