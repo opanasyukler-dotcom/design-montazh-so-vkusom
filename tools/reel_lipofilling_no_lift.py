@@ -723,7 +723,7 @@ def build_audio(path):
     tt = np.arange(n) / SR; fade = np.clip((DUR - tt) / 2.5, 0, 1) ** 1.5 * np.clip(tt / 1.0, 0, 1)
     mus = track(n) * ((G_GAP - (G_GAP - G_VO) * np.clip(dd, 0, 1)) * fade)[:, None]
     mix = vo[:, None] + mus + (sfx[:n] * np.clip((DUR - tt) / 1.0, 0, 1))[:, None] * np.float64([[0.92, 1.0]])
-    mix *= 10 ** (1.5 / 20); mix /= max(1, np.abs(mix).max() / 0.95)
+    mix *= 10 ** (3.0 / 20); mix /= max(1, np.abs(mix).max() / 0.95)
     with wave.open(path, "wb") as w: w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR); w.writeframes((mix * 32767).astype(np.int16).tobytes())
 
 COVERS = [(["МНЕ РЕКОМЕНДОВАЛИ ПОДТЯЖКУ.", "*НО Я ОТКАЗАЛАСЬ*"], "показываю результат липофилинга груди"),
