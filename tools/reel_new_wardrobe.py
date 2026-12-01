@@ -324,11 +324,12 @@ def fit_size(txt, maxw, size):
     return size
 def pillx(fr, txt, x, y, p, tick_p=0.0, size=30):
     if p <= 0: return
-    f = mont(size, 600); a = alpha_img(txt, f); s = eback(p); w, h = a.shape[1] + 86, 64
+    f = mont(size, 600); a = alpha_img(txt, f); s = eback(p); pad = 68 if tick_p > 0 else 36; w, h = a.shape[1] + pad + 36, 64
+    if p > 0.55: s = max(s, 1.0)
     blend(fr, rrect(x, y, x + w * s, y + h * s, 32 * s), 0, 0, NAVY, 0.9 * min(1, p * 2))
     rrect_line(fr, x, y, x + w * s, y + h * s, 32 * s, PINK, 2, min(1, p * 2))
-    if s > 0.9: blend(fr, a, x + (64 if tick_p > 0 else 43), y + h / 2 - a.shape[0] / 2 + 2, WHITE, cl((p - 0.5) * 2))
-    if s > 0.9 and tick_p > 0: path_draw(fr, [(x + 22, y + 33), (x + 32, y + 43), (x + 48, y + 22)], tick_p, PINK, 5)
+    if p > 0.55: blend(fr, a, x + pad, y + h / 2 - a.shape[0] / 2 + 2, WHITE, cl((p - 0.55) * 3))
+    if p > 0.55 and tick_p > 0: path_draw(fr, [(x + 22, y + 33), (x + 32, y + 43), (x + 48, y + 22)], tick_p, PINK, 5)
 def arrow(fr, p0, p1, p, col=PINK, th=6):
     if p <= 0: return
     x0, y0 = p0; x1, y1 = p1; xe, ye = lerp(x0, x1, p), lerp(y0, y1, p); path_draw(fr, [(x0, y0), (xe, ye)], 1, col, th)
@@ -449,12 +450,12 @@ def click():
 
 
 # ---------------- voice: the patient's interview and the surgeon, whole sentences
-VO = [("A", "IMG_2144", [(66.90, 71.62), (72.70, 75.60)]),          # джинсы стали велики, кофточки тоже всё свободные. всё надо новое покупать
+VO = [("A", "IMG_2144", [(66.90, 71.70), (72.70, 75.60)]),          # джинсы стали велики, кофточки тоже всё свободные. всё надо новое покупать
       ("B", "IMG_2135", [(1.06, 3.80), (15.30, 18.44)]),            # сегодня мы делаем комплексную операцию. вся вот эта лишняя кожа будет убрана, где есть растяжки
-      ("C", "IMG_2135", [(19.18, 21.46), (22.24, 22.66), (23.56, 26.64)]),   # ушьём диастаз, формируем хорошую талию. и также … делаем подтяжку груди, выравним асимметрию
+      ("C", "IMG_2135", [(19.18, 21.46), (22.24, 22.86), (23.52, 26.64)]),   # ушьём диастаз, формируем хорошую талию. и также … делаем подтяжку груди, выравним асимметрию
       ("D", "IMG_2144", [(17.50, 22.10), (32.36, 36.58)]),          # реабилитация идёт намного проще, чем предполагалось. тяжёлая была только первая неделя. со второй уже прям хорошо
-      ("E", "IMG_2144", [(47.54, 51.34), (51.74, 58.20)]),          # конечный результат, понятно, что мы ещё ждём … отёки основные начали сходить, уже прям красиво и интересно
-      ("F", "IMG_2144", [(94.44, 97.92), (98.16, 103.96), (104.02, 105.80)])]  # очень хочется, чтобы уже реабилитация прошла и как раз наслаждаться новыми платьюшками… новое бельё, новый купальник
+      ("E", "IMG_2144", [(47.54, 51.34), (51.74, 58.24)]),          # конечный результат, понятно, что мы ещё ждём … отёки основные начали сходить, уже прям красиво и интересно
+      ("F", "IMG_2144", [(94.44, 97.92), (98.16, 105.82)])]  # очень хочется, чтобы уже реабилитация прошла и как раз наслаждаться новыми платьюшками… новое бельё, новый купальник
 GAP = {"B": 0.5, "C": 0.35, "D": 0.5, "E": 0.5, "F": 0.5}
 SEG = []; _t = 0.1
 for _b, _s, _parts in VO:
@@ -477,10 +478,61 @@ def Sr(b, t):
     return parts[-1][1] + u - acc
 T_S = {b: vstart(b) - 0.12 for b, *_ in VO}; T_S["A"] = 0.0
 T_Z = vend("F") + 1.4; DUR = T_Z + 2.6
-V = {k: Src(os.path.join(WORK, f"{k}.mp4")) for k in ("IMG_2131", "IMG_2132", "IMG_2133", "IMG_2134", "IMG_2135", "IMG_2144")}
+# tattoos on her arms: keyframed capsules (t, x0, y0, x1, y1, r) in source pixels, linearly interpolated; a heavy soft blur inside
+TAT = {"IMG_2131": [[(0.0, 940, 600, 950, 940, 80), (0.8, 940, 600, 950, 940, 80), (1.2, 880, 600, 890, 940, 80), (1.55, 860, 620, 870, 920, 80)],
+                    [(1.0, 255, 790, 270, 830, 65), (1.2, 262, 795, 262, 835, 65), (1.6, 215, 845, 215, 885, 65), (2.0, 285, 865, 285, 905, 65), (2.3, 295, 875, 295, 910, 65)]],
+       "IMG_2132": [[(0.0, 60, 590, 60, 840, 105), (9.0, 60, 590, 60, 840, 105)], [(0.0, 1025, 570, 1025, 850, 85), (9.0, 1025, 570, 1025, 850, 85)]],
+       "IMG_2133": [[(0.0, 190, 430, 330, 760, 95), (0.20, 175, 470, 345, 800, 95), (0.58, 60, 400, 290, 820, 95), (0.96, 30, 310, 240, 780, 95), (1.34, 15, 270, 210, 720, 95), (1.53, 90, 330, 270, 780, 95),
+                     (1.72, 190, 460, 330, 830, 95), (2.10, 400, 620, 480, 860, 95), (2.48, 390, 680, 470, 900, 95), (2.86, 380, 660, 460, 880, 95), (3.24, 230, 500, 430, 780, 95),
+                     (3.62, 260, 550, 450, 920, 95), (4.2, 260, 550, 450, 920, 95)]],
+       "IMG_2135": [[(17.5, 70, 560, 70, 950, 105), (24.0, 70, 560, 70, 950, 105), (24.4, 40, 850, 40, 950, 80), (25.0, 45, 900, 45, 1020, 80), (25.4, 45, 940, 45, 1060, 80), (28.0, 45, 940, 45, 1060, 80)],
+                    [(17.5, 1000, 570, 1000, 910, 95), (24.0, 1000, 570, 1000, 910, 95), (24.4, 1070, 600, 1070, 900, 60)]]}
+def tat_blur(k, t, f):
+    m = np.zeros(f.shape[:2], np.uint8)
+    for tr in TAT.get(k, []):
+        if not tr[0][0] <= t <= tr[-1][0]: continue
+        j = max(i for i, kf in enumerate(tr) if kf[0] <= t); a = tr[j]; b = tr[min(j + 1, len(tr) - 1)]
+        q = 0 if b[0] == a[0] else (t - a[0]) / (b[0] - a[0]); x0, y0, x1, y1, r = [lerp(u, v, q) for u, v in zip(a[1:], b[1:])]
+        cv2.line(m, (int(x0), int(y0)), (int(x1), int(y1)), 255, int(2 * r))
+    if not m.any(): return f
+    ys, xs = np.where(m > 0); y0, y1 = max(0, ys.min() - 40), min(f.shape[0], ys.max() + 40); x0, x1 = max(0, xs.min() - 40), min(f.shape[1], xs.max() + 40)
+    c = f[y0:y1, x0:x1]; mc = m[y0:y1, x0:x1]; h_, w_ = c.shape[:2]
+    sm = cv2.resize(c, (w_ // 2, h_ // 2), interpolation=cv2.INTER_AREA); ms = cv2.resize(mc, (w_ // 2, h_ // 2)) > 0
+    g = cv2.cvtColor(sm, cv2.COLOR_RGB2GRAY).astype(np.int16); bg = cv2.medianBlur(sm, 31); gb = cv2.cvtColor(bg, cv2.COLOR_RGB2GRAY).astype(np.int16)
+    ink = (((gb - g) > 9) & (g > 60) & (gb > 90) & ms).astype(np.uint8) * 255; ink = cv2.dilate(ink, np.ones((7, 7), np.uint8))   # the ink is darker than the skin around it
+    fix = cv2.inpaint(sm, ink, 6, cv2.INPAINT_TELEA); fix = cv2.GaussianBlur(fix, (0, 0), 3)
+    fix = cv2.resize(fix, (w_, h_), interpolation=cv2.INTER_LINEAR).astype(np.float32)
+    mm = cv2.GaussianBlur(cv2.dilate(mc, np.ones((31, 31), np.uint8)).astype(np.float32) / 255, (0, 0), 10)[..., None]
+    out = f.copy(); out[y0:y1, x0:x1] = (c * (1 - mm) + fix * mm).astype(np.uint8); return out
+class TSrc(Src):
+    def __init__(s, path, k): super().__init__(path); s.k = k
+    def at(s, t): return tat_blur(s.k, t, s.get(round(t * FPS)))
+V = {k: TSrc(os.path.join(WORK, f"{k}.mp4"), k) for k in ("IMG_2131", "IMG_2132", "IMG_2133", "IMG_2134", "IMG_2135", "IMG_2144")}
 def photo(n): return cv2.imread(os.path.join(WORK, f"{n}.jpg"))[..., ::-1].copy()
 PO_F, PO_34 = photo("IMG_1684"), photo("IMG_1685")
-COLS = {a: cv2.imread(os.path.join(WORK, f"col_{a}.png"))[..., ::-1].astype(np.float32) / 255 for a in ("front", "34", "side")}
+def _sl(name, k=0.66, top=262):
+    """a full-screen ДО/ПОСЛЕ pair image (same scale and place for both), the head hidden, pulled back so the whole figure fits above the text"""
+    im = cv2.imread(os.path.join(WORK, f"sl_{name}.png"))[..., ::-1].astype(np.float32) / 255
+    im *= np.clip((np.arange(im.shape[0]) - 235) / 55, 0, 1)[:, None, None]
+    s_ = cv2.resize(im, None, fx=k, fy=k, interpolation=cv2.INTER_AREA); fr = np.zeros((H, W, 3), np.float32)
+    y0 = int(top - 250 * k); x0 = (W - s_.shape[1]) // 2; fr[y0:y0 + s_.shape[0], x0:x0 + s_.shape[1]] = s_[:H - y0]; return fr
+SL = {(a, n): _sl(f"{a}_{n}") for a in ("do", "po") for n in ("front", "34", "side")}
+def slider_handle(fr, x):
+    m = np.zeros((H, W), np.uint8); xi = int(round(x)); cv2.line(m, (xi, 0), (xi, H), 255, 5, cv2.LINE_AA); cv2.circle(m, (xi, 760), 46, 255, -1, cv2.LINE_AA)
+    a = m.astype(np.float32)[..., None] / 255; fr[:] = fr * (1 - a) + a
+    ar = np.zeros((H, W), np.uint8)
+    for sgn in (-1, 1): cv2.fillPoly(ar, [np.int32([(xi + sgn * 12, 748), (xi + sgn * 12, 772), (xi + sgn * 28, 760)])], 255, cv2.LINE_AA)
+    a2 = ar.astype(np.float32)[..., None] / 255; fr[:] = fr * (1 - a2) + a2 * NAVY
+def _col(n, k=0.6, y_top=240, y_bot=1090):
+    """ПОСЛЕ on top, ДО below, neck to upper thigh, pulled back so nothing is cut; the gap between them holds the headline"""
+    fr = np.zeros((H, W, 3), np.float32)
+    for a, y0 in (("po", y_top), ("do", y_bot)):
+        c = cv2.imread(os.path.join(WORK, f"sl_{a}_{n}.png"))[..., ::-1].astype(np.float32) / 255
+        c *= np.clip((np.arange(c.shape[0]) - 235) / 55, 0, 1)[:, None, None]; c = c[250:1450]
+        c = cv2.resize(c, None, fx=k, fy=k, interpolation=cv2.INTER_AREA); x0 = (W - c.shape[1]) // 2; h_ = min(c.shape[0], H - y0)
+        fr[y0:y0 + h_, x0:x0 + c.shape[1]] = c[:h_]
+    return fr
+COLS = {a: _col(a) for a in ("front", "34", "side")}
 def clip(k, st, z=1.0, fx=0.5, fy=0.5): return full(V[k].at(st), fx, fy, z)
 def synced(k, b, t, z=1.0, fx=0.5, fy=0.5): return clip(k, Sr(b, t), z, fx, fy)
 def body(k, st, z=1.25, fy=0.62): return clip(k, st, z, 0.5, fy)                 # her body from the neck down (no face)
@@ -523,7 +575,7 @@ def subtitles(fr, t):
         x = W / 2 - tw / 2; y = CAP_Y + 16 * (1 - p)
         for a_, col, a in ims:
             lit = 1.0 if t >= a - 0.04 else 0.42
-            blend(fr, cv2.GaussianBlur(a_, (0, 0), 3), x + 2, y - a_.shape[0] / 2 + 4, DEEP, 0.6 * op); blend(fr, a_, x, y - a_.shape[0] / 2, col, op * lit); x += a_.shape[1] + sp
+            blend(fr, a_, x, y - a_.shape[0] / 2, col, op * lit); x += a_.shape[1] + sp
 
 # ---------------- look (safe zone: x 72-1018, y 234-1600, not x > 864 below y 1347)
 LX = 80; BLK = np.float32([0, 0, 0]); HB_ = 1336
@@ -537,10 +589,11 @@ def navy_card(fr, cx, cy, hw, hh, s, op=1.0):
     rrect_line(fr, cx - hw * s, cy - hh * s, cx + hw * s, cy + hh * s, 28 * s, PINK, 3, op)
 def label(fr, txt, x, y, p, size=28):
     if p <= 0: return
-    a = alpha_img(txt, mont(size, 400)); w = a.shape[1] + 44; h = int(size * 1.9); s_ = eback(p)
+    a = alpha_img(txt, mont(size, 400)); w = a.shape[1] + 56; h = int(size * 1.9); s_ = eback(p)
+    if p > 0.55: s_ = max(s_, 1.0)
     blend(fr, rrect(x, y - h * s_ / 2, x + w * s_, y + h * s_ / 2, h * s_ / 2), 0, 0, NAVY, 0.9 * min(1, p * 2))
     rrect_line(fr, x, y - h * s_ / 2, x + w * s_, y + h * s_ / 2, h * s_ / 2, PINK, 2, min(1, p * 2))
-    if s_ > 0.9: blend(fr, a, x + 22, y - a.shape[0] / 2 + 2, WHITE, cl((p - 0.5) * 2))
+    if p > 0.55: blend(fr, a, x + 28, y - a.shape[0] / 2 + 2, WHITE, cl((p - 0.55) * 3))
 def flash(fr, lt, d=0.12):
     if 0 <= lt < d: f_ = 0.3 * (1 - lt / d); fr = fr * (1 - f_) + f_
     return fr
@@ -582,24 +635,29 @@ def center_drop(hd):
     mw = max(w for _, w in hd.rows); hd.rows = [([(a_, c_, dx + (mw - w) / 2) for a_, c_, dx in g], w) for g, w in hd.rows]; hd.x = W / 2 - mw / 2; return hd
 def mid_text(fr, hd, t, t0, t1=1e9, sub=None, s0=0.0):
     """the headline on the collage divider, centred (off both chests)"""
-    hd.y = 950 - hd.h; text_shadow(fr, hd, t, t0, t1); hd.draw(fr, t, t0, t1)
-    if sub is not None: sub.y = 1000 + sub.top; text_shadow(fr, sub, t, s0, t1); sub.draw(fr, t, s0, t1)
+    hd.y = 1040 - hd.h; hd.draw(fr, t, t0, t1)
+    if sub is not None: sub.y = 1000 + sub.top; sub.draw(fr, t, s0, t1)
 def col(n, chips=True):
     fr = COLS[n].copy()
-    if chips: chip(fr, "ПОСЛЕ", LX, 262); chip(fr, "ДО", LX, 1090)
+    if chips: chip(fr, "ПОСЛЕ", LX, 262); chip(fr, "ДО", LX, 1110)
     return fr
 # A — the hook: the side collage, the front collage, then the ДО video; her words about the jeans
-HA = center_drop(Drop(["ДЖИНСЫ СТАЛИ ВЕЛИКИ.", "*ТЕПЕРЬ ВСЁ НАДО*", "*ПОКУПАТЬ НОВОЕ!*"], 72, LX, 0, maxw=920))
+HA = center_drop(Drop(["ДЖИНСЫ СТАЛИ ВЕЛИКИ.", "*ТЕПЕРЬ ВСЁ НАДО*", "*ПОКУПАТЬ НОВОЕ!*"], 60, LX, 0, maxw=920))
 T_A1, T_A2 = 2.2, 4.4
+def slider(t, t0, n, d=1.1, at=0.35):
+    """ДО, then the handle sweeps across and ПОСЛЕ takes over (the same scale and place)"""
+    p = eio((t - t0 - at) / d); x = W * (1 - p); xi = int(round(x)); fr = SL[("do", n)].copy()
+    if p > 0: fr[:, xi:] = SL[("po", n)][:, xi:]
+    if 0 < p < 1: slider_handle(fr, x)
+    chip(fr, "ДО" if p < 0.5 else "ПОСЛЕ", LX, 262); return fr
 def s_a(t):
-    if t < T_A1: fr = col("side")
-    elif t < T_A2: fr = flash(col("front"), t - T_A1)
+    if t < T_A1: fr = slider(t, 0.0, "side")
+    elif t < T_A2: fr = flash(slider(t, T_A1, "front"), t - T_A1)
     else: fr = dark(flash(body("IMG_2131", 0.8 + (t - T_A2), 1.2, 0.62), t - T_A2)); chip(fr, "ДО", LX, 262)
-    if t < T_A2: mid_text(fr, HA, t, 0.05)
-    else: HA.y = HB_ - HA.h; HA.draw(fr, t, 0.05, T_S["B"] - 0.3)
+    HA.y = 1400 - HA.h; HA.draw(fr, t, 0.05, T_S["B"] - 0.3)
     return fr
 # B — the surgeon: the complex operation; the ДО video (belly, chest, the whole figure)
-HB = low(Drop(["ЖИВОТ, ТАЛИЯ, *ГРУДЬ*"], 96, LX, 0, maxw=920)); TB = None
+HB = low(Drop(["ЖИВОТ, ТАЛИЯ, *ГРУДЬ*"], 76, LX, 0, maxw=920)); TB = None
 def s_b(t):
     global TB
     ts = Rs("B", 15.30)
@@ -612,7 +670,7 @@ def s_b(t):
     if t > tr: label(fr, "лишняя кожа с растяжками", LX, 380, eo((t - tr) / 0.3), 26)
     return fr
 # C — the plan: the surgeon showing the zones; the procedures tick in
-HC = low(Drop(["*ЧТО СДЕЛАЛИ*"], 100, LX, 0, maxw=920))
+HC = low(Drop(["*ЧТО СДЕЛАЛИ*"], 78, LX, 0, maxw=920))
 PL = [("абдоминопластика", "C", 19.56), ("липосакция живота и боков", "C", 21.04), ("подтяжка груди без имплантов", "C", 24.42)]
 def s_c(t):
     fr = dark(synced("IMG_2135", "C", t, lerp(1.1, 1.18, eo((t - T_S["C"]) / 6.0)), 0.5, 0.5)); HC.draw(fr, t, T_S["C"] + 0.05)
@@ -621,40 +679,40 @@ def s_c(t):
         if u > 0: pillx(fr, lab, LX, 300 + k * 74, eo(u / 0.3), eo((u - 0.15) / 0.3), 28)
     return fr
 # D — the interview for the first time; cut to her result; 3,5 weeks; the disclaimer
-HD = low(Drop(["*3,5 НЕДЕЛИ*", "ПОСЛЕ ОПЕРАЦИИ"], 100, LX, 0, maxw=920)); TD = None
+HD = low(Drop(["*3,5 НЕДЕЛИ*", "ПОСЛЕ ОПЕРАЦИИ"], 76, LX, 0, maxw=920), 1270); TD = None
 def s_d(t):
     global TD
     tp = Rs("D", 35.40)                                                    # «со второй уже прям хорошо» → her result
     if t < tp: fr = dark(synced("IMG_2144", "D", t, lerp(1.0, 1.06, eo((t - T_S["D"]) / 4.0)), 0.5, 0.45))
-    else: fr = dark(flash(full(PO_F, 0.5, 0.52, lerp(1.35, 1.28, eo((t - tp) / 4.0))), t - tp)); chip(fr, "ПОСЛЕ", LX, 262)
-    HD.draw(fr, t, T_S["D"] + 0.05); TD = TD or small(HD, ["это личный опыт пациентки, восстановление индивидуально"], 16); TD.draw(fr, t, T_S["D"] + 0.8)
+    else: fr = flash(SL[("po", "front")].copy(), t - tp); chip(fr, "ПОСЛЕ", LX, 262)
+    HD.draw(fr, t, T_S["D"] + 0.05); TD = TD or small(HD, ["это личный опыт пациентки,", "восстановление индивидуально"], 16); TD.draw(fr, t, T_S["D"] + 0.8)
     tw = Rs("D", 34.16)                                                    # «только первая неделя»
     if tw < t < tp + 0.2:
         s_ = 0.82 * eback((t - tw) / 0.35) * (1 - eio((t - tp) / 0.2)); navy_card(fr, 830, 460, 150, 105, s_)
         if s_ > 0.6: text_c(fr, "1", 830, 470, bebas(110), PINK); text_c(fr, "НЕДЕЛЯ ТЯЖЕЛО", 830, 545, mont(20, 500), WHITE)
     return fr
 # E — the first result: three collages; the headline on the divider
-HE = center_drop(Drop(["ПЕРВЫЙ РЕЗУЛЬТАТ", "*ЧЕРЕЗ 3,5 НЕДЕЛИ*"], 70, LX, 0, maxw=920))
+HE = center_drop(Drop(["ПЕРВЫЙ РЕЗУЛЬТАТ", "*ЧЕРЕЗ 3,5 НЕДЕЛИ*"], 60, LX, 0, maxw=920))
 def s_e(t):
     d = (T_S["F"] - T_S["E"]) / 3; u = t - T_S["E"]; k = min(2, int(u / d)); n = ("front", "side", "34")[k]
     fr = col(n)
     if k and u - k * d < 0.25: q = eio((u - k * d) / 0.25); fr = col(("front", "side", "34")[k - 1]) * (1 - q) + fr * q
     mid_text(fr, HE, t, T_S["E"] + 0.1); return fr
 # F — the finale: the interview, then her result; new dresses, lingerie, swimsuits
-HF = low(Drop(["УЖЕ ХОЧЕТСЯ НОВЫЕ ПЛАТЬЯ,", "*БЕЛЬЁ И КУПАЛЬНИКИ*"], 80, LX, 0, maxw=920)); TF = None
+HF = low(Drop(["УЖЕ ХОЧЕТСЯ НОВЫЕ ПЛАТЬЯ,", "*БЕЛЬЁ И КУПАЛЬНИКИ*"], 64, LX, 0, maxw=920), 1270); TF = None
 def s_f(t):
     global TF
     tp = Rs("F", 98.16)
     if t < tp: fr = dark(synced("IMG_2144", "F", t, lerp(1.0, 1.06, eo((t - T_S["F"]) / 4.0)), 0.5, 0.45))
-    else: fr = dark(flash(full(PO_34, 0.5, 0.52, lerp(1.32, 1.24, eo((t - tp) / 6.0))), t - tp)); chip(fr, "ПОСЛЕ", LX, 262)
+    else: fr = flash(SL[("po", "34")].copy(), t - tp); chip(fr, "ПОСЛЕ", LX, 262)
     HF.draw(fr, t, T_S["F"] + 0.05)
     for k, (w0, lab) in enumerate(((102.12, "новые платья"), (104.48, "новое бельё"), (105.38, "купальники"))):
         u = t - Rs("F", w0)
         if u > 0: label(fr, lab, LX, 390 + k * 66, eo(u / 0.3), 28)
     if t > vend("F") - 0.3:
-        TF = TF or small(HF, ["реабилитация продолжается, окончательный результат ещё формируется"], 16); TF.draw(fr, t, vend("F") - 0.3)
+        TF = TF or small(HF, ["реабилитация продолжается,", "окончательный результат ещё формируется"], 16); TF.draw(fr, t, vend("F") - 0.3)
     return fr
-HZ = Drop(["ЗАПИСАТЬСЯ", "*НА КОНСУЛЬТАЦИЮ*"], 92, LX, 820, maxw=920)
+HZ = Drop(["ЗАПИСАТЬСЯ", "*НА КОНСУЛЬТАЦИЮ*"], 80, LX, 820, maxw=920)
 def s_z(t):
     fr = gbg(t); blend(fr, logo_alpha(300), 540 - 150, 520, PINK, eo((t - T_Z - 0.1) / 0.5)); HZ.draw(fr, t, T_Z + 0.2)
     if t > DUR - 0.8: fr = fr * (1 - eio((t - DUR + 0.8) / 0.8))
@@ -677,7 +735,7 @@ def render(t):
 def SFX_HOOK(put, typing, TICK):
     typing(HA, 0.05, 0.4); typing(HB, T_S["B"] + 0.05); typing(HC, T_S["C"] + 0.05); typing(HD, T_S["D"] + 0.05); typing(HE, T_S["E"] + 0.1); typing(HF, T_S["F"] + 0.05)
     typing(HZ, T_Z + 0.2)
-    put(TICK, Rs("A", 67.10), 0.45); put(swoosh(0.4), T_A1, 0.1); put(swoosh(0.4), T_A2, 0.1)
+    put(TICK, Rs("A", 67.10), 0.45); put(swoosh(0.5), 0.35, 0.12); put(swoosh(0.5), T_A1 + 0.35, 0.12); put(swoosh(0.4), T_A2, 0.1)
     put(TICK, Rs("B", 17.46), 0.45)
     for _, b, w0 in PL: put(TICK, Rs(b, w0), 0.5)
     put(TICK, Rs("D", 34.16), 0.45)
@@ -690,8 +748,12 @@ COVERS = [(["ДЖИНСЫ СТАЛИ ВЕЛИКИ.", "*ТЕПЕРЬ НУЖЕН �
           (["УЖЕ ПЛАНИРУЮ НОВЫЕ ПЛАТЬЯ", "*И КУПАЛЬНИКИ*"], "3,5 недели после комплексной пластики тела"),
           (["ГРУДЬ БЕЗ ИМПЛАНТОВ", "*И НОВАЯ ФОРМА ЖИВОТА*"], "3,5 недели после комплексной пластики тела")]
 def make_cover(path, k=0):
-    fr = np.zeros((H, W, 3), np.float32); c = COLS["front"]
-    po, do = c[:960, 270:810], c[960:, 270:810]; fr[260:1220, 0:540] = do; fr[260:1220, 540:1080] = po; fr[260:1220, 539:541] = PINK
+    fr = np.zeros((H, W, 3), np.float32)
+    for a, x0 in (("do", 0), ("po", 540)):
+        c = cv2.imread(os.path.join(WORK, f"sl_{a}_front.png"))[..., ::-1].astype(np.float32) / 255
+        c *= np.clip((np.arange(c.shape[0]) - 235) / 55, 0, 1)[:, None, None]; c = cv2.resize(c[230:1510], (675, 960), interpolation=cv2.INTER_AREA)
+        fr[260:1220, x0:x0 + 540] = c[:, 67:607]
+    fr[260:1220, 539:541] = PINK
     chip(fr, "ДО", 40, 280); chip(fr, "ПОСЛЕ", 580, 280)
     g = np.clip((yy[:, :1] - 1000) / 220, 0, 1)[..., None]; fr = fr * (1 - g)
     lines, sub = COVERS[k]; hd = Drop(lines, 92, 70, 1250, maxw=940); hd.draw(fr, 99, 0)
@@ -699,7 +761,7 @@ def make_cover(path, k=0):
     blend(fr, logo_alpha(220), 540 - 110, 1565, WHITE, 0.9)
     cv2.imwrite(path, cv2.cvtColor((np.clip(fr, 0, 1) * 255).astype(np.uint8), cv2.COLOR_RGB2BGR), [cv2.IMWRITE_JPEG_QUALITY, 95])
 # ---------------- audio
-MUSIC = os.path.join(SRC, "music.wav"); M0 = 0.5; G_VO, G_GAP = 0.022, 0.075
+MUSIC = ""; M0 = 0.5; G_VO, G_GAP = 0.022, 0.075
 def track(n):
     if not os.path.exists(MUSIC): return np.zeros((n, 2))
     w = wave.open(MUSIC); x = np.frombuffer(w.readframes(w.getnframes()), np.int16).astype(np.float64).reshape(-1, w.getnchannels()) / 32768
@@ -716,7 +778,7 @@ def build_audio(path):
             w = wave.open(os.path.join(WORK, f"{s_}.wav")); X[s_] = hp(np.frombuffer(w.readframes(w.getnframes()), np.int16).astype(np.float64) / 32768, 90)
         segs = []
         for a, o in parts:
-            sg = X[s_][int(a * SR):int(o * SR)].copy(); fi, fo = int(0.015 * SR), int(0.04 * SR)
+            sg = X[s_][int(a * SR):int(o * SR)].copy(); fi, fo = int(0.03 * SR), int(0.07 * SR)
             sg[:fi] *= np.sin(np.linspace(0, np.pi / 2, fi)) ** 2; sg[-fo:] *= np.cos(np.linspace(0, np.pi / 2, fo)) ** 2; segs.append(sg)
         sg = np.concatenate(segs); rr = np.sqrt(np.mean(sg[:len(sg) // 960 * 960].reshape(-1, 960) ** 2, 1)); g = 1 / (np.sqrt(np.mean(np.sort(rr)[-max(1, len(rr) * 2 // 5):] ** 2)) + 1e-6)
         i = int(t0 * SR); vo[i:i + len(sg)] += (sg * g)[:n - i]; act[max(0, i - int(0.25 * SR)):i + len(sg) + int(0.1 * SR)] = 1
