@@ -20,6 +20,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.environ.get("REEL_SRC", os.path.join(ROOT, "dl_lose_weight_arms"))
 WORK = os.path.join(SRC, "_work")
 NAME = "Reels_lose_weight_arms"
+MIRROR = "--mirror" in sys.argv                                              # the pictures mirrored, the text as it is
+if MIRROR: NAME += "_mirror"
 W, H, FPS, SR = 1080, 1920, 30, 48000
 NAVY = np.float32([0, 12, 40]) / 255; PINK = np.float32([233, 197, 193]) / 255; WHITE = np.float32([1, 1, 1])
 DEEP = np.float32([0, 5, 20]) / 255
@@ -178,7 +180,7 @@ class Src:
             ok, f = s.cap.read()
             if not ok: break
             s.i += 1; s.f = f
-        return cv2.cvtColor(s.f, cv2.COLOR_BGR2RGB)
+        f = cv2.cvtColor(s.f, cv2.COLOR_BGR2RGB); return f[:, ::-1].copy() if MIRROR else f
     def at(s, t): return s.get(round(t * FPS))
 
 def cover(img, w, h, fx=0.5, fy=0.5, z=1.0):
@@ -395,7 +397,7 @@ def skin(rgb):
 def onphoto(img, fx, fy, z, t, t0, z0=None, d=2.5):
     """a photo full screen with a slow pull-back; returns the frame and a mapping photo px → screen"""
     zz = z if z0 is None else lerp(z0, z, eo((t - t0) / d)); im, M = cover(img, W, H, fx, fy, zz)
-    return im, (lambda x, y: (M[0, 0] * x + M[0, 2], M[1, 1] * y + M[1, 2]))
+    iw = img.shape[1]; return im, (lambda x, y: (M[0, 0] * ((iw - 1 - x) if MIRROR else x) + M[0, 2], M[1, 1] * y + M[1, 2]))
 def top(hd, y=330): hd.y = y; return hd
 def under(hd, gap=26): return hd.y + hd.h + gap
 def dot(fr, x, y, r, col=PINK, op=1.0):
@@ -498,6 +500,7 @@ def surgeon(t, b, z=1.25, fx=0.5, fy=0.33):
 def home(st, z=1.0, fx=0.5, fy=0.5): return full(V["IMG_6583"].at(st), fx, fy, z)
 def photo(n): return cv2.imread(os.path.join(WORK, f"{n}.jpg"))[..., ::-1].copy()
 ARMS, PROF = photo("IMG_0732"), photo("IMG_0733")
+if MIRROR: ARMS, PROF = ARMS[:, ::-1].copy(), PROF[:, ::-1].copy()
 
 # ---- the tablet: the surgeon's marking replayed pixel by pixel in the order she drew it, a white stylus at the tip
 SR_BOX = (352, 30, 928, 840)
@@ -523,9 +526,14 @@ def tab_geo(zoom, fx, fy):
     if pw * s_ >= W: tx = min(0, max(W - pw * s_, tx))
     if ph * s_ >= H: ty = min(0, max(H - ph * s_, ty))
     return s_, tx, ty
-def sr_pt(zoom, fx, fy, px, py): s_, tx, ty = tab_geo(zoom, fx, fy); return tx + (px - VIEW[0]) * s_, ty + (py - VIEW[1]) * s_
+def sr_pt(zoom, fx, fy, px, py):
+    s_, tx, ty = tab_geo(zoom, fx, fy)
+    if MIRROR: px = VIEW[0] + (VIEW[2] - 1 - px)
+    return tx + (px - VIEW[0]) * s_, ty + (py - VIEW[1]) * s_
 def tablet(P, zoom=1.0, fx=0.5, fy=0.5):
-    P = P[VIEW[1]:VIEW[3], VIEW[0]:VIEW[2]]; s_, tx, ty = tab_geo(zoom, fx, fy); M = np.float32([[s_, 0, tx], [0, s_, ty]])
+    P = P[VIEW[1]:VIEW[3], VIEW[0]:VIEW[2]]
+    if MIRROR: P = P[:, ::-1].copy()
+    s_, tx, ty = tab_geo(zoom, fx, fy); M = np.float32([[s_, 0, tx], [0, s_, ty]])
     bg = cv2.resize(cv2.GaussianBlur(cv2.resize(P, (54, 96)), (0, 0), 3), (W, H)).astype(np.float32) / 255 * 0.55
     fg = cv2.warpAffine(P, M, (W, H), flags=cv2.INTER_CUBIC, borderValue=(0, 0, 0)).astype(np.float32) / 255
     m = cv2.warpAffine(np.ones(P.shape[:2], np.float32), M, (W, H))[..., None]
