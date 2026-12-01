@@ -638,8 +638,8 @@ def hook(fr, t, t0, t1, bottom=HB_):
         if v > 0: p = eo(v / 0.5); blend(fr, a_, LX - 6 + 60 * (1 - p), y + 70 + 74 * k, PINK, min(1, v / 0.25) * q)
 T_HOME = 1.7
 def s_a(t):
-    if t < T_HOME: fr = surgeon(t, "A", lerp(1.3, 1.24, eo(t / T_HOME)), 0.5, 0.31)
-    else: fr = flash(home(1.9 + (t - T_HOME), lerp(1.0, 1.04, eo((t - T_HOME) / 2.5)), 0.5, 0.45), t - T_HOME)
+    if t < T_HOME: fr = home(1.9 + t, lerp(1.0, 1.04, eo(t / 2.5)), 0.5, 0.45)          # opens on the patient (the client's call), then the surgeon
+    else: fr = flash(surgeon(t, "A", lerp(1.3, 1.24, eo((t - T_HOME) / 2.0)), 0.5, 0.31), t - T_HOME)
     fr = dark(fr); hook(fr, t, 0.05, T_S["B"] - 0.35)
     tw = Rs("A", 10.40)                                                   # «сбрасывает вес»: the scale needle drops
     if t > tw:
