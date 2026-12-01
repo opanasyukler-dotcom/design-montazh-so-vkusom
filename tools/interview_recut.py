@@ -40,7 +40,12 @@ def mont(size, w):
     f = ImageFont.truetype(MONT, size); f.set_variation_by_axes([w]); return f
 
 
+NO_TEXT = True   # clean version: no subtitles at all
+
+
 def text_layer(quote, path):
+    if NO_TEXT:
+        Image.new("RGBA", (W, H), (0, 0, 0, 0)).save(path); return
     im = Image.new("RGBA", (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
     fq, fc = mont(46, 650), mont(31, 400)
     sh = Image.new("RGBA", (W, H), (0, 0, 0, 0)); ds = ImageDraw.Draw(sh)
