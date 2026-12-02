@@ -511,14 +511,15 @@ V = {k: TSrc(os.path.join(WORK, f"{k}.mp4"), k) for k in ("IMG_2131", "IMG_2132"
 def photo(n): return cv2.imread(os.path.join(WORK, f"{n}.jpg"))[..., ::-1].copy()
 PO_F, PO_34 = photo("IMG_1684"), photo("IMG_1685")
 SH = {"po_front": "po_front_sh", "po_side": "po_side_sh"}          # ПОСЛЕ aligned to ДО by the shoulders (tools/align_shoulders.py)
-def _sl(name, k=0.66, top=262):
+def _sl(name, k=0.66, top=262, cx=540):
     """a full-screen ДО/ПОСЛЕ pair image (same scale and place for both), the head hidden, pulled back so the whole figure fits above the text"""
     im = cv2.imread(os.path.join(WORK, f"sl_{SH.get(name, name)}.png"))[..., ::-1].astype(np.float32) / 255
     im *= np.clip((np.arange(im.shape[0]) - 235) / 55, 0, 1)[:, None, None]
-    M = np.float32([[k, 0, W / 2 - 540 * k], [0, k, top - 250 * k]])
+    M = np.float32([[k, 0, W / 2 - cx * k], [0, k, top - 250 * k]])
     return cv2.warpAffine(im, M, (W, H), flags=cv2.INTER_AREA if k < 1 else cv2.INTER_CUBIC, borderValue=0).clip(0, 1)
 SL = {(a, n): _sl(f"{a}_{n}") for a in ("do", "po") for n in ("front", "34", "side")}
-SLB = {(a, n): _sl(f"{a}_{n}", 1.25, 240) for a in ("do", "po") for n in ("front", "side")}   # the opening: the body full screen, neck to thighs
+SLB = {(a, n): _sl(f"{a}_{n}", 1.25, 240) for a in ("do", "po") for n in ("front", "side")}
+SLB[("po", "34")] = _sl("po_34", 1.25, 240, 640)                      # her result in the finale: full screen, the breast whole   # the opening: the body full screen, neck to thighs
 def slider_handle(fr, x):
     m = np.zeros((H, W), np.uint8); xi = int(round(x)); cv2.line(m, (xi, 0), (xi, H), 255, 5, cv2.LINE_AA); cv2.circle(m, (xi, 760), 46, 255, -1, cv2.LINE_AA)
     a = m.astype(np.float32)[..., None] / 255; fr[:] = fr * (1 - a) + a
@@ -706,7 +707,7 @@ def s_f(t):
     global TF
     tp = Rs("F", 98.16)
     if t < tp: fr = dark(synced("IMG_2144", "F", t, lerp(1.0, 1.06, eo((t - T_S["F"]) / 4.0)), 0.5, 0.45))
-    else: fr = flash(SL[("po", "34")].copy(), t - tp); chip(fr, "ПОСЛЕ", LX, 262)
+    else: fr = dark(flash(SLB[("po", "34")].copy(), t - tp)); chip(fr, "ПОСЛЕ", LX, 262)
     HF.draw(fr, t, T_S["F"] + 0.05)
     for k, (w0, lab) in enumerate(((102.12, "новые платья"), (104.48, "новое бельё"), (105.38, "купальники"))):
         u = t - Rs("F", w0)
