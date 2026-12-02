@@ -477,7 +477,7 @@ def Sr(b, t):
         acc += o - a
     return parts[-1][1] + u - acc
 T_S = {b: vstart(b) - 0.12 for b, *_ in VO}; T_S["A"] = 0.0
-T_Z = vend("F") + 1.4; DUR = T_Z + 2.6
+T_Z = vend("F") + 1.4; DUR = T_Z + 2.0
 # tattoos on her arms: keyframed capsules (t, x0, y0, x1, y1, r) in source pixels, linearly interpolated; a heavy soft blur inside
 TAT = {"IMG_2131": [[(0.0, 940, 600, 950, 940, 80), (0.8, 940, 600, 950, 940, 80), (1.2, 880, 600, 890, 940, 80), (1.55, 860, 620, 870, 920, 80)],
                     [(1.0, 255, 790, 270, 830, 65), (1.2, 262, 795, 262, 835, 65), (1.6, 215, 845, 215, 885, 65), (2.0, 285, 865, 285, 905, 65), (2.3, 295, 875, 295, 910, 65)]],
@@ -510,13 +510,15 @@ class TSrc(Src):
 V = {k: TSrc(os.path.join(WORK, f"{k}.mp4"), k) for k in ("IMG_2131", "IMG_2132", "IMG_2133", "IMG_2134", "IMG_2135", "IMG_2144")}
 def photo(n): return cv2.imread(os.path.join(WORK, f"{n}.jpg"))[..., ::-1].copy()
 PO_F, PO_34 = photo("IMG_1684"), photo("IMG_1685")
+SH = {"po_front": "po_front_sh", "po_side": "po_side_sh"}          # ПОСЛЕ aligned to ДО by the shoulders (tools/align_shoulders.py)
 def _sl(name, k=0.66, top=262):
     """a full-screen ДО/ПОСЛЕ pair image (same scale and place for both), the head hidden, pulled back so the whole figure fits above the text"""
-    im = cv2.imread(os.path.join(WORK, f"sl_{name}.png"))[..., ::-1].astype(np.float32) / 255
+    im = cv2.imread(os.path.join(WORK, f"sl_{SH.get(name, name)}.png"))[..., ::-1].astype(np.float32) / 255
     im *= np.clip((np.arange(im.shape[0]) - 235) / 55, 0, 1)[:, None, None]
-    s_ = cv2.resize(im, None, fx=k, fy=k, interpolation=cv2.INTER_AREA); fr = np.zeros((H, W, 3), np.float32)
-    y0 = int(top - 250 * k); x0 = (W - s_.shape[1]) // 2; fr[y0:y0 + s_.shape[0], x0:x0 + s_.shape[1]] = s_[:H - y0]; return fr
+    M = np.float32([[k, 0, W / 2 - 540 * k], [0, k, top - 250 * k]])
+    return cv2.warpAffine(im, M, (W, H), flags=cv2.INTER_AREA if k < 1 else cv2.INTER_CUBIC, borderValue=0).clip(0, 1)
 SL = {(a, n): _sl(f"{a}_{n}") for a in ("do", "po") for n in ("front", "34", "side")}
+SLB = {(a, n): _sl(f"{a}_{n}", 1.25, 240) for a in ("do", "po") for n in ("front", "side")}   # the opening: the body full screen, neck to thighs
 def slider_handle(fr, x):
     m = np.zeros((H, W), np.uint8); xi = int(round(x)); cv2.line(m, (xi, 0), (xi, H), 255, 5, cv2.LINE_AA); cv2.circle(m, (xi, 760), 46, 255, -1, cv2.LINE_AA)
     a = m.astype(np.float32)[..., None] / 255; fr[:] = fr * (1 - a) + a
@@ -527,7 +529,7 @@ def _col(n, k=0.6, y_top=240, y_bot=1090):
     """ПОСЛЕ on top, ДО below, neck to upper thigh, pulled back so nothing is cut; the gap between them holds the headline"""
     fr = np.zeros((H, W, 3), np.float32)
     for a, y0 in (("po", y_top), ("do", y_bot)):
-        c = cv2.imread(os.path.join(WORK, f"sl_{a}_{n}.png"))[..., ::-1].astype(np.float32) / 255
+        c = cv2.imread(os.path.join(WORK, f"sl_{SH.get(a + '_' + n, a + '_' + n)}.png"))[..., ::-1].astype(np.float32) / 255
         c *= np.clip((np.arange(c.shape[0]) - 235) / 55, 0, 1)[:, None, None]; c = c[250:1450]
         c = cv2.resize(c, None, fx=k, fy=k, interpolation=cv2.INTER_AREA); x0 = (W - c.shape[1]) // 2; h_ = min(c.shape[0], H - y0)
         fr[y0:y0 + h_, x0:x0 + c.shape[1]] = c[:h_]
@@ -646,13 +648,13 @@ HA = center_drop(Drop(["ДЖИНСЫ СТАЛИ ВЕЛИКИ.", "*ТЕПЕРЬ �
 T_A1, T_A2 = 2.2, 4.4
 def slider(t, t0, n, d=1.1, at=0.35):
     """ДО, then the handle sweeps across and ПОСЛЕ takes over (the same scale and place)"""
-    p = eio((t - t0 - at) / d); x = W * (1 - p); xi = int(round(x)); fr = SL[("do", n)].copy()
-    if p > 0: fr[:, xi:] = SL[("po", n)][:, xi:]
+    p = eio((t - t0 - at) / d); x = W * (1 - p); xi = int(round(x)); fr = SLB[("do", n)].copy()
+    if p > 0: fr[:, xi:] = SLB[("po", n)][:, xi:]
     if 0 < p < 1: slider_handle(fr, x)
-    chip(fr, "ДО" if p < 0.5 else "ПОСЛЕ", LX, 262); return fr
+    return fr
 def s_a(t):
-    if t < T_A1: fr = slider(t, 0.0, "side")
-    elif t < T_A2: fr = flash(slider(t, T_A1, "front"), t - T_A1)
+    if t < T_A1: fr = dark(slider(t, 0.0, "side")); chip(fr, "ДО" if t < 0.35 + 0.55 else "ПОСЛЕ", LX, 262)
+    elif t < T_A2: fr = dark(flash(slider(t, T_A1, "front"), t - T_A1)); chip(fr, "ДО" if t < T_A1 + 0.35 + 0.55 else "ПОСЛЕ", LX, 262)
     else: fr = dark(flash(body("IMG_2131", 0.8 + (t - T_A2), 1.2, 0.62), t - T_A2)); chip(fr, "ДО", LX, 262)
     HA.y = 1400 - HA.h; HA.draw(fr, t, 0.05, T_S["B"] - 0.3)
     return fr
@@ -712,9 +714,8 @@ def s_f(t):
     if t > vend("F") - 0.3:
         TF = TF or small(HF, ["реабилитация продолжается,", "окончательный результат ещё формируется"], 16); TF.draw(fr, t, vend("F") - 0.3)
     return fr
-HZ = Drop(["ЗАПИСАТЬСЯ", "*НА КОНСУЛЬТАЦИЮ*"], 80, LX, 820, maxw=920)
 def s_z(t):
-    fr = gbg(t); blend(fr, logo_alpha(300), 540 - 150, 520, PINK, eo((t - T_Z - 0.1) / 0.5)); HZ.draw(fr, t, T_Z + 0.2)
+    fr = gbg(t); lg = logo_alpha(360); blend(fr, lg, 540 - 180, 900 - lg.shape[0] / 2, PINK, eo((t - T_Z - 0.1) / 0.5))
     if t > DUR - 0.8: fr = fr * (1 - eio((t - DUR + 0.8) / 0.8))
     return fr
 
@@ -734,7 +735,6 @@ def render(t):
     return fr
 def SFX_HOOK(put, typing, TICK):
     typing(HA, 0.05, 0.4); typing(HB, T_S["B"] + 0.05); typing(HC, T_S["C"] + 0.05); typing(HD, T_S["D"] + 0.05); typing(HE, T_S["E"] + 0.1); typing(HF, T_S["F"] + 0.05)
-    typing(HZ, T_Z + 0.2)
     put(TICK, Rs("A", 67.10), 0.45); put(swoosh(0.5), 0.35, 0.12); put(swoosh(0.5), T_A1 + 0.35, 0.12); put(swoosh(0.4), T_A2, 0.1)
     put(TICK, Rs("B", 17.46), 0.45)
     for _, b, w0 in PL: put(TICK, Rs(b, w0), 0.5)
@@ -750,7 +750,7 @@ COVERS = [(["ДЖИНСЫ СТАЛИ ВЕЛИКИ.", "*ТЕПЕРЬ НУЖЕН �
 def make_cover(path, k=0):
     fr = np.zeros((H, W, 3), np.float32)
     for a, x0 in (("do", 0), ("po", 540)):
-        c = cv2.imread(os.path.join(WORK, f"sl_{a}_front.png"))[..., ::-1].astype(np.float32) / 255
+        c = cv2.imread(os.path.join(WORK, f"sl_{SH.get(a + '_front', a + '_front')}.png"))[..., ::-1].astype(np.float32) / 255
         c *= np.clip((np.arange(c.shape[0]) - 235) / 55, 0, 1)[:, None, None]; c = cv2.resize(c[230:1510], (675, 960), interpolation=cv2.INTER_AREA)
         fr[260:1220, x0:x0 + 540] = c[:, 67:607]
     fr[260:1220, 539:541] = PINK
