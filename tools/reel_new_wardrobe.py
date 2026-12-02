@@ -687,7 +687,7 @@ def s_d(t):
     global TD
     tp = Rs("D", 35.40)                                                    # «со второй уже прям хорошо» → her result
     if t < tp: fr = dark(synced("IMG_2144", "D", t, lerp(1.0, 1.06, eo((t - T_S["D"]) / 4.0)), 0.5, 0.45))
-    else: fr = flash(SL[("po", "front")].copy(), t - tp); chip(fr, "ПОСЛЕ", LX, 262)
+    else: fr = dark(flash(SLB[("po", "front")].copy(), t - tp)); chip(fr, "ПОСЛЕ", LX, 262)
     HD.draw(fr, t, T_S["D"] + 0.05); TD = TD or small(HD, ["это личный опыт пациентки,", "восстановление индивидуально"], 16); TD.draw(fr, t, T_S["D"] + 0.8)
     tw = Rs("D", 34.16)                                                    # «только первая неделя»
     if tw < t < tp + 0.2:

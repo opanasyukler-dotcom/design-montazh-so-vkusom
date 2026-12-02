@@ -19,6 +19,11 @@ def mask(n):
     hsv = cv2.cvtColor(im, cv2.COLOR_BGR2HSV); backdrop = (hsv[..., 2] < 62) & (hsv[..., 1] < 80)   # grey-black backdrop pixels the matte let through
     k = ((m | thr) & ~backdrop).astype(np.uint8); k = cv2.morphologyEx(k, cv2.MORPH_OPEN, np.ones((5, 5), np.uint8))
     n_, lab, st, _ = cv2.connectedComponentsWithStats(k, 8); big = 1 + np.argmax(st[1:, 4]); k = (lab == big).astype(np.uint8)
+    navy = (hsv[..., 0] >= 95) & (hsv[..., 0] <= 135) & (hsv[..., 1] > 70) & (hsv[..., 2] > 30)    # the navy nipple sticker on an edge (a nipple in profile) stays
+    navy = cv2.morphologyEx(navy.astype(np.uint8), cv2.MORPH_CLOSE, np.ones((15, 15), np.uint8)) & cv2.dilate(k, np.ones((41, 41), np.uint8))
+    n3, l3, s3, _ = cv2.connectedComponentsWithStats(navy, 8)
+    for j in range(1, n3):
+        if 0.00005 * k.size < s3[j, 4] < 0.004 * k.size: k[l3 == j] = 1
     n2, l2, s2, _ = cv2.connectedComponentsWithStats(1 - k, 4)                     # fill only small holes (stickers, gaps), never the backdrop
     for j in range(1, n2):
         if s2[j, 4] < 0.004 * k.size and g[l2 == j].mean() > 60: k[l2 == j] = 1     # a dark hole is the backdrop showing through (between the legs)
