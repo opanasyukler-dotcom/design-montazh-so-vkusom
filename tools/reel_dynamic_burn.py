@@ -52,18 +52,19 @@ def blend(fr, a, x, y, col, op=1.0):
     m = a[y0 - y:y1 - y, x0 - x:x1 - x, None] * op; reg = fr[y0:y1, x0:x1]; reg *= 1 - m; reg += m * col
 
 class Head:
-    """centred Bebas lines (*word* = pink); every word rises and fades in on its own beat-fraction"""
-    def __init__(s, lines, size, y, maxw=920, stag=0.07):
-        while max(bebas(size).getlength(ln.replace("*", "")) for ln in lines) > maxw: size -= 2
-        f = bebas(size); s.rows = []; pink = False; s.y = y; s.lh = int(size * 0.95); s.stag = stag; i = 0
+    """centred lines (*word* = pink), Bebas or Montserrat; every word rises and fades in on its own (a key click each)"""
+    def __init__(s, lines, size, y, maxw=920, stag=0.07, font="bebas", wght=400):
+        F = (lambda z: bebas(z)) if font == "bebas" else (lambda z: mont(z, wght))
+        while max(F(size).getlength(ln.replace("*", "")) for ln in lines) > maxw: size -= 2
+        f = F(size); s.rows = []; pink = False; s.y = y; s.lh = int(size * (0.95 if font == "bebas" else 1.3)); s.stag = stag; i = 0; sp = int(size * (0.18 if font == "bebas" else 0.28))
         for ln in lines:
             row, x = [], 0
             for wd in ln.split(" "):
                 if wd.startswith("*"): pink = True
-                a = alpha_img(wd.replace("*", ""), f); row.append((a, x, PINK if pink else WHITE, i)); i += 1; x += a.shape[1] + int(size * 0.18)
+                a = alpha_img(wd.replace("*", ""), f); row.append((a, x, PINK if pink else WHITE, i)); i += 1; x += a.shape[1] + sp
                 if wd.endswith("*"): pink = False
-            s.rows.append((row, x - int(size * 0.18)))
-        s.h = s.lh * len(lines)
+            s.rows.append((row, x - sp))
+        s.h = s.lh * len(lines); s.n = i
     def draw(s, fr, t, t0, t1=99.0):
         lt = t - t0; out = 1 - eio((t - t1) / 0.25)
         if lt < 0 or out <= 0: return
@@ -138,7 +139,7 @@ def b(k): return float(B[k])
 SHOTS = [                                        # every shot once, in story order: the patient → the surgeon → the results
     (None, "do", (0.0, 1.0)),                   # ПАЦИЕНТКА: ДО in motion, the hands come down — the surgeon's voice from the examination
     (8, "mark", (0.0, 1.0)),                     # the examination and the marking, its own sound
-    (21, "or", (0.3, 1.0, "В ОПЕРАЦИОННОЙ")),    # ХИРУРГ: (source s, speed, label) 120 fps → 0.5 = slow motion
+    (21, "or", (0.3, 1.0, None)),                # ХИРУРГ: (source s, speed, label) 120 fps → 0.5 = slow motion
     (23, "surg", (0.6, 1.0, 0.62)),
     (25, "or", (4.9, 0.5, None)),
     (27, "or", (9.2, 0.5, None)),
@@ -156,16 +157,21 @@ VOICE = [(1.75, "IMG_0361", 1.75, 4.22),         # (reel s, source wav, from, to
          (b(8), "IMG_0362", 0.0, 6.43),          # the examination
          (b(42), "IMG_0375", 0.0, 2.98),         # «Господи, наконец-то они на своих местах.»
          (b(48), "IMG_0375", 6.75, 11.2)]        # «Прямо вот всё, когда на своём месте, сразу чувствуешь себя другим человеком.»
-CAPS = [(2.0, 2.62, "Отпускаем."), (2.94, 4.1, "Отлично. Спасибо."),
+CAPS = [(2.0, 2.62, "Отпускаем."), (2.94, 4.1, "Отлично. Спасибо."), (b(8) + 4.56, b(8) + 6.42, "…Они уйдут. Отлично."),
         (b(42) + 0.0, b(42) + 1.3, "Господи, наконец-то"), (b(42) + 1.3, b(42) + 2.95, "они на своих местах!"),
         (b(48) + 0.1, b(48) + 2.1, "Прямо вот всё, когда на своём месте,"), (b(48) + 2.45, b(48) + 4.45, "сразу чувствуешь себя другим человеком")]
 
 def vclip(k, st, t, z=1.0, fy=0.5, speed=1.0, fx=0.5):
     return cover(V[k].at(st + t * speed), z, fx, fy)
+def gray(im, k=0.92):
+    g = im @ np.float32([0.299, 0.587, 0.114]); return im * (1 - k) + g[..., None] * k
+PG = {n: gray(P[("do", n)]) for n in ("front", "34", "side")}                 # ДО in black and white, ПОСЛЕ arrives in colour
+NIP = {"front": (776, 645, 540), "34": (749, 679, 850)}                      # nipple-sticker row ДО, ПОСЛЕ (found on p_*.png), arrow x
+def pair_z(t, b_slide): return 1.0 + 0.025 * (t - b(b_slide) + 1.0)
 def pair(n, t, b_slide):
     """ДО until the slide beat, then a pink-lined slider sweeps ПОСЛЕ in from the left; a slow push all along"""
-    ts = b(b_slide); z = 1.0 + 0.025 * (t - ts + 1.0)
-    d, a = zoomc(P[("do", n)], z, 540, 760), zoomc(P[("po", n)], z, 540, 760)
+    ts = b(b_slide); z = pair_z(t, b_slide)
+    d, a = zoomc(PG[n], z, 540, 760), zoomc(P[("po", n)], z, 540, 760)
     p = eio((t - ts) / 0.55)
     if p <= 0: fr = d.copy()
     elif p >= 1: fr = a.copy()
@@ -178,11 +184,37 @@ def pair(n, t, b_slide):
 xx = np.mgrid[0:1, 0:W][1].astype(np.float32); yy = np.arange(H, dtype=np.float32)[:, None, None]
 GBOT = (np.clip((yy - 1150) / 600, 0, 1) ** 1.4 * 0.8).astype(np.float32)
 NECK = (1 - np.clip((yy - 330) / 90, 0, 1)).astype(np.float32)        # ДО clips: the chin is in the top ~300 rows → faded to deep navy
+GCAP = (np.clip((yy - 1020) / 420, 0, 1) ** 1.2 * 0.72).astype(np.float32)   # a soft gradient under the captions on bright shots
 GTOP = ((1 - np.clip((yy - 180) / 520, 0, 1)) ** 1.5 * 0.75).astype(np.float32)
 def shade(fr, g): fr *= 1 - g; fr += g * DEEP
 
-HOOK = Head(["ГРУДЬ *ЧЕРЕЗ 5 ДНЕЙ*", "ПОСЛЕ ОПЕРАЦИИ"], 104, 272)
-HEND = Head(["РЕЗУЛЬТАТ *ЧЕРЕЗ 5 ДНЕЙ*"], 92, 1180)
+# the text, placed by meaning: hook → the problem → the task → the operation → the result → her words → the disclaimer
+TEXTS = [(Head(["НАКОНЕЦ-ТО ВСЕ", "*НА СВОИХ МЕСТАХ!*"], 116, 258), 0.05, b(8) - 0.1),
+         (Head(["ГРУДЬ ПОТЕРЯЛА ФОРМУ", "*И ОПУСТИЛАСЬ*"], 100, 258), b(8) + 0.1, b(14) - 0.05),
+         (Head(["*Задача:*", "вернуть более высокое положение", "груди и скорректировать её форму."], 50, 262, maxw=940, font="mont", wght=500, stag=0.05), b(14) + 0.05, b(21) - 0.1),
+         (Head(["ВЫПОЛНИЛИ", "*ПОДТЯЖКУ ГРУДИ*"], 116, 258), b(21) + 0.1, b(30) - 0.1),
+         (Head(["*5 ДНЕЙ* ПОСЛЕ ОПЕРАЦИИ"], 100, 258), b(30) + 0.1, b(42) - 0.1),
+         (Head(["СРАЗУ ЧУВСТВУЕШЬ СЕБЯ", "*ДРУГИМ ЧЕЛОВЕКОМ*"], 100, 258), b(48) + 0.1, b(57) - 0.1)]
+DISC = ["Это первые дни после операции.", "Форма груди и рубцы продолжат меняться."]
+def disclaimer(fr, t, t0, t1):
+    for j, ln in enumerate(DISC): caption(fr, ln, 1500 + j * 44, t, t0 + 0.15 * j, t1, 28)
+CAP_Y = 1330
+
+def dashed_h(fr, y, x0, x1, p, op=1.0, dash=22):
+    m = np.zeros((H, W), np.uint8); xe = lerp(x0, x1, p); x = x0
+    while x < xe: cv2.line(m, (int(x), int(y)), (int(min(x + dash, xe)), int(y)), 255, 4, cv2.LINE_AA); x += 2 * dash
+    blend(fr, m.astype(np.float32) / 255, 0, 0, PINK, op)
+def arrow_up(fr, x, y0, y1, p, op=1.0):
+    if p <= 0: return
+    m = np.zeros((H, W), np.uint8); ye = lerp(y0, y1, p); cv2.line(m, (int(x), int(y0)), (int(x), int(ye)), 255, 6, cv2.LINE_AA)
+    cv2.fillPoly(m, [np.int32([(x, ye - 26), (x - 18, ye + 4), (x + 18, ye + 4)])], 255, cv2.LINE_AA); blend(fr, m.astype(np.float32) / 255, 0, 0, PINK, op)
+def lift_marks(fr, n, t, b_slide, Z):
+    """the ДО level drawn while ДО holds; after the slide the ПОСЛЕ level and an arrow up between them"""
+    if n not in NIP: return
+    yd, yp, ax = NIP[n]; ts = b(b_slide); f = lambda y: 760 + (y - 760) * Z
+    dashed_h(fr, f(yd), 110, 970, eo((t - ts + 0.85) / 0.4), 0.9 * (1 - cl((t - ts) / 0.25)) + 0.6 * cl((t - ts - 0.55) / 0.2))
+    if t > ts + 0.55:
+        q = (t - ts - 0.55) / 0.45; dashed_h(fr, f(yp), 110, 970, eo(q), 0.95); arrow_up(fr, ax, f(yd) - 8, f(yp) + 12, eo((q - 0.4) / 0.6))
 
 def shot_at(t):
     i = max(j for j, s in enumerate(STARTS) if s <= t + 1e-6); return i, SHOTS[i], STARTS[i]
@@ -191,25 +223,26 @@ def base(t):
     i, (_, kind, arg), t0 = shot_at(t); lt = t - t0
     punch = 0.06 * (1 - eo(lt / 0.32)) if i else 0.0                    # every cut lands with a small zoom punch
     if kind == "do":
-        st, z = arg; fr = vclip("do", st, lt, z + 0.01 * lt, 0.0); shade(fr, NECK); shade(fr, GTOP); shade(fr, GBOT)
-        chip(fr, "ДО", 80, 1480); HOOK.draw(fr, t, 0.05); return fr
+        st, z = arg; fr = vclip("do", st, lt, z + 0.01 * lt, 0.0); shade(fr, NECK); shade(fr, GTOP); shade(fr, GCAP)
+        st, z = arg; fr = gray(fr, 0.85); chip(fr, "ДО", 80, 1420); return fr
     if kind == "mark":
-        st, z = arg; fr = vclip("mark", st, lt, z * (1 + punch) + 0.012 * lt, 0.0); shade(fr, NECK); chip(fr, "ОСМОТР И РАЗМЕТКА", 80, 262, eo(lt / 0.3)); return fr
+        st, z = arg; fr = vclip("mark", st, lt, z * (1 + punch) + 0.012 * lt, 0.0); shade(fr, NECK); shade(fr, GTOP * 0.8); return fr
     if kind == "or":
         st, sp, lab = arg; fr = vclip("or", st, lt, 1.0 + punch + 0.02 * lt, 0.5, sp)
-        if lab: chip(fr, lab, 80, 262, eo(lt / 0.3))
-        return fr
+        shade(fr, GTOP * 0.7); return fr
     if kind == "surg":
         st, z, fx = arg; fr = vclip("surg", st, lt, z * (1 + punch), 0.5, fx=fx)
-        shade(fr, GBOT * 0.8); blend(fr, LOGO_S, W / 2 - LOGO_S.shape[1] / 2, 1470, WHITE, 0.9 * eo(lt / 0.25)); return fr
+        shade(fr, GBOT * 0.8); shade(fr, GTOP * 0.7); blend(fr, LOGO_S, W / 2 - LOGO_S.shape[1] / 2, 1470, WHITE, 0.9 * eo(lt / 0.25)); return fr
     if kind == "pair":
-        n, b_sl = arg; fr, p = pair(n, t, b_sl); fr = zoomc(fr, 1 + punch * (1.6 if t0 == DROP else 1), 540, 760); shade(fr, GTOP * 0.6)
-        chip(fr, "ДО" if p < 0.5 else "ПОСЛЕ · 5 дней", 80, 262); return fr
+        n, b_sl = arg; fr, p = pair(n, t, b_sl); zp = 1 + punch * (1.6 if t0 == DROP else 1); fr = zoomc(fr, zp, 540, 760); shade(fr, GTOP * 0.7); shade(fr, GBOT * 0.6)
+        lift_marks(fr, n, t, b_sl, pair_z(t, b_sl) * zp); chip(fr, "ДО" if p < 0.5 else "ПОСЛЕ", 80, 1420); return fr
     if kind == "po":
-        st, z, fy = arg; fr = vclip("po", st, lt, z * (1 + punch), fy); shade(fr, GBOT * 0.7); chip(fr, "ПОСЛЕ · 5 дней", 80, 262); return fr
+        st, z, fy = arg; fr = vclip("po", st, lt, z * (1 + punch), fy); shade(fr, GCAP); shade(fr, GTOP * 0.75)
+        if st < 4: chip(fr, "ПОСЛЕ · 5 дней", 80, 262, eo(lt / 0.3))
+        return fr
     if kind == "end":
         fr = cv2.GaussianBlur(vclip("po", 11.2, 0, 1.32, 1.0), (0, 0), 14); k = eo(lt / 0.6); shade(fr, np.float32(0.35 + 0.3 * k))
-        HEND.draw(fr, t, t0 + 0.15); blend(fr, LOGO_L, W / 2 - LOGO_L.shape[1] / 2, 1380, WHITE, eo((lt - 0.5) / 0.6)); return fr
+        blend(fr, LOGO_L, W / 2 - LOGO_L.shape[1] / 2, 820, WHITE, eo((lt - 0.2) / 0.6)); return fr
     raise ValueError(kind)
 
 def render(t):
@@ -219,11 +252,13 @@ def render(t):
         if 0 <= d < 0.18: fr += (1 - fr) * (0.55 if k == 34 else 0.3) * (1 - d / 0.18) ** 2
     if 0 <= t - DROP < 0.3:                                             # the drop shakes
         k = 1 - (t - DROP) / 0.3; fr = np.roll(fr, (int(14 * k * np.sin((t - DROP) * 90)), int(10 * k * np.cos((t - DROP) * 70))), (0, 1))
-    for t0, t1, txt in CAPS: caption(fr, txt, 1400, t, t0, t1 + 0.15, 40 if len(txt) < 30 else 36)
+    for hd, t0, t1 in TEXTS: hd.draw(fr, t, t0, t1)
+    for t0, t1, txt in CAPS: caption(fr, txt, CAP_Y, t, t0, t1 + 0.15, 40 if len(txt) < 30 else 36)
+    disclaimer(fr, t, b(30) + 0.6, b(42) - 0.1); disclaimer(fr, t, b(57) + 0.6, 99)
     fo = cl((DUR - t) / 0.6); return fr * fo
 
 # ---------------- cover
-COVERS = [["ГРУДЬ *ЧЕРЕЗ 5 ДНЕЙ*", "ПОСЛЕ ОПЕРАЦИИ"], ["*ДО И ПОСЛЕ:*", "5 ДНЕЙ ПОСЛЕ ОПЕРАЦИИ"], ["ОНИ НА СВОИХ МЕСТАХ!", "*5 ДНЕЙ ПОСЛЕ ОПЕРАЦИИ*"]]
+COVERS = [["НАКОНЕЦ-ТО ВСЕ", "*НА СВОИХ МЕСТАХ!*"], ["СРАЗУ ЧУВСТВУЕШЬ СЕБЯ", "*ДРУГИМ ЧЕЛОВЕКОМ*"], ["*ПОДТЯЖКА ГРУДИ:*", "5 ДНЕЙ ПОСЛЕ ОПЕРАЦИИ"]]
 def make_cover(path, k=0):
     fr = np.zeros((H, W, 3), np.float32) + DEEP
     for a, x0 in (("do", 0), ("po", 540)):
@@ -234,12 +269,46 @@ def make_cover(path, k=0):
     blend(fr, logo_alpha(220), 540 - 110, 1500, WHITE, 0.9)
     cv2.imwrite(path, cv2.cvtColor((np.clip(fr, 0, 1) * 255).astype(np.uint8), cv2.COLOR_RGB2BGR), [cv2.IMWRITE_JPEG_QUALITY, 95])
 
-# ---------------- audio: the track from T0, a short fade-in, faded out over the end card, -14 LUFS
+# ---------------- audio: the track from T0, the voices, sound effects; -14 LUFS
 def _wav(name):
     w = wave.open(os.path.join(WORK, name + ".wav")); x = np.frombuffer(w.readframes(w.getnframes()), np.int16).astype(np.float64).reshape(-1, w.getnchannels()) / 32768
     return x if x.shape[1] == 2 else np.repeat(x, 2, 1)
 def hp(x, fc):
     X = np.fft.rfft(x, axis=0); f = np.fft.rfftfreq(len(x), 1 / SR)[:, None]; return np.fft.irfft(X * (f / fc) ** 2 / (1 + (f / fc) ** 2), len(x), axis=0)
+_rng = np.random.default_rng(11)
+def _env(n, a, d): t = np.arange(n) / SR; return np.minimum(1, t / max(a, 1e-4)) * np.exp(-t / d)
+def _lp(x, fc): X = np.fft.rfft(x); f = np.fft.rfftfreq(len(x), 1 / SR); return np.fft.irfft(X / np.sqrt(1 + (f / fc) ** 2), len(x))
+def swoosh(dur=0.45):
+    n = int(dur * SR); t = np.arange(n) / SR; r = _rng.standard_normal(n); u = t / dur; x = (_lp(r, 900) * (1 - u) + _lp(r, 6000) * u) * np.sin(np.pi * u) ** 2
+    x -= _lp(x, 300); return x / (np.abs(x).max() + 1e-9)
+def boom(f=52, dur=1.2):
+    n = int(dur * SR); t = np.arange(n) / SR; ph = 2 * np.pi * np.cumsum(f * (1 + 1.5 * np.exp(-t / 0.05))) / SR
+    x = np.sin(ph) * _env(n, 0.003, 0.35) + 0.4 * _lp(_rng.standard_normal(n), 400) * _env(n, 0.001, 0.05); return x / np.abs(x).max()
+def glass(f=1760, dur=1.6):
+    n = int(dur * SR); t = np.arange(n) / SR
+    return sum(a * np.sin(2 * np.pi * f * r * t) * np.exp(-t / d) for r, a, d in [(1, 1, 0.6), (2.76, 0.45, 0.3), (5.4, 0.2, 0.15)]) * _env(n, 0.002, 9) / 1.6
+def pop(f0=1100, f1=380, dur=0.09):
+    n = int(dur * SR); t = np.arange(n) / SR; ph = 2 * np.pi * np.cumsum(f1 + (f0 - f1) * np.exp(-t / 0.015)) / SR; return np.sin(ph) * _env(n, 0.001, 0.025)
+def _load(fn):
+    w = wave.open(fn); x = np.frombuffer(w.readframes(w.getnframes()), np.int16).astype(np.float64) / 32768
+    if w.getnchannels() == 2: x = x.reshape(-1, 2).mean(1)
+    if w.getframerate() != SR: x = np.interp(np.arange(int(len(x) * SR / w.getframerate())) * w.getframerate() / SR, np.arange(len(x)), x)
+    return x / (np.abs(x).max() + 1e-9)
+def sfx_track(n):
+    """the client's own key clicks and tick (keys/, tick.wav) for the words and marks; swooshes into the sections and on the sliders, a boom on the hit and the drop"""
+    out = np.zeros(n + 3 * SR); KEYS = [_load(os.path.join(SRC, "keys", f"k{i:03d}.wav")) for i in range(1, 9)]; TICK = _load(os.path.join(SRC, "tick.wav"))
+    def put(x, t, g): i = int(max(0, t) * SR); seg = out[i:i + len(x)]; seg += x[:len(seg)] * g
+    for j, (hd, t0, _) in enumerate(TEXTS):
+        for w in range(hd.n): put(KEYS[(w + j) % 8], t0 + w * hd.stag, 0.22)
+    for k in (8, 21, 30, 42, 57): put(swoosh(0.45), b(k) - 0.3, 0.16)
+    for _, kind, arg in SHOTS:
+        if kind == "pair":
+            ts = b(arg[1]); put(swoosh(0.55), ts - 0.05, 0.2); put(TICK, ts - 0.1, 0.35)
+            if arg[0] in NIP: put(pop(), ts - 0.85, 0.25); put(pop(1300, 500), ts + 0.55, 0.25); put(TICK, ts + 1.0, 0.4)
+    put(boom(), b(2), 0.35); put(boom(46, 1.6), DROP, 0.5); put(TICK, b(42) + 0.05, 0.35)
+    put(glass(1174.7), b(57) + 0.25, 0.12)
+    return out[:n]
+
 def build_audio(path):
     """the track from T0; the voices from the examination and her clip on top, the music ducked under them; -14 LUFS"""
     n = int(DUR * SR); x = _wav("track"); mus = x[int(T0 * SR):int(T0 * SR) + n]; mus = np.pad(mus, ((0, n - len(mus)), (0, 0)))
@@ -251,7 +320,8 @@ def build_audio(path):
         i = int(t0 * SR); vo[i:i + len(sg)] += sg[:n - i]; act[max(0, i - int(0.15 * SR)):i + len(sg)] = 1
     vo = np.tanh(vo * 1.4) / 1.4; k = int(0.2 * SR); duck = np.convolve(act, np.ones(k) / k, "same")
     tt = np.arange(n) / SR; mus *= ((1 - 0.72 * duck) * np.clip(tt / 0.04, 0, 1) * np.clip((DUR - tt) / 3.2, 0, 1) ** 1.6)[:, None]
-    mix = mus + vo; mix /= max(1, np.abs(mix).max() / 0.95); tmp = path + ".raw.wav"
+    fx = sfx_track(n) * (1 - 0.5 * duck) * np.clip((DUR - tt) / 1.0, 0, 1)
+    mix = mus + vo + fx[:, None] * np.float64([[0.95, 1.0]]); mix /= max(1, np.abs(mix).max() / 0.95); tmp = path + ".raw.wav"
     with wave.open(tmp, "wb") as o: o.setnchannels(2); o.setsampwidth(2); o.setframerate(SR); o.writeframes((mix * 32767).astype(np.int16).tobytes())
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", tmp, "-af", "loudnorm=I=-14:TP=-1.5:LRA=11", "-ar", str(SR), path], check=True); os.remove(tmp)
 
