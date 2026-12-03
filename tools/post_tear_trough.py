@@ -1,4 +1,4 @@
-"""Carousel 'Мешки под глазами или дефицит объёма?' (1080x1350, 8 slides).
+"""Carousel 'Мешки под глазами или дефицит объёма?' (1080x1350, 11 slides).
 
 Brand post style: navy, powder Bebas headlines, thin Montserrat, ANNA TVAURI mark.
 All text and layout are on screen from the first frame; only the visual explanation animates
@@ -21,10 +21,13 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import surgeon_style as ss  # noqa: E402
 from surgeon_style import Slide, bebas, mont, logo, vshade, POWDER, NAVY, DEEP, WHITE, INK, S  # noqa: E402
 
-W, H, FPS, TOTAL, HOLD = 1080, 1350, 30, 8, 3.0
+W, H, FPS, TOTAL, HOLD = 1080, 1350, 30, 11, 3.0
 BEFORE, AFTER, SURGEON = "IMG_1828.JPG", "IMG_1826.JPG", "DSC00891.JPG"
+B34, A34, TEAM = "IMG_1827.JPG", "IMG_1825.JPG", "DSC00409.JPG"
+GEN = {4: "gen/s4", 5: "gen/s5", 6: "gen/s6"}   # images generated and labelled by the author
 # pupils (source px) and the tear-trough / bulge landmarks of each eye (source px)
-PUP = {BEFORE: ((822, 1612), (1175, 1612)), AFTER: ((885, 1410), (1181, 1397))}
+PUP = {BEFORE: ((822, 1612), (1175, 1612)), AFTER: ((885, 1410), (1181, 1397)),
+       B34: ((1033, 1603), (1300, 1600)), A34: ((1187, 1192), (1388, 1180))}
 TROUGH_B = {"L": [(900, 1645), (885, 1690), (858, 1722), (815, 1738), (770, 1735)], "R": [(1097, 1645), (1112, 1690), (1139, 1722), (1182, 1738), (1227, 1735)]}
 BULGE_B = {"L": (838, 1676, 70, 32), "R": (1160, 1676, 70, 32)}
 TROUGH_A = {"L": [(950, 1438), (938, 1475), (915, 1502), (879, 1516), (841, 1513)], "R": [(1116, 1425), (1128, 1462), (1151, 1489), (1187, 1503), (1225, 1500)]}
@@ -211,12 +214,18 @@ def photo_bg(name, cx, cy, zoom=1.0, k=0.35, dark=0.25):
 
 # ------------------------------------------------------------------ slides
 def s1():
-    sl = photo_bg(BEFORE, 0.5, 0.38, zoom=1.0, k=0.25, dark=0.1)
-    vshade(sl, 0, 240, 0.6, 0.0, DEEP); vshade(sl, 700, 1120, 0.0, 0.94, DEEP)
-    y = sl.lines((80, 800), ["ВЫ ДУМАЕТЕ, ЧТО У ВАС", "МЕШКИ ПОД ГЛАЗАМИ"], bebas(92), POWDER, lh=0.92)
-    y = para(sl, 80, y + 12, "и поможет только блефаропластика", 36, 300, WHITE)
-    y = para(sl, 80, y + 22, "А что, если вам, наоборот, не хватает объёма?", 36, 600, WHITE)
-    sl.text((80, y + 30), "Листайте", mont(28, 400), POWDER); swipe(sl, 80 + mont(28, 400).getlength("Листайте") / S + 24, y + 47)
+    """the ДО face fills the right half; the left half is in shadow and carries the text (never over the face)"""
+    im, M = band(BEFORE, W * S, H * S, (660 * S, 560 * S), (921 * S, 560 * S))
+    sl = Slide(W, H, im.convert("RGB"))
+    xs = np.arange(W, dtype=np.float32); a = np.clip((600 - xs) / 600, 0, 1) ** 0.8 * 0.96
+    arr = np.zeros((H * S, W * S, 4), np.uint8); arr[..., :3] = DEEP
+    arr[..., 3] = (np.repeat(a, S) * 255)[None, :].astype(np.uint8)
+    sl.im.alpha_composite(Image.fromarray(arr, "RGBA")); vshade(sl, 0, 220, 0.5, 0.0, DEEP)
+    y = sl.lines((60, 360), ["ВЫ ДУМАЕТЕ,", "ЧТО У ВАС", "МЕШКИ", "ПОД ГЛАЗАМИ"], bebas(92), POWDER, lh=0.9)
+    y = para(sl, 60, y + 14, "и поможет только блефаропластика", 30, 300, WHITE, 420)
+    y = para(sl, 60, y + 26, "А что, если вам, наоборот, не хватает объёма?", 32, 600, WHITE, 420)
+    sl.text((60, y + 34), "Листайте", mont(28, 400), POWDER); swipe(sl, 60 + mont(28, 400).getlength("Листайте") / S + 24, y + 51)
+    pill(sl, W - 150, 140, "ДО", NAVY, WHITE, 26, 600)
     save_static(sl, 1)
 
 
@@ -230,7 +239,7 @@ def bubble(sl, box, text, f, side):
 
 
 def s2():
-    sl = base_navy(); f = mont(38, 500)
+    sl = photo_bg(TEAM, 0.5, 0.5, zoom=1.0, k=0.55, dark=0.6); vshade(sl, 0, H, 0.2, 0.6, DEEP); f = mont(38, 500)
     bubble(sl, (80, 200, 640, 300), "«Ты не выспалась?»", f, "l")
     bubble(sl, (400, 350, 1000, 450), "«У тебя всё хорошо?»", f, "r")
     bubble(sl, (80, 500, 820, 600), "«Ты какая-то уставшая сегодня»", f, "l")
@@ -276,28 +285,33 @@ def s3():
     render(3, sl, els, 5.0)
 
 
-def s4():
+def gen_slide(n, head, paras, hsize=84):
     sl = base_navy()
-    y = para(sl, 80, 160, "Из-за недостатка мягких тканей образуется тень, на фоне которой соседние ткани визуально кажутся более выпуклыми.",
-             34, 300, WHITE, 920)
-    y = para(sl, 80, y + 18, "Именно это может создавать эффект мешков под глазами.", 34, 600, POWDER, 920)
-    box = (60, int(y + 40), 1020, 1262)
-    # one eye, large: the left eye of the photo
-    mp = eye_card(sl, BEFORE, box, (520, 210), (1260, 210))
-    pill(sl, box[0] + 16, box[1] + 16, "ДО", NAVY, WHITE, 24, 600)
-    els = []
-    els.append(E(lambda s: glow_band(s, mp(TROUGH_B["L"]), DEEP, 24, 85), 0.6, "fade", 0.8, pulse=True))
-    def shadow_lbl(s):
-        (x, y_), = mp([TROUGH_B["L"][-1]]); pill(s, x - 60, y_ + 90, "тень от углубления", WHITE, NAVY, 23, 600)
-        arrow_to(s, (x + 40, y_ + 90), (x + 30, y_ + 18), WHITE, 0.2)
-    els.append(E(shadow_lbl, 1.2, "fade", 0.6))
-    def bulge_lbl(s):
-        cx, cy, rx, ry = BULGE_B["L"]; (px, py), = mp([(cx, cy)]); sc = 740 / 353
-        ellipse(s, px, py - 6, rx * sc, ry * sc, POWDER)
-        pill(s, px + 140, py - 170, "кажется выпуклым", POWDER, NAVY, 23, 600)
-        arrow_to(s, (px + 190, py - 125), (px + 90, py - 40), POWDER, -0.2)
-    els.append(E(bulge_lbl, 2.4, "fade", 0.7))
-    render(4, sl, els, 5.0)
+    y = sl.lines((80, 150), head, bebas(hsize), POWDER, lh=0.92) if head else 150
+    for txt, w in paras: y = para(sl, 80, y + 16, txt, 29, w, WHITE if w == 300 else WHITE) + 2
+    im = Image.open(os.path.join(SRC, GEN[n])).convert("RGB")
+    top = int(y + 28); hmax = 1262 - top; wmax = 960
+    sc = min(wmax / im.width, hmax / im.height); w, h = int(im.width * sc), int(im.height * sc)
+    x0 = (W - w) // 2; card(sl, im, (x0, top, x0 + w, top + h))
+    save_static(sl, n)
+
+
+def s4():
+    gen_slide(4, [], [("Из-за недостатка мягких тканей образуется тень, на фоне которой соседние ткани визуально кажутся более выпуклыми.", 300),
+                      ("Именно это может создавать эффект мешков под глазами.", 600)])
+
+
+def s5():
+    gen_slide(5, ["ВНЕШНЕ ПОХОЖИ,", "НО КОРРЕКЦИЯ СОВЕРШЕННО РАЗНАЯ"],
+              [("Настоящие жировые грыжи: есть избыток выступающей жировой ткани, который создаёт выпуклость под нижним веком.", 300),
+               ("Так называемые ложные мешки: есть дефицит объёма, выраженное углубление и тень, которые создают впечатление припухлости.", 300),
+               ("А иногда у одной пациентки сочетаются обе особенности.", 600)], 72)
+
+
+def s6():
+    gen_slide(6, ["ПРЕДСТАВЬТЕ, ЧТО МЫ УБЕРЁМ ЖИР", "ТАМ, ГДЕ ЕГО И ТАК НЕ ХВАТАЕТ"],
+              [("Вместо более свежего взгляда мы рискуем получить ещё более выраженные углубления под глазами.", 600),
+               ("Когда вы приходите ко мне с запросом на нижнюю блефаропластику, я прежде всего разбираюсь, что именно создаёт эффект уставшего взгляда.", 300)], 72)
 
 
 def profile(sl, ox, oy, kind, col=WHITE, w=4):
@@ -316,63 +330,6 @@ def eye_icon(sl, cx, cy, col=WHITE):
     sl.poly([(cx - 70 + 70 * (1 + v), cy - 26 * (1 - v * v)) for v in t], col, 2.4)
     sl.poly([(cx - 70 + 70 * (1 + v), cy + 18 * (1 - v * v)) for v in t], col, 2.4)
     sl.circle((cx, cy - 2), 15, col, 2.4)
-
-
-def s5():
-    sl = base_navy()
-    y = sl.lines((80, 150), ["ВНЕШНЕ ПОХОЖИ,", "НО КОРРЕКЦИЯ СОВЕРШЕННО РАЗНАЯ"], bebas(80), POWDER, lh=0.92)
-    cols = [(80, "Настоящие жировые грыжи", "Есть избыток выступающей жировой ткани, который создаёт выпуклость под нижним веком.", "hernia"),
-            (560, "Так называемые ложные мешки", "Есть дефицит объёма, выраженное углубление и тень, которые создают впечатление припухлости.", "hollow")]
-    top = int(y + 40)
-    for x, t1, t2, kind in cols:
-        sl.rrect((x - 10, top, x + 450, top + 560), 26, WHITE, 14, outline=POWDER, w=1.2)
-        eye_icon(sl, x + 220, top + 70)
-        sl.poly(profile(sl, x + 140, top + 120, "flat"), WHITE, 1.6, 90)   # faint reference line
-        para(sl, x + 10, top + 600, t1, 30, 600, POWDER, 430)
-        para(sl, x + 10, top + 600 + 90, t2, 26, 300, WHITE, 430, 1.3)
-    els = []
-    def draw_profiles(s):
-        for x, _, _, kind in cols:
-            p = profile(s, x + 140, top + 120, kind); stroke(s, p, POWDER, 4)
-    els.append(E(draw_profiles, 0.5, "down", 1.4))
-    def fills(s):
-        g = Image.new("RGBA", s.im.size, (0, 0, 0, 0)); d = ImageDraw.Draw(g)
-        for x, _, _, kind in cols:
-            p = profile(s, x + 140, top + 120, kind); flat = profile(s, x + 140, top + 120, "flat")
-            colr = (247, 196, 208, 200) if kind == "hernia" else (5, 12, 24, 210)
-            d.polygon([(px * S, py * S) for px, py in p] + [(px * S, py * S) for px, py in flat[::-1]], fill=colr)
-        s.im.alpha_composite(g.filter(ImageFilter.GaussianBlur(2 * S)))
-        pill(s, 80 + 260, top + 200, "избыток", POWDER, NAVY, 22, 600)
-        pill(s, 560 + 250, top + 250, "углубление и тень", WHITE, NAVY, 22, 600)
-    els.append(E(fills, 2.0, "fade", 0.8, pulse=True))
-    para(sl, 80, 1190, "А иногда у одной пациентки сочетаются обе особенности.", 30, 500, WHITE)
-    render(5, sl, els, 5.0)
-
-
-def s6():
-    sl = base_navy()
-    y = sl.lines((80, 150), ["ПРЕДСТАВЬТЕ, ЧТО МЫ УБЕРЁМ ЖИР", "ТАМ, ГДЕ ЕГО И ТАК", "НЕ ХВАТАЕТ"], bebas(80), POWDER, lh=0.92)
-    y = para(sl, 80, y + 18, "Вместо более свежего взгляда мы рискуем получить ещё более выраженные углубления под глазами.", 31, 600, WHITE)
-    top = int(y + 30); ox = 300
-    sl.rrect((80, top, 1000, top + 470), 26, WHITE, 14, outline=POWDER, w=1.2)
-    eye_icon(sl, ox + 80, top + 60)
-    sl.text((620, top + 60), "сейчас", mont(26, 400), WHITE)
-    sl.poly([(570, top + 72), (605, top + 72)], WHITE, 3)
-    stroke(sl, profile(sl, ox, top + 100, "hollow"), WHITE, 3)
-    els = []
-    def after_removal(s):
-        stroke(s, profile(s, ox, top + 100, "deeper"), (240, 120, 130), 4, dashed=True)
-        s.text((620, top + 110), "после удаления жира", mont(26, 400), (240, 140, 150))
-        s.dashed([(570, top + 122), (605, top + 122)], (240, 120, 130), 3, 8, 6)
-        g = Image.new("RGBA", s.im.size, (0, 0, 0, 0)); d = ImageDraw.Draw(g)
-        p1 = profile(s, ox, top + 100, "hollow"); p2 = profile(s, ox, top + 100, "deeper")
-        d.polygon([(x * S, y_ * S) for x, y_ in p1] + [(x * S, y_ * S) for x, y_ in p2[::-1]], fill=(240, 120, 130, 120))
-        s.im.alpha_composite(g)
-        pill(s, 470, top + 300, "углубление стало глубже", (240, 140, 150), NAVY, 22, 600)
-    els.append(E(after_removal, 0.8, "down", 1.4, pulse=True))
-    para(sl, 80, top + 500, "Когда вы приходите ко мне с запросом на нижнюю блефаропластику, я прежде всего разбираюсь, что именно создаёт эффект уставшего взгляда.",
-         29, 300, WHITE)
-    render(6, sl, els, 5.0)
 
 
 def s7():
@@ -406,6 +363,69 @@ def s7():
     render(7, sl, els, 6.0)
 
 
+def slider():
+    """ДО / ПОСЛЕ slider: the line sweeps across and settles in the middle"""
+    sl = base_navy()
+    sl.lines((80, 150), ["РЕЗУЛЬТАТ ПАЦИЕНТКИ"], bebas(90), POWDER)
+    para(sl, 80, 250, "Липофилинг нижних век", 32, 300, WHITE)
+    box = (60, 330, 1020, 1262); bw, bh = box[2] - box[0], box[3] - box[1]
+    pl, pr = (bw / 2 - 150, bh * 0.42), (bw / 2 + 150, bh * 0.42)
+    bim, _ = band(BEFORE, bw, bh, pl, pr); aim, _ = band(AFTER, bw, bh, pl, pr)
+    card(sl, bim, box)
+    chrome(sl, 8)
+    base = np.asarray(sl.im.resize((W, H), Image.LANCZOS).convert("RGB")).astype(np.float32) / 255
+    A = np.asarray(aim).astype(np.float32) / 255
+    m = Image.new("L", (bw, bh), 0); ImageDraw.Draw(m).rounded_rectangle((0, 0, bw - 1, bh - 1), radius=24, fill=255); M = np.asarray(m)[..., None] / 255
+    def lab(t, x, y, bg, fg):
+        return layer(lambda s: pill(s, x, y, t, bg, fg, 26, 600))
+    lb, la = lab("ДО", box[2] - 90, box[1] + 18, NAVY, WHITE), lab("ПОСЛЕ", box[0] + 18, box[1] + 18, POWDER, NAVY)
+    lbA, laA = np.asarray(lb).astype(np.float32) / 255, np.asarray(la).astype(np.float32) / 255
+    keys = [(0, 0.5), (1.2, 0.92), (2.6, 0.08), (4.0, 0.5)]
+    # slider handle: white disc with ‹ › chevrons
+    HW = 72; hs = Image.new("RGBA", (HW * 4, HW * 4), (0, 0, 0, 0)); dh = ImageDraw.Draw(hs)
+    dh.ellipse((4, 4, HW * 4 - 5, HW * 4 - 5), fill=(255, 255, 255, 255))
+    c = HW * 2
+    for sgn in (-1, 1):
+        dh.line([(c + sgn * 40, c - 36), (c + sgn * 76, c), (c + sgn * 40, c + 36)], fill=NAVY + (255,), width=14, joint="curve")
+    HA = np.asarray(hs.resize((HW, HW), Image.LANCZOS)).astype(np.float32) / 255
+    dur = 4.0 + HOLD; out = os.path.join(OUT, "08.mp4")
+    p = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
+                          "-c:v", "libx264", "-crf", "17", "-preset", "medium", "-pix_fmt", "yuv420p", "-movflags", "+faststart", out], stdin=subprocess.PIPE)
+    last = None
+    for i in range(int(dur * FPS)):
+        t = i / FPS; u = np.interp(t, [k[0] for k in keys], [k[1] for k in keys]); 
+        fr = base.copy(); cx = int(bw * u)
+        reg = fr[box[1]:box[3], box[0]:box[2]]
+        mm = M.copy(); mm[:, cx:] = 0
+        reg[:] = reg * (1 - mm) + A * mm
+        for L in (lbA, laA): fr[:] = fr * (1 - L[..., 3:]) + L[..., :3] * L[..., 3:]
+        x = box[0] + cx
+        fr[box[1]:box[3], max(x - 2, 0):x + 2] = 1.0
+        cy = (box[1] + box[3]) // 2; hx0, hy0 = x - HW // 2, cy - HW // 2
+        if 0 <= hx0 and hx0 + HW <= W:
+            sub = fr[hy0:hy0 + HW, hx0:hx0 + HW]; sub[:] = sub * (1 - HA[..., 3:]) + HA[..., :3] * HA[..., 3:]
+        last = (np.clip(fr, 0, 1) * 255).astype(np.uint8); p.stdin.write(last.tobytes())
+    p.stdin.close(); p.wait(); Image.fromarray(last).save(os.path.join(OUT, "08_last.jpg"), quality=92); print("done 8", flush=True)
+
+
+def pair(n, b, a, title, sub):
+    sl = base_navy()
+    sl.lines((80, 150), [title], bebas(90), POWDER); para(sl, 80, 250, sub, 32, 300, WHITE)
+    top, bot, g = 330, 1262, 20; cw = (960 - g) // 2; ch = bot - top
+    pl, pr = (cw / 2 - 95, ch * 0.36), (cw / 2 + 95, ch * 0.36)
+    for k, (name, lab_, bg, fg) in enumerate(((b, "ДО", NAVY, WHITE), (a, "ПОСЛЕ", POWDER, NAVY))):
+        x0 = 60 + k * (cw + g); box = (x0, top, x0 + cw, bot)
+        im, _ = band(name, cw * S, ch * S, (pl[0] * S, pl[1] * S), (pr[0] * S, pr[1] * S))
+        card(sl, im, box); pill(sl, box[0] + 16, box[1] + 16, lab_, bg, fg, 24, 600)
+    save_static(sl, n)
+
+
+def s9(): pair(9, BEFORE, AFTER, "ДО / ПОСЛЕ", "Прямой ракурс")
+
+
+def s10(): pair(10, B34, A34, "ДО / ПОСЛЕ", "Ракурс 3/4")
+
+
 def s8():
     sl = photo_bg(SURGEON, 0.5, 0.25, zoom=1.0, k=0.5, dark=0.45)
     vshade(sl, 0, H, 0.35, 0.85, DEEP)
@@ -419,10 +439,10 @@ def s8():
     box = (60, y, 1020, y + 170); sl.shadow(box, 28, 18, 100); sl.rrect(box, 28, WHITE, 22, outline=POWDER, w=1.2)
     para(sl, 100, y + 34, "Больше о возможностях собственной жировой ткани рассказываю в актуальном", 28, 300, WHITE, 880)
     sl.text((100, y + 112), "«ЛИПОФИЛИНГ»", bebas(48), POWDER)
-    save_static(sl, 8)
+    save_static(sl, 11)
 
 
-SLIDES = [s1, s2, s3, s4, s5, s6, s7, s8]
+SLIDES = [s1, s2, s3, s4, s5, s6, s7, slider, s9, s10, s8]
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
