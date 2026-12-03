@@ -80,7 +80,7 @@ def caption(fr, txt, y, t, t0, t1, size=40):
     a = _cap(txt, size); blend(fr, a, W / 2 - a.shape[1] / 2, y + 16 * (1 - p), WHITE, p)
 _CAPS = {}
 def _cap(txt, size):
-    if (txt, size) not in _CAPS: _CAPS[(txt, size)] = alpha_img(txt, mont(size, 300))
+    if (txt, size) not in _CAPS: _CAPS[(txt, size)] = alpha_img(txt, mont(size, 400))
     return _CAPS[(txt, size)]
 
 def chip(fr, txt, x, y, op=1.0):
