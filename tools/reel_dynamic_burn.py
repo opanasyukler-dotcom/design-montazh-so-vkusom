@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 """Reels — динамичный монтаж под трек «Burn For You»: грудь через 5 дней после операции.
 
-Every cut lands on a beat of the track (librosa beat grid, reel time = track time - T0). The ДО/ПОСЛЕ comparisons are never rushed:
-each angle holds ДО for ~2 beats, the slider sweeps on a beat, ПОСЛЕ holds for 2 beats more. Between them — the surgeon on beats
-(the close-up, the marking, the operating room in 0.5x slow motion). Her ПОСЛЕ video in the clinic (her own words as captions),
-then on the chorus drop the ПОСЛЕ-on-top / ДО-below collages, one per angle, and the logo over her result.
+Every cut lands on a beat of the track (librosa beat grid, reel time = track time - T0); every shot is used once, in story order:
+the patient (ДО in motion, the surgeon's voice from the examination; the examination and marking with its own sound) → the surgeon
+(the operating room, 0.5x slow motion, the close-up) → the results: front / 3/4 / side, ДО for 2 beats, the slider on a beat
+(the 3/4 one on the chorus drop), ПОСЛЕ for 2 beats; her own clip and voice; the logo. The music ducks under the voices.
 The patient is never shown above the neck (heads faded out / cropped; her own clip comes with the face blurred).
 
 usage: REEL_SRC=<dir: logo.png, _work/{track.wav, beats.npy, p_{do,po}_{front,34,side}.png (tools/align_pairs_full.py),
-                 do_vid.mp4, mark.mp4, surg.mp4, po_vid.mp4 (30 fps 1080x1920), or120.mp4 (120 fps 1080x1920)}>
+                 do_vid.mp4, mark.mp4, surg.mp4, po_vid.mp4 (30 fps 1080x1920), or120.mp4 (120 fps 1080x1920),
+                 IMG_0361/0362/0375.wav (48 kHz sound of do_vid / mark / po_vid)}>
        python3 tools/reel_dynamic_burn.py [--preview t1,t2 | --cover | --audio-only]
 """
 import os, sys, subprocess, wave, numpy as np, cv2
@@ -132,48 +133,38 @@ def zoomc(img, z, cx=540, cy=960):
 
 P = {(a, n): cv2.imread(os.path.join(WORK, f"p_{a}_{n}.png"))[..., ::-1].astype(np.float32) / 255 for a in ("do", "po") for n in ("front", "34", "side")}
 
-def collage(n, k=0.76, y_top=246, y_bot=1072, crop=(300, 1360)):
-    """ПОСЛЕ on top, ДО below, neck to hips, nothing cut"""
-    fr = np.zeros((H, W, 3), np.float32) + DEEP
-    for a, y0 in (("po", y_top), ("do", y_bot)):
-        c = cv2.resize(P[(a, n)][crop[0]:crop[1]], None, fx=k, fy=k, interpolation=cv2.INTER_AREA); x0 = (W - c.shape[1]) // 2; h_ = min(c.shape[0], H - y0)
-        fr[y0:y0 + h_, x0:x0 + c.shape[1]] = c[:h_]
-    return fr
-COL = {n: collage(n) for n in ("front", "34", "side")}
-
 # ---------------- the edit: (start beat, kind, args); a shot runs until the next one starts
 def b(k): return float(B[k])
-SHOTS = [
-    (None, "pair", ("front", 2)),                # 0 → B2: ДО — her front; on the hit (B2) the slider reveals ПОСЛЕ, held to B6
-    (6, "surg", (0.6, 1.0, 0.62)),               # the surgeon on beats
-    (7, "mark", (0.4, 1.3, 0.75)),
-    (8, "or", (0.3, 1.0)),                       # (source s, speed) 120 fps → 0.5 = slow motion
-    (9, "surg", (2.6, 1.0, 0.62)),
-    (10, "pair", ("34", 12)),                    # ДО 3/4 two beats, slider on B12, ПОСЛЕ two beats
-    (14, "or", (9.2, 0.5)),                      # the operating room, 0.5x
-    (16, "or", (4.9, 0.5)),
-    (18, "pair", ("side", 20)),
-    (22, "do", (2.1, 1.25, 0.95)),               # ДО in motion: the hands come down
-    (23, "mark", (3.4, 1.3, 0.75)),
-    (24, "surg", (4.2, 1.0, 0.62)),
-    (25, "or", (12.6, 0.5)),
-    (26, "po", (1.9, 1.22, 0.8)),               # ПОСЛЕ, her own clip: 4 beats front
-    (30, "po", (4.9, 1.32, 1.0)),                # 4 beats in profile
-    (34, "col", "front"),                        # chorus drop: the collages, 4 beats each
-    (38, "col", "34"),
-    (42, "col", "side"),
-    (46, "surg", (8.0, 1.0, 0.62)),
-    (48, "end", None),
+SHOTS = [                                        # every shot once, in story order: the patient → the surgeon → the results
+    (None, "do", (0.0, 1.0)),                   # ПАЦИЕНТКА: ДО in motion, the hands come down — the surgeon's voice from the examination
+    (8, "mark", (0.0, 1.0)),                     # the examination and the marking, its own sound
+    (21, "or", (0.3, 1.0, "В ОПЕРАЦИОННОЙ")),    # ХИРУРГ: (source s, speed, label) 120 fps → 0.5 = slow motion
+    (23, "surg", (0.6, 1.0, 0.62)),
+    (25, "or", (4.9, 0.5, None)),
+    (27, "or", (9.2, 0.5, None)),
+    (30, "pair", ("front", 32)),                 # РЕЗУЛЬТАТЫ: ДО two beats, the slider on the beat, ПОСЛЕ two beats
+    (34, "pair", ("34", 36)),                    # the chorus drop
+    (38, "pair", ("side", 40)),
+    (42, "po", (0.0, 1.22, 0.8)),                # her own clip and voice: «Господи, наконец-то они на своих местах»
+    (48, "po", (6.75, 1.32, 1.0)),               # «…сразу чувствуешь себя другим человеком»
+    (57, "end", None),
 ]
-DUR = b(54) + 0.3
+DUR = b(61) + 0.3
 STARTS = [0.0 if s[0] is None else b(s[0]) for s in SHOTS]
 DROP = b(34)
+VOICE = [(1.75, "IMG_0361", 1.75, 4.22),         # (reel s, source wav, from, to): «Отпускаем. Отлично. Спасибо.»
+         (b(8), "IMG_0362", 0.0, 6.43),          # the examination
+         (b(42), "IMG_0375", 0.0, 2.98),         # «Господи, наконец-то они на своих местах.»
+         (b(48), "IMG_0375", 6.75, 11.2)]        # «Прямо вот всё, когда на своём месте, сразу чувствуешь себя другим человеком.»
+CAPS = [(2.0, 2.62, "Отпускаем."), (2.94, 4.1, "Отлично. Спасибо."),
+        (b(42) + 0.0, b(42) + 1.3, "Господи, наконец-то"), (b(42) + 1.3, b(42) + 2.95, "они на своих местах!"),
+        (b(48) + 0.1, b(48) + 2.1, "Прямо вот всё, когда на своём месте,"), (b(48) + 2.45, b(48) + 4.45, "сразу чувствуешь себя другим человеком")]
 
 def vclip(k, st, t, z=1.0, fy=0.5, speed=1.0, fx=0.5):
     return cover(V[k].at(st + t * speed), z, fx, fy)
 def pair(n, t, b_slide):
     """ДО until the slide beat, then a pink-lined slider sweeps ПОСЛЕ in from the left; a slow push all along"""
-    ts = b(b_slide); z = 1.0 + 0.025 * t
+    ts = b(b_slide); z = 1.0 + 0.025 * (t - ts + 1.0)
     d, a = zoomc(P[("do", n)], z, 540, 760), zoomc(P[("po", n)], z, 540, 760)
     p = eio((t - ts) / 0.55)
     if p <= 0: fr = d.copy()
@@ -186,59 +177,49 @@ def pair(n, t, b_slide):
 
 xx = np.mgrid[0:1, 0:W][1].astype(np.float32); yy = np.arange(H, dtype=np.float32)[:, None, None]
 GBOT = (np.clip((yy - 1150) / 600, 0, 1) ** 1.4 * 0.8).astype(np.float32)
+NECK = (1 - np.clip((yy - 330) / 90, 0, 1)).astype(np.float32)        # ДО clips: the chin is in the top ~300 rows → faded to deep navy
 GTOP = ((1 - np.clip((yy - 180) / 520, 0, 1)) ** 1.5 * 0.75).astype(np.float32)
 def shade(fr, g): fr *= 1 - g; fr += g * DEEP
 
 HOOK = Head(["ГРУДЬ *ЧЕРЕЗ 5 ДНЕЙ*", "ПОСЛЕ ОПЕРАЦИИ"], 104, 272)
-HEND = Head(["РЕЗУЛЬТАТ *ЧЕРЕЗ 5 ДНЕЙ*"], 92, 1210)
+HEND = Head(["РЕЗУЛЬТАТ *ЧЕРЕЗ 5 ДНЕЙ*"], 92, 1180)
 
 def shot_at(t):
     i = max(j for j, s in enumerate(STARTS) if s <= t + 1e-6); return i, SHOTS[i], STARTS[i]
 
 def base(t):
     i, (_, kind, arg), t0 = shot_at(t); lt = t - t0
-    punch = 0.06 * (1 - eo(lt / 0.32))                                  # every cut lands with a small zoom punch
-    if kind == "pair":
-        n, b_sl = arg
-        fr, p = pair(n, t, b_sl); fr = zoomc(fr, 1 + (punch if i else 0), 540, 760)
-        shade(fr, GTOP if i == 0 else GTOP * 0.6)
-        lab = "ДО" if p < 0.5 else "ПОСЛЕ"; chip(fr, lab, 80, 1500 if i == 0 else 262, 1.0)
-        if i == 0: chip(fr, "5 дней", 80 + 0, 1572, cl((p - 0.6) * 3))
-        if i == 0: HOOK.draw(fr, t, 0.05)
+    punch = 0.06 * (1 - eo(lt / 0.32)) if i else 0.0                    # every cut lands with a small zoom punch
+    if kind == "do":
+        st, z = arg; fr = vclip("do", st, lt, z + 0.01 * lt, 0.0); shade(fr, NECK); shade(fr, GTOP); shade(fr, GBOT)
+        chip(fr, "ДО", 80, 1480); HOOK.draw(fr, t, 0.05); return fr
+    if kind == "mark":
+        st, z = arg; fr = vclip("mark", st, lt, z * (1 + punch) + 0.012 * lt, 0.0); shade(fr, NECK); chip(fr, "ОСМОТР И РАЗМЕТКА", 80, 262, eo(lt / 0.3)); return fr
+    if kind == "or":
+        st, sp, lab = arg; fr = vclip("or", st, lt, 1.0 + punch + 0.02 * lt, 0.5, sp)
+        if lab: chip(fr, lab, 80, 262, eo(lt / 0.3))
         return fr
     if kind == "surg":
         st, z, fx = arg; fr = vclip("surg", st, lt, z * (1 + punch), 0.5, fx=fx)
         shade(fr, GBOT * 0.8); blend(fr, LOGO_S, W / 2 - LOGO_S.shape[1] / 2, 1470, WHITE, 0.9 * eo(lt / 0.25)); return fr
-    if kind == "mark":
-        st, z, fy = arg; return vclip("mark", st, lt, z * (1 + punch), 1.0)
-    if kind == "do":
-        st, z, fy = arg; fr = vclip("do", st, lt, z * (1 + punch), 1.0); chip(fr, "ДО", 80, 262); return fr
-    if kind == "or":
-        st, sp = arg; return vclip("or", st, lt, 1.0 + punch + 0.02 * lt, 0.5, sp)
+    if kind == "pair":
+        n, b_sl = arg; fr, p = pair(n, t, b_sl); fr = zoomc(fr, 1 + punch * (1.6 if t0 == DROP else 1), 540, 760); shade(fr, GTOP * 0.6)
+        chip(fr, "ДО" if p < 0.5 else "ПОСЛЕ · 5 дней", 80, 262); return fr
     if kind == "po":
-        st, z, fy = arg; fr = vclip("po", st, lt, z * (1 + punch), fy); shade(fr, GBOT * 0.7)
-        chip(fr, "ПОСЛЕ · 5 дней", 80, 262)
-        q = ("Господи, наконец-то!", "Они на своих местах") if st < 4 else ("Всё на своём месте —", "сразу чувствуешь себя другим человеком")
-        caption(fr, q[0], 1380, t, t0 + 0.15, t0 + 1.95 * 2 - 0.1); caption(fr, q[1], 1440, t, t0 + 0.6, t0 + 1.95 * 2 - 0.1, 40 if st < 4 else 36)
-        return fr
-    if kind == "col":
-        fr = zoomc(COL[arg], 1 + punch * (1.6 if t0 == DROP else 1), 540, 1060)
-        chip(fr, "ПОСЛЕ", 80, 262); chip(fr, "ДО", 80, 1088)
-        hd = np.zeros((H, W), np.float32); hd[1062:1066, 80:1000] = 1; blend(fr, hd, 0, 0, PINK, 0.9)
-        return fr
+        st, z, fy = arg; fr = vclip("po", st, lt, z * (1 + punch), fy); shade(fr, GBOT * 0.7); chip(fr, "ПОСЛЕ · 5 дней", 80, 262); return fr
     if kind == "end":
-        fr = zoomc(P[("po", "front")], 1.0 + 0.02 * lt + punch, 540, 760); k = eo(lt / 0.8); shade(fr, (GBOT * 1.1 + 0.25 * k).clip(0, 0.92))
-        HEND.draw(fr, t, t0 + 0.15)
-        blend(fr, LOGO_L, W / 2 - LOGO_L.shape[1] / 2, 1380, WHITE, eo((lt - 0.5) / 0.6)); return fr
+        fr = cv2.GaussianBlur(vclip("po", 11.2, 0, 1.32, 1.0), (0, 0), 14); k = eo(lt / 0.6); shade(fr, np.float32(0.35 + 0.3 * k))
+        HEND.draw(fr, t, t0 + 0.15); blend(fr, LOGO_L, W / 2 - LOGO_L.shape[1] / 2, 1380, WHITE, eo((lt - 0.5) / 0.6)); return fr
     raise ValueError(kind)
 
 def render(t):
     fr = np.ascontiguousarray(base(t), np.float32)
-    for k in (2, 10, 18, 34, 48):                                       # a white flash on the bar hits
+    for k in (8, 21, 30, 34, 42, 57):                                   # a white flash on the section hits
         d = t - b(k)
-        if 0 <= d < 0.18: fr += (1 - fr) * (0.55 if k == 34 else 0.35) * (1 - d / 0.18) ** 2
+        if 0 <= d < 0.18: fr += (1 - fr) * (0.55 if k == 34 else 0.3) * (1 - d / 0.18) ** 2
     if 0 <= t - DROP < 0.3:                                             # the drop shakes
         k = 1 - (t - DROP) / 0.3; fr = np.roll(fr, (int(14 * k * np.sin((t - DROP) * 90)), int(10 * k * np.cos((t - DROP) * 70))), (0, 1))
+    for t0, t1, txt in CAPS: caption(fr, txt, 1400, t, t0, t1 + 0.15, 40 if len(txt) < 30 else 36)
     fo = cl((DUR - t) / 0.6); return fr * fo
 
 # ---------------- cover
@@ -254,13 +235,24 @@ def make_cover(path, k=0):
     cv2.imwrite(path, cv2.cvtColor((np.clip(fr, 0, 1) * 255).astype(np.uint8), cv2.COLOR_RGB2BGR), [cv2.IMWRITE_JPEG_QUALITY, 95])
 
 # ---------------- audio: the track from T0, a short fade-in, faded out over the end card, -14 LUFS
+def _wav(name):
+    w = wave.open(os.path.join(WORK, name + ".wav")); x = np.frombuffer(w.readframes(w.getnframes()), np.int16).astype(np.float64).reshape(-1, w.getnchannels()) / 32768
+    return x if x.shape[1] == 2 else np.repeat(x, 2, 1)
+def hp(x, fc):
+    X = np.fft.rfft(x, axis=0); f = np.fft.rfftfreq(len(x), 1 / SR)[:, None]; return np.fft.irfft(X * (f / fc) ** 2 / (1 + (f / fc) ** 2), len(x), axis=0)
 def build_audio(path):
-    w = wave.open(os.path.join(WORK, "track.wav")); x = np.frombuffer(w.readframes(w.getnframes()), np.int16).astype(np.float64).reshape(-1, w.getnchannels()) / 32768
-    if x.shape[1] == 1: x = np.repeat(x, 2, 1)
-    n = int(DUR * SR); seg = x[int(T0 * SR):int(T0 * SR) + n]; seg = np.pad(seg, ((0, n - len(seg)), (0, 0)))
-    tt = np.arange(n) / SR; seg *= (np.clip(tt / 0.04, 0, 1) * np.clip((DUR - tt) / 3.2, 0, 1) ** 1.6)[:, None]
-    tmp = path + ".raw.wav"
-    with wave.open(tmp, "wb") as o: o.setnchannels(2); o.setsampwidth(2); o.setframerate(SR); o.writeframes((np.clip(seg, -1, 1) * 32767).astype(np.int16).tobytes())
+    """the track from T0; the voices from the examination and her clip on top, the music ducked under them; -14 LUFS"""
+    n = int(DUR * SR); x = _wav("track"); mus = x[int(T0 * SR):int(T0 * SR) + n]; mus = np.pad(mus, ((0, n - len(mus)), (0, 0)))
+    mus = mus / np.sqrt(np.mean(mus ** 2)) * 0.1; vo = np.zeros((n, 2)); act = np.zeros(n)
+    for t0, name, a, o in VOICE:
+        sg = hp(_wav(name)[int(a * SR):int(o * SR)].mean(1, keepdims=True).repeat(2, 1), 110); fi, fo = int(0.04 * SR), int(0.12 * SR)
+        sg[:fi] *= (np.sin(np.linspace(0, np.pi / 2, fi)) ** 2)[:, None]; sg[-fo:] *= (np.cos(np.linspace(0, np.pi / 2, fo)) ** 2)[:, None]
+        rr = np.sqrt(np.mean(sg[:len(sg) // 960 * 960, 0].reshape(-1, 960) ** 2, 1)); sg *= 0.2 / (np.sqrt(np.mean(np.sort(rr)[-max(1, len(rr) // 4):] ** 2)) + 1e-6)
+        i = int(t0 * SR); vo[i:i + len(sg)] += sg[:n - i]; act[max(0, i - int(0.15 * SR)):i + len(sg)] = 1
+    vo = np.tanh(vo * 1.4) / 1.4; k = int(0.2 * SR); duck = np.convolve(act, np.ones(k) / k, "same")
+    tt = np.arange(n) / SR; mus *= ((1 - 0.72 * duck) * np.clip(tt / 0.04, 0, 1) * np.clip((DUR - tt) / 3.2, 0, 1) ** 1.6)[:, None]
+    mix = mus + vo; mix /= max(1, np.abs(mix).max() / 0.95); tmp = path + ".raw.wav"
+    with wave.open(tmp, "wb") as o: o.setnchannels(2); o.setsampwidth(2); o.setframerate(SR); o.writeframes((mix * 32767).astype(np.int16).tobytes())
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", tmp, "-af", "loudnorm=I=-14:TP=-1.5:LRA=11", "-ar", str(SR), path], check=True); os.remove(tmp)
 
 def to8(fr): return (np.clip(fr, 0, 1) * 255 + 0.5).astype(np.uint8)
