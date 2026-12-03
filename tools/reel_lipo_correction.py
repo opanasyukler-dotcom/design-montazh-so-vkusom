@@ -85,24 +85,39 @@ class Plate:
     """a navy plate with a pink hairline, bottom-anchored; it springs open, then the words rise in one by one"""
     def __init__(s, lines, size, bottom, maxw=880, stag=0.06):
         s.hd = Head(lines, size, 0, maxw=maxw, stag=stag); s.stag = stag
-        s.w = max(w for _, w in s.hd.rows) + 2 * 44; s.h = s.hd.h + 44
-        s.x0 = W / 2 - s.w / 2; s.y0 = bottom - s.h; s.hd.y = s.y0 + 16; s.n = s.hd.n
+        s.w = max(w for _, w in s.hd.rows) + 2 * 44; s.h = s.hd.h + 58
+        s.x0 = W / 2 - s.w / 2; s.y0 = bottom - s.h; s.n = s.hd.n
     def draw(s, fr, t, t0, t1):
         if t < t0 or t > t1 + 0.3: return
-        p = eback((t - t0) / 0.3); out = 1 - eio((t - t1) / 0.25); sw = s.w * min(1, p); sh = s.h * min(1, p); cx, cy = W / 2, s.y0 + s.h / 2
+        bob = 5 * np.sin((t - t0) * 2.4); y0 = s.y0 + bob; s.hd.y = y0 + 16
+        p = eback((t - t0) / 0.35); out = 1 - eio((t - t1) / 0.3); sw = s.w * min(1, p); sh = s.h * min(1, p); cx, cy = W / 2, y0 + s.h / 2
         if sw > 4: plate_bg(fr, cx - sw / 2, cy - sh / 2, cx + sw / 2, cy + sh / 2, 26, out)
         if t > t0 + 0.15: s.hd.draw(fr, t, t0 + 0.15, t1)
+        u = eo((t - t0 - 0.35 - s.n * s.stag) / 0.45)                       # a pink marker sweeps under the last (pink) line
+        if u > 0:
+            row, w = s.hd.rows[-1]; x0 = W / 2 - w / 2; yb = y0 + s.h - 24
+            m = np.zeros((14, int(w) + 8), np.float32); m[3:10, :int(4 + w * u)] = 1; blend(fr, cv2.GaussianBlur(m, (0, 0), 0.8), x0 - 4, yb, PINK, out)
 
 class Pill:
     """one item of the list: a navy pill that pops in from the left"""
     def __init__(s, txt, y, size=70):
-        s.a, _ = alpha_img(txt, bebas(size)); s.y = y; s.w = s.a.shape[1] + 64; s.h = int(size * 1.25); s.x0 = W / 2 - s.w / 2
+        s.a, _ = alpha_img(txt, bebas(size)); s.y = y; s.h = int(size * 1.25); s.w = s.a.shape[1] + 64 + s.h - 10; s.x0 = W / 2 - s.w / 2
     def draw(s, fr, t, t0, t1):
         if t < t0 or t > t1 + 0.3: return
         p = eback((t - t0) / 0.35); out = 1 - eio((t - t1) / 0.25); dx = -60 * (1 - eo((t - t0) / 0.35)); sw = s.w * min(1, max(0, p))
         if sw < 6: return
         plate_bg(fr, s.x0 + dx, s.y, s.x0 + dx + sw, s.y + s.h, s.h / 2, out)
-        q = eo((t - t0 - 0.12) / 0.25); blend(fr, s.a, s.x0 + dx + 32, s.y + (s.h - s.a.shape[0]) / 2 + 3 + 12 * (1 - q), WHITE, q * out)
+        q = eo((t - t0 - 0.12) / 0.25); blend(fr, s.a, s.x0 + dx + 22 + s.h - 10, s.y + (s.h - s.a.shape[0]) / 2 + 3 + 12 * (1 - q), WHITE, q * out)
+        c = eback((t - t0 - 0.2) / 0.3); r = (s.h / 2 - 12) * max(0, c); cx, cy = s.x0 + dx + s.h / 2 + 6, s.y + s.h / 2
+        if r > 2:
+            m = np.zeros((H, W), np.uint8); cv2.circle(m, (int(cx), int(cy)), int(r), 255, -1, cv2.LINE_AA); blend(fr, m.astype(np.float32) / 255, 0, 0, PINK, out)
+            k = eo((t - t0 - 0.38) / 0.3)
+            if k > 0:
+                pts = [(cx - r * 0.45, cy), (cx - r * 0.1, cy + r * 0.38), (cx + r * 0.5, cy - r * 0.38)]; m = np.zeros((H, W), np.uint8)
+                a, b = (pts[0], pts[1]) if k < 0.4 else (pts[1], pts[2]); f = k / 0.4 if k < 0.4 else (k - 0.4) / 0.6
+                if k >= 0.4: cv2.line(m, tuple(map(int, pts[0])), tuple(map(int, pts[1])), 255, 6, cv2.LINE_AA)
+                cv2.line(m, tuple(map(int, a)), (int(lerp(a[0], b[0], f)), int(lerp(a[1], b[1], f))), 255, 6, cv2.LINE_AA)
+                blend(fr, m.astype(np.float32) / 255, 0, 0, NAVY, out)
 
 def chip(fr, txt, x, y, op=1.0):
     if op <= 0: return
@@ -180,11 +195,11 @@ def vshot(name, off, z0, z1, cx, cy, ftop=0, dur=2.0):
     return f
 
 # ---------------- voice: the surgeon at the examination (reel t0, source, from, to)
-VOICE = [(0.20, "IMG_3641", 9.30, 14.85),     # «У пациентки в анамнезе есть липосакция живота, немножко неровности здесь у неё образовались,»
-         (5.85, "IMG_3641", 15.62, 18.30),    # «и поэтому мы хотим выровнять живот полностью.»
-         (8.75, "IMG_3642", 14.05, 17.30),    # «Пупочек немножко у нас не по серединке, видите, расположен.»
-         (12.20, "IMG_3642", 27.85, 32.12),   # «Поэтому после операции мы, конечно, постараемся его выровнять, чтобы он был по центру.»
-         (16.75, "IMG_3641", 3.05, 9.20)]     # «Мы делаем абдоминопластику, делаем подтяжку груди и липофилинг груди.»
+VOICE = [(0.30, "IMG_3641", 9.30, 14.85),     # «У пациентки в анамнезе есть липосакция живота, немножко неровности здесь у неё образовались,»
+         (6.30, "IMG_3641", 15.62, 18.30),    # «и поэтому мы хотим выровнять живот полностью.»
+         (9.70, "IMG_3642", 14.05, 17.30),    # «Пупочек немножко у нас не по серединке, видите, расположен.»
+         (13.50, "IMG_3642", 27.85, 32.12),   # «Поэтому после операции мы, конечно, постараемся его выровнять, чтобы он был по центру.»
+         (18.30, "IMG_3641", 3.05, 9.20)]     # «Мы делаем абдоминопластику, делаем подтяжку груди и липофилинг груди.»
 def R(k, s): return VOICE[k][0] + s - VOICE[k][2]               # source second of voice k → reel time
 CAP_Y = 1392
 SUBS_SRC = [(0, 9.38, 10.22, "У пациентки"), (0, 10.10, 11.50, "в *анамнезе* есть"), (0, 11.50, 12.80, "*липосакция* живота,"),
@@ -203,18 +218,18 @@ def dashed_v(m, x, y0, y1, dash=18, th=5):
 def midline(fr, mid, nav, z, cx, cy, lt, col_line=NAVY, label=None):
     """the plumb line drops down the midline, then a ring closes around the navel"""
     T = lambda x, y: (cx + (x - cx) * z, cy + (y - cy) * z)
-    p = eo(lt / 0.55)
+    p = eo(lt / 0.8)
     if p <= 0: return
     (lx, ly0), (_, ly1) = T(mid, 520), T(mid, 1500); ye = lerp(ly0, ly1, p)
     m = np.zeros((H, W), np.uint8); dashed_v(m, lx, max(0, ly0), ye); cv2.circle(m, (int(lx), int(ye)), 11, 255, -1, cv2.LINE_AA)
     blend(fr, m.astype(np.float32) / 255, 0, 0, col_line, 0.95)
-    q = eo((lt - 0.5) / 0.45)
+    q = eo((lt - 0.75) / 0.6)
     if q > 0:
         nx, ny = T(*nav); r = 30 * z; m = np.zeros((H, W), np.uint8)
         cv2.ellipse(m, (int(nx), int(ny)), (int(r), int(r)), -90, 0, 360 * q, 255, 5, cv2.LINE_AA); blend(fr, m.astype(np.float32) / 255, 0, 0, PINK, 1)
         m2 = np.zeros((H, W), np.uint8); cv2.ellipse(m2, (int(nx), int(ny)), (int(r) + 5, int(r) + 5), -90, 0, 360 * q, 255, 2, cv2.LINE_AA); blend(fr, m2.astype(np.float32) / 255, 0, 0, NAVY, 0.9)
-    if label and lt > 0.9:
-        u = eo((lt - 0.9) / 0.3); nx, ny = T(*nav); a, _ = alpha_img(label, mont(36, 600)); w, h = a.shape[1] + 30, 56
+    if label and lt > 1.3:
+        u = eo((lt - 1.3) / 0.35); nx, ny = T(*nav); a, _ = alpha_img(label, mont(36, 600)); w, h = a.shape[1] + 30, 56
         x0, y0 = int(nx + 30 * z + 24), int(ny - h / 2); plate_bg(fr, x0, y0, x0 + w * u, y0 + h, 18, u)
         if u > 0.6: blend(fr, a, x0 + 15, y0 + (h - a.shape[0]) / 2 + 2, WHITE, (u - 0.6) / 0.4)
 
@@ -224,35 +239,75 @@ def sparkle(fr, cx, cy, r, lt):
     pts = [(cx + (r * s if k % 2 == 0 else r * s * 0.22) * np.cos(a + k * np.pi / 4), cy + (r * s if k % 2 == 0 else r * s * 0.22) * np.sin(a + k * np.pi / 4)) for k in range(8)]
     m = np.zeros((H, W), np.uint8); cv2.fillPoly(m, [np.int32(pts)], 255, cv2.LINE_AA); blend(fr, m.astype(np.float32) / 255, 0, 0, PINK, 1)
 
+def pointer(fr, tip, lt, d=-1, size=1.0):
+    """a bouncing arrow pointing at the problem (d=-1: points left)"""
+    if lt < 0: return
+    u = eback(lt / 0.35); b = 16 * np.sin(lt * 9) * size; L = 120 * size * u; hw = 30 * size * u
+    if L < 4: return
+    tx, ty = tip[0] - d * b, tip[1]; hx = tx - d * hw * 1.5
+    poly = np.int32([(tx, ty), (hx, ty - hw), (hx, ty - hw * 0.4), (tx - d * L, ty - hw * 0.4), (tx - d * L, ty + hw * 0.4), (hx, ty + hw * 0.4), (hx, ty + hw)])
+    m = np.zeros((H, W), np.uint8); cv2.fillPoly(m, [poly], 255, cv2.LINE_AA); e = cv2.morphologyEx(m, cv2.MORPH_GRADIENT, np.ones((5, 5), np.uint8))
+    blend(fr, m.astype(np.float32) / 255, 0, 0, PINK, 1); blend(fr, e.astype(np.float32) / 255, 0, 0, NAVY, 1)
+def dashed_ellipse(fr, c, ax, lt, col=PINK):
+    """a dashed ring that draws itself around the area and keeps slowly turning"""
+    p = eo(lt / 0.7)
+    if p <= 0: return
+    m = np.zeros((H, W), np.uint8); rot = lt * 25; n = 28
+    for k in range(int(n * p)):
+        a0 = rot + k * 360 / n; cv2.ellipse(m, (int(c[0]), int(c[1])), (int(ax[0]), int(ax[1])), 0, a0, a0 + 360 / n * 0.55, 255, 6, cv2.LINE_AA)
+    blend(fr, m.astype(np.float32) / 255, 0, 0, col, 1)
+def progress(fr, t):
+    m = np.zeros((8, W), np.float32); m[1:7] = 1; blend(fr, m, 0, 236, NAVY, 0.45)
+    m2 = np.zeros((8, W), np.float32); m2[1:7, :int(W * t / DUR)] = 1; blend(fr, m2, 0, 236, PINK, 1)
+def with_fx(f, fx):
+    def g(t, lt): fr = f(t, lt); fx(fr, lt); return fr
+    return g
+
 # ---------------- shots
 def do_belly(t, lt):
-    return zoomc(P[("do", "front")], lerp(1.30, 1.55, eio(lt / 1.75)), 550, 1140)
+    z = lerp(1.30, 1.50, eio(lt / 1.9)); fr = zoomc(P[("do", "front")], z, 550, 1140); T = lambda x, y: (550 + (x - 550) * z, 1140 + (y - 1140) * z)
+    dashed_ellipse(fr, T(555, 960), (300 * z, 125 * z), lt - 0.35); pointer(fr, (T(555, 960)[0] + 300 * z + 20, T(555, 960)[1]), lt - 0.8, -1, 0.9); return fr
 NZ = (556, 1240)
 def navel_do(t, lt):
-    z = lerp(1.95, 2.15, eio(lt / 1.75)); fr = zoomc(P[("do", "front")], z, *NZ)
-    midline(fr, MID_DO, NAV_DO, z, *NZ, lt - 0.2); return fr
+    z = lerp(1.95, 2.15, eio(lt / 2.3)); fr = zoomc(P[("do", "front")], z, *NZ)
+    midline(fr, MID_DO, NAV_DO, z, *NZ, lt - 0.3); return fr
+def body_span(n):
+    xs = []
+    for a in ("do", "po"):
+        m = cv2.cvtColor((P[(a, n)] * 255).astype(np.uint8), cv2.COLOR_RGB2HSV)[..., 2][300:1500] > 75; c = np.where(m.mean(0) > 0.05)[0]; xs += [c.min(), c.max()]
+    return min(xs), max(xs)
 def pair(n, dur):
+    x0, x1 = body_span(n); cx = (x0 + x1) / 2; zmax = min(1.35, (W - 60) / (x1 - x0))     # the whole silhouette stays in frame
     def f(t, lt):
-        zd = 1.0 + 0.03 * cl(lt / 1.0); wp = eio((lt - 0.95) / 0.45)
-        zp = zd + 0.40 * eio((lt - 1.55) / (dur - 1.75))
-        do = zoomc(P[("do", n)], zd, 540, 1000)
+        zd = 1.0 + 0.02 * cl(lt / 1.3); wp = eio((lt - 1.3) / 0.8)
+        zp = zd + (zmax - zd) * eio((lt - 2.2) / (dur - 2.3)) if zmax > zd else zd
+        do = zoomc(P[("do", n)], zd, cx, 1000)
         if wp <= 0: fr = do
         else:
-            po = zoomc(P[("po", n)], zp, 540, 1000); x = int(W * wp); fr = do; fr[:, :x] = po[:, :x]
+            po = zoomc(P[("po", n)], zp, cx, 1000); x = int(W * wp); fr = do; fr[:, :x] = po[:, :x]
             if 0 < x < W:
                 g = np.exp(-((np.arange(W) - x) / 10.0) ** 2)[None, :, None] * 0.55; fr = fr * (1 - g) + g * PINK; fr[:, max(0, x - 2):x + 2] = PINK
-        chip_fade(fr, "ДО", 80, 270, t, t - lt + 0.05, t - lt + 1.2); chip_fade(fr, "ПОСЛЕ", 80, 270, t, t - lt + 1.3, 99)
-        if n == "front": midline(fr, MID_PO, NAV_PO, zp, 540, 1000, lt - 1.75, label="по центру")
+                m = np.zeros((H, W), np.uint8); cv2.circle(m, (x, 1000), 34, 255, -1, cv2.LINE_AA); blend(fr, m.astype(np.float32) / 255, 0, 0, PINK, 1)
+                m = np.zeros((H, W), np.uint8)
+                for d in (-1, 1): cv2.fillPoly(m, [np.int32([(x + d * 22, 1000), (x + d * 8, 988), (x + d * 8, 1012)])], 255, cv2.LINE_AA)
+                blend(fr, m.astype(np.float32) / 255, 0, 0, NAVY, 1)
+        chip_fade(fr, "ДО", 80, 270, t, t - lt + 0.05, t - lt + 1.6); chip_fade(fr, "ПОСЛЕ", 80, 270, t, t - lt + 1.7, 99)
+        if n == "front": midline(fr, MID_PO, NAV_PO, zp, cx, 1000, lt - 2.3, label="по центру")
         else:
-            sparkle(fr, 230, 900, 30, lt - 1.55); sparkle(fr, 860, 1020, 22, lt - 1.75)
+            sparkle(fr, cx - 300, 900, 30, lt - 2.1); sparkle(fr, cx + 290, 1060, 22, lt - 2.35)
         return fr
     return f
 CARD = (220, 250, 860, 1060); CROP = (72, 230, 1008, 1430)
 END_HEAD = Head(["НЕ УСТРАИВАЕТ РЕЗУЛЬТАТ", "*ПРЕДЫДУЩЕЙ ЛИПОСАКЦИИ?*"], 84, 1100)
-END_TXT = Head(["На консультации обсудим, какие варианты", "повторной коррекции возможны в вашем случае."], 34, 1318, font="mont", wght=400, stag=0.03)
+END_TXT = Head(["*Жду вас на консультации!*", "Подберём решение именно для вас"], 40, 1300, font="mont", wght=500, stag=0.05)
 LOGO = logo_alpha(330)
 def endcard(t, lt):
-    fr = np.zeros((H, W, 3), np.float32) + DEEP; p = eio(lt / 0.6); im = zoomc(P[("po", "front")], 1.0 + 0.03 * lt, 540, 830)
+    fr = np.zeros((H, W, 3), np.float32) + DEEP; p = eio(lt / 0.9)
+    rng = np.random.default_rng(5); m = np.zeros((H, W), np.uint8)                       # pink dust drifting up behind the card
+    for k in range(40):
+        x, y0, sp, r = rng.uniform(40, W - 40), rng.uniform(0, H), rng.uniform(30, 90), rng.uniform(2, 5)
+        cv2.circle(m, (int(x + 12 * np.sin(lt * 1.5 + k)), int((y0 - sp * lt) % H)), int(r), 255, -1, cv2.LINE_AA)
+    blend(fr, m.astype(np.float32) / 255, 0, 0, PINK, 0.5); im = zoomc(P[("po", "front")], 1.0 + 0.03 * lt, 540, 830)
     sx0, sy0, sx1, sy1 = [lerp(a, b, p) for a, b in zip((0, 0, W, H), CROP)]; dx0, dy0, dx1, dy1 = [lerp(a, b, p) for a, b in zip((0, 0, W, H), CARD)]
     crop = im[int(sy0):int(sy1), int(sx0):int(sx1)]; w, h = int(dx1 - dx0), int(dy1 - dy0)
     c = cv2.resize(crop, (w, h), interpolation=cv2.INTER_AREA); m = rr(0, 0, w - 1, h - 1, 40 * p, w, h).astype(np.float32)[..., None] / 255
@@ -260,33 +315,33 @@ def endcard(t, lt):
     if p > 0.05:
         e = cv2.morphologyEx((rr(dx0, dy0, dx0 + w - 1, dy0 + h - 1, 40 * p) > 127).astype(np.uint8) * 255, cv2.MORPH_GRADIENT, np.ones((3, 3), np.uint8))
         blend(fr, e.astype(np.float32) / 255, 0, 0, PINK, p)
-    chip_fade(fr, "ПОСЛЕ", CARD[0] + 20, CARD[1] + 20, lt, 0.6, 99)
-    END_HEAD.draw(fr, lt, 0.45); END_TXT.draw(fr, lt, 0.95)
-    u = eo((lt - 1.35) / 0.4); blend(fr, LOGO, W / 2 - LOGO.shape[1] / 2, 1450 + 20 * (1 - u), WHITE, u)
+    chip_fade(fr, "ПОСЛЕ", CARD[0] + 20, CARD[1] + 20, lt, 0.9, 99)
+    END_HEAD.draw(fr, lt, 0.7); END_TXT.draw(fr, lt, 1.5)
+    u = eo((lt - 2.0) / 0.5); blend(fr, LOGO, W / 2 - LOGO.shape[1] / 2, 1460 + 20 * (1 - u), WHITE, u)
     return fr
 
 V1, V2, V3, V4, V5 = [v[0] for v in VOICE]
+HOOK_TIP = (860, 880)
 SHOTS = [  # (start, frame(t, local t), transition in)
-    (0.00, vshot("IMG_3636", 9.0, 1.42, 1.30, 540, 960, 0, 1.25), None),                  # hands on the belly: the problem in the first frame
-    (1.25, vshot("IMG_3637", 4.30 - 1.25, 1.18, 1.24, 180, 1150, 0, 1.2), "punch"),        # bending forward in profile (the head out of frame on the right)
-    (2.45, vshot("IMG_3636", 12.2 - 2.45, 1.20, 1.34, 540, 1000, 0, 1.95), "slide"),
-    (4.40, vshot("IMG_3641", 9.30 - V1, 1.06, 1.12, 330, 1000, 0, 1.35), "circle"),          # the surgeon shows the belly — her own voice in sync
-    (5.75, vshot("IMG_3641", 15.62 - V2, 1.26, 1.32, 330, 1000, 0, 1.25), "punch"),
-    (7.00, do_belly, "glitch"),                                                              # ДО: the belly close up
-    (8.75, vshot("IMG_3642", 14.05 - V3, 1.22, 1.30, 700, 1500, 0, 1.55), "slide"),          # the marking, in sync
-    (10.30, navel_do, "circle"),                                                             # the navel left of the midline
-    (12.05, vshot("IMG_3642", 27.85 - V4, 1.30, 1.40, 760, 1500, 0, 2.35), "card"),         # «после операции постараемся его выровнять»
-    (14.40, vshot("IMG_3643", 7.2 - 14.40, 1.18, 1.26, 540, 1500, 0, 2.1), "slide"),         # the plumb line
-    (16.50, vshot("IMG_3641", 3.05 - V5, 1.05, 1.12, 700, 900, 0, 1.9), "glitch"),           # «мы делаем абдоминопластику…»
-    (18.40, vshot("IMG_3642", 50.0 - 18.40, 1.20, 1.28, 540, 1500, 0, 2.0), "slide"),
-    (20.40, vshot("IMG_3651", 0.5 - 20.40, 1.08, 1.16, 540, 700, 0, 2.55), "card"),          # the operating room
-    (22.95, pair("front", 2.8), "glitch"), (25.75, pair("34", 2.8), "slide"), (28.55, pair("side", 2.8), "slide"),
-    (31.35, vshot("IMG_3556", 0.3 - 31.35, 1.05, 1.18, 540, 900, 0, 1.55), "circle"),        # ПОСЛЕ: the belly close up
-    (32.90, endcard, "punch")]
-DUR = 35.40
+    (0.00, with_fx(vshot("IMG_3636", 9.0, 1.42, 1.30, 540, 960, 0, 2.3), lambda fr, lt: pointer(fr, HOOK_TIP, lt - 0.5)), None),   # hands on the belly
+    (2.30, vshot("IMG_3637", 4.2 - 2.30, 1.18, 1.24, 180, 1150, 0, 1.7), "slide"),        # bending forward in profile (the head out of frame on the right)
+    (4.00, with_fx(vshot("IMG_3636", 12.2 - 4.00, 1.20, 1.32, 540, 1000, 0, 2.0), lambda fr, lt: pointer(fr, (850, 900), lt - 0.4)), "slide"),
+    (6.00, vshot("IMG_3641", 15.62 - V2, 1.06, 1.14, 330, 1000, 0, 1.9), "circle"),         # the surgeon shows the belly — her own voice in sync
+    (7.90, do_belly, "card"),                                                                # ДО: the belly close up, the uneven area ringed
+    (9.80, vshot("IMG_3642", 14.05 - V3, 1.22, 1.30, 700, 1500, 0, 1.5), "slide"),           # the marking, in sync
+    (11.30, navel_do, "circle"),                                                             # the navel left of the midline
+    (13.60, vshot("IMG_3642", 27.85 - V4, 1.30, 1.40, 760, 1500, 0, 2.3), "card"),          # «после операции постараемся его выровнять»
+    (15.90, vshot("IMG_3643", 7.2 - 15.90, 1.18, 1.26, 540, 1500, 0, 2.3), "slide"),         # the plumb line
+    (18.20, vshot("IMG_3641", 3.05 - V5, 1.05, 1.12, 700, 900, 0, 2.2), "punch"),            # «мы делаем абдоминопластику…»
+    (20.40, vshot("IMG_3642", 50.0 - 20.40, 1.20, 1.28, 540, 1500, 0, 2.0), "slide"),
+    (22.40, vshot("IMG_3651", 0.5 - 22.40, 1.08, 1.16, 540, 700, 0, 2.2), "card"),           # the operating room
+    (24.60, pair("front", 3.9), "glitch"), (28.50, pair("34", 3.9), "slide"), (32.40, pair("side", 3.9), "slide"),
+    (36.30, vshot("IMG_3556", 0.3 - 36.30, 1.05, 1.15, 540, 900, 0, 1.7), "circle"),         # ПОСЛЕ: the belly close up
+    (38.00, endcard, "punch")]
+DUR = 42.80
 STARTS = [s[0] for s in SHOTS]
-TD = {"punch": 0.28, "slide": 0.32, "circle": 0.42, "card": 0.5, "glitch": 0.2}
-CIRC = {4.40: (330, 1000), 10.30: None, 31.35: (540, 900)}
+TD = {"punch": 0.4, "slide": 0.6, "circle": 0.7, "card": 0.8, "glitch": 0.3}
+CIRC = {6.00: (330, 1000), 11.30: None, 36.30: (540, 900)}
 
 def transition(kind, A, B, p, key):
     e = eio(p)
@@ -327,12 +382,12 @@ def shot_frame(k, t):
 
 # ---------------- text by meaning (plates bottom-anchored at 1330: below the breasts, above the subtitles)
 B0 = 1330
-TEXT = [(Plate(["ПОСЛЕ ЛИПОСАКЦИИ", "*ЖИВОТ ОСТАЛСЯ НЕРОВНЫМ?*"], 96, B0), 0.06, 4.28),
-        (Plate(["МОЖНО ЛИ ИСПРАВИТЬ", "*РЕЗУЛЬТАТ ПРЕДЫДУЩЕЙ ОПЕРАЦИИ?*"], 84, B0), 4.58, 8.60),
-        (Plate(["ДАЖЕ ПУПОК РАСПОЛОЖЕН", "*НЕ СОВСЕМ ПО ЦЕНТРУ*"], 86, B0), 8.85, 11.95),
-        (Plate(["А ВОТ ЧТО ПОЛУЧИЛОСЬ", "*ПОСЛЕ КОРРЕКЦИИ*"], 92, B0 + 120), 23.05, 25.60)]
-PILLS = [(Pill("АБДОМИНОПЛАСТИКА", 950), R(4, 3.62)), (Pill("КОРРЕКЦИЯ ТАЛИИ", 1062), R(4, 5.05)), (Pill("ПОДТЯЖКА И ЛИПОФИЛИНГ ГРУДИ", 1174), R(4, 5.84))]
-PILL_END = 22.80
+TEXT = [(Plate(["ПОСЛЕ ЛИПОСАКЦИИ", "*ЖИВОТ ОСТАЛСЯ НЕРОВНЫМ?*"], 96, B0), 0.06, 5.85),
+        (Plate(["МОЖНО ЛИ ИСПРАВИТЬ", "*РЕЗУЛЬТАТ ПРЕДЫДУЩЕЙ ОПЕРАЦИИ?*"], 84, B0), 6.15, 9.55),
+        (Plate(["ДАЖЕ ПУПОК РАСПОЛОЖЕН", "*НЕ СОВСЕМ ПО ЦЕНТРУ*"], 86, B0), 9.95, 13.45),
+        (Plate(["А ВОТ ЧТО ПОЛУЧИЛОСЬ", "*ПОСЛЕ КОРРЕКЦИИ*"], 92, B0 + 120), 24.75, 28.30)]
+PILLS = [(Pill("АБДОМИНОПЛАСТИКА", 950), R(4, 3.62)), (Pill("КОРРЕКЦИЯ ТАЛИИ", 1062), R(4, 4.85)), (Pill("ПОДТЯЖКА И ЛИПОФИЛИНГ ГРУДИ", 1174), R(4, 5.84))]
+PILL_END = 24.40
 
 def render(t):
     k = max(i for i, s in enumerate(STARTS) if s <= t + 1e-6); st, fn, kind = SHOTS[k]; fr = fn(t, t - st)
@@ -340,8 +395,9 @@ def render(t):
     for pl, t0, t1 in TEXT: pl.draw(fr, t, t0, t1)
     for pi, t0 in PILLS: pi.draw(fr, t, t0, PILL_END)
     for i, s in enumerate(SUBS):
-        nxt = SUBS[i + 1].t0 if i + 1 < len(SUBS) else 99; s.draw(fr, t, min(nxt - 0.02, s.t1 + 0.35))
+        nxt = SUBS[i + 1].t0 if i + 1 < len(SUBS) else 99; s.draw(fr, t, min(nxt - 0.2, s.t1 + 0.35))
     if t < 0.12: fr = zoomc(fr, 1 + 0.12 * (1 - eo(t / 0.12)))
+    progress(fr, t)
     return fr
 
 # ---------------- covers
@@ -401,12 +457,14 @@ def sfx_track(n):
         elif kind == "glitch": put(FX["vinyl"][:int(0.4 * SR)] * np.linspace(1, 0, int(0.4 * SR)), st - 0.05, 0.35)
         else: put(swoosh(0.42 if kind == "slide" else 0.6), st - 0.18, 0.2)
     put(boom(), 0.0, 0.3)
-    put(TICK, 10.5, 0.4); put(FX["clock"], 10.5, 0.22); put(pop(), 11.0, 0.25)                     # ДО: the line drops, the ring closes
-    for k in range(13, 16):
-        st = SHOTS[k][0]; put(TICK, st + 0.05, 0.3); put(swoosh(0.5), st + 0.9, 0.18); put(FX["bloom"], st + 1.35, 0.4)
-        if k == 13: put(TICK, st + 1.75, 0.35); put(pop(1300, 500), st + 2.25, 0.25); put(FX["click"], st + 2.65, 0.25)
-        else: put(FX["flutter"], st + 1.55, 0.3)
-    put(FX["title_hit"], 33.35, 0.4); put(glass(1174.7), 34.25, 0.1)
+    nv = SHOTS[6][0]; put(TICK, nv + 0.3, 0.4); put(FX["clock"], nv + 0.3, 0.22); put(pop(), nv + 1.05, 0.25)   # ДО: the line drops, the ring closes
+    put(pop(1300, 600), 0.5, 0.2); put(pop(1300, 600), 4.4, 0.2); put(FX["squish"], 7.9 + 0.35, 0.25); put(pop(1300, 600), 7.9 + 0.8, 0.2)   # arrows, the ring on the belly
+    for k in range(12, 15):
+        st = SHOTS[k][0]; put(TICK, st + 0.05, 0.3); put(swoosh(0.9), st + 1.25, 0.18); put(FX["bloom"], st + 2.05, 0.4)
+        if k == 12: put(TICK, st + 2.3, 0.35); put(pop(1300, 500), st + 3.05, 0.25); put(FX["click"], st + 3.6, 0.25)
+        else: put(FX["flutter"], st + 2.1, 0.3)
+    for pi, t0 in PILLS: put(FX["click"], t0 + 0.4, 0.2)
+    e = SHOTS[-1][0]; put(FX["title_hit"], e + 0.7, 0.4); put(FX["click"], e + 1.5, 0.25); put(glass(1174.7), e + 2.0, 0.1)
     return out[:n]
 def build_audio(path):
     n = int(DUR * SR); vo = np.zeros(n)
