@@ -27,18 +27,22 @@ def rr(x0, y0, x1, y1, r):
     return m
 class Plate:
     """a navy plate with a pink hairline, bottom-anchored; it springs open, then the words rise in one by one (a key click each)"""
-    def __init__(s, lines, size, bottom, font="bebas", wght=500, maxw=860, stag=0.06):
-        s.hd = R.Head(lines, size, 0, maxw=maxw, stag=stag, font=font, wght=wght); s.stag = stag
-        s.w = max(w for _, w in s.hd.rows) + 2 * 44; s.h = s.hd.h + (44 if font == "bebas" else 36)
+    def __init__(s, lines, size, bottom, font="bebas", wght=500, maxw=860, stag=0.06, sub=None, sub_size=34, op=0.86):
+        s.hd = R.Head(lines, size, 0, maxw=maxw, stag=stag, font=font, wght=wght); s.stag = stag; s.op = op
+        s.sub = R.Head([sub], sub_size, 0, maxw=maxw, stag=stag, font="mont", wght=400) if sub else None      # an optional small line under the headline
+        sh = s.sub.h + 4 if s.sub else 0
+        s.w = max(w for _, w in s.hd.rows + (s.sub.rows if s.sub else [])) + 2 * 44; s.h = s.hd.h + sh + (44 if font == "bebas" else 36)
         s.x0 = W / 2 - s.w / 2; s.y0 = bottom - s.h; s.hd.y = s.y0 + (16 if font == "bebas" else 10); s.n = s.hd.n
+        if s.sub: s.sub.y = s.hd.y + s.hd.h + 6
     def draw(s, fr, t, t0, t1):
         if t < t0 or t > t1 + 0.3: return
         p = eback((t - t0) / 0.3); out = 1 - eio((t - t1) / 0.25); sw = s.w * min(1, p); cx, cy = W / 2, s.y0 + s.h / 2
         if sw > 4:
             m = rr(cx - sw / 2, cy - s.h * min(1, p) / 2, cx + sw / 2, cy + s.h * min(1, p) / 2, 26).astype(np.float32) / 255
-            blend(fr, m, 0, 0, NAVY, 0.86 * out)
+            blend(fr, m, 0, 0, NAVY, s.op * out)
             e = cv2.morphologyEx((m > 0.5).astype(np.uint8) * 255, cv2.MORPH_GRADIENT, np.ones((3, 3), np.uint8)); blend(fr, e.astype(np.float32) / 255, 0, 0, PINK, 0.9 * out)
         if t > t0 + 0.18: s.hd.draw(fr, t, t0 + 0.18, t1)
+        if s.sub and t > t0 + 0.18 + s.n * s.stag: s.sub.draw(fr, t, t0 + 0.18 + s.n * s.stag, t1)
 
 def caption(fr, txt, y, t, t0, t1, size=42):
     p = eo((t - t0) / 0.25) * (1 - eio((t - t1) / 0.2))
@@ -80,7 +84,7 @@ B0 = 1350
 TEXT = [(Plate(["ГРУДЬ ПОТЕРЯЛА ФОРМУ", "*И ОПУСТИЛАСЬ*"], 84, B0), 0.05, 1.50),                   # ДО
         (Plate(["НАКОНЕЦ-ТО ВСЕ", "*НА СВОИХ МЕСТАХ!*"], 96, B0), 1.72, 4.66),                      # the reveal — the headline
         (Plate(["ВЫПОЛНИЛИ", "*ПОДТЯЖКУ ГРУДИ*", "БЕЗ ИМПЛАНТОВ"], 84, 1070), 4.80, 6.52),                           # examination, operating room, surgeon: below the breasts, above the surgeon’s face
-        (Plate(["*5 ДНЕЙ*", "ПОСЛЕ ОПЕРАЦИИ"], 90, B0), 6.66, 8.98),                                # her clip
+        (Plate(["Я *ХУДЕЕ СТАЛА*"], 96, B0, sub="5 дней после операции", op=0.98), 6.66, 8.98),   # her clip: her own words, the day count small; solid — it hides the edit's own misspelt subtitle
         (Plate(["*Задача:* вернуть более высокое", "положение груди и скорректировать", "её форму."], 40, B0, font="mont", wght=500, stag=0.04), 9.08, 12.0),   # 3/4: the task and how it came out
         (Plate(["СРАЗУ ЧУВСТВУЕШЬ СЕБЯ", "*ДРУГИМ ЧЕЛОВЕКОМ*"], 80, B0), 12.12, 99)]               # side, to the end
 CAP_Y = 1400
