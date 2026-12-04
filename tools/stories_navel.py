@@ -93,16 +93,17 @@ ND_L = [(18.1, 131, 373), (18.6, 262, 398)]
 ND_R = [(18.1, 315, 328), (18.6, 350, 315), (19.1, 360, 302), (19.6, 358, 315), (20.1, 350, 328), (20.6, 340, 302), (21.1, 300, 302),
         (21.6, 340, 302), (22.1, 363, 328), (22.6, 360, 353), (23.1, 333, 353), (23.6, 280, 328), (24.1, 169, 391), (24.5, 169, 391)]
 # IMG_3643 is the only shot with bare nipples (everywhere else the patient wears her own blue stickers);
-# keyed from 1.5 s, before that the nipple is fully under the surgeon's hand
-NE = [(1.5, 322, 444), (2.0, 329, 434), (2.5, 331, 434), (3.0, 333, 439), (3.5, 328, 439), (4.0, 320, 439), (4.5, 331, 444),
+# keyed from the first frame
+NE = [(0.5, 335, 454), (0.75, 329, 454), (1.0, 330, 425), (1.25, 327, 424), (1.5, 325, 435), (1.75, 330, 439), (2.0, 331, 439),
+      (2.25, 333, 435), (2.5, 334, 435), (2.75, 335, 431), (3.0, 329, 428), (3.5, 328, 439), (4.0, 320, 439), (4.5, 331, 444),
       (5.0, 331, 439), (5.5, 354, 439), (6.0, 356, 439), (6.5, 360, 450), (7.0, 360, 465), (7.5, 356, 460), (8.0, 355, 470),
-      (8.5, 355, 476), (9.0, 356, 476)]
+      (8.5, 355, 476), (9.0, 356, 476)]   # from the very first frame (0.25 s steps where the hand moves)
 CLEAN = {  # key: (file, from, to, objects) — stickers only on bare nipples (shot E); her own stickers stay untouched
     "A": ("IMG_3642.MP4", 11.1, 24.5, [("face_static", 350, 40, 300, 320)]),
     "B": ("IMG_3641.MP4", 8.8, 13.6, []),
     "C": ("IMG_3642.MP4", 2.0, 6.75, [("face_static", 340, 30, 320, 240)]),
     "D": ("IMG_3641.MP4", 18.1, 24.5, []),
-    "E": ("IMG_3643.MP4", 0.5, 9.0, [("face_static", 170, 30, 320, 240), ("nipple_keys", NE, 0, 56, 56)]),
+    "E": ("IMG_3643.MP4", 0.5, 9.0, [("face_static", 170, 30, 320, 240), ("nipple_keys", NE, 0, 64, 64)]),
 }
 
 
@@ -237,11 +238,23 @@ ANCH = {19.0: ((1195, 1378), 0.50), 20.0: ((1098, 1448), 0.50), 13.0: ((1558, 13
 
 # ДО front = the frame where she stands straight (IMG_3634 at 20 s): stickers levelled (-3.6 deg), and her
 # nipple->crotch here is 1132 px instead of 1090, so the scale is corrected to keep the body the same size
-LEVEL = {20.0: -3.56}
+LEVEL = {}
 KFIX = {20.0: 1090 / 1132}
 
 
+# front pair is matched by the SHOULDERS (studio rule): shoulder line level, same width, same height, centred
+SHOULDER = {20.0: ((465, 759), (1625, 745)), "IMG_1161.JPG": ((354, 342), (1195, 350))}
+SH_W, SH_Y = 402, 40
+
+
 def placed(img, key, k, w, h, ay_frac=0.30):
+    if key in SHOULDER:
+        m = body_mask(img); (x1, y1), (x2, y2) = SHOULDER[key]
+        ang = math.degrees(math.atan2(y2 - y1, x2 - x1)); kk = SH_W / math.hypot(x2 - x1, y2 - y1)
+        cx, cy = (x1 + x2) / 2, (y1 + y2) / 2
+        M = cv2.getRotationMatrix2D((float(cx), float(cy)), float(ang), float(kk)); M[0, 2] += w / 2 - cx; M[1, 2] += SH_Y - cy
+        a = cv2.GaussianBlur(m.astype(np.float32), (0, 0), 1.5)[..., None]
+        return Image.fromarray(cv2.warpAffine((img * a).astype(np.uint8), M, (w, h), flags=cv2.INTER_AREA, borderValue=(0, 0, 0)))
     m = body_mask(img); (ax, ay), fx = ANCH[key]
     k *= KFIX.get(key, 1.0)
     M = cv2.getRotationMatrix2D((float(ax), float(ay)), float(LEVEL.get(key, 0.0)), float(k))
