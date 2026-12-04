@@ -79,7 +79,7 @@ def sparkle(fr, cx, cy, r, t, t0):
 B0 = 1350
 TEXT = [(Plate(["ГРУДЬ ПОТЕРЯЛА ФОРМУ", "*И ОПУСТИЛАСЬ*"], 84, B0), 0.05, 1.50),                   # ДО
         (Plate(["НАКОНЕЦ-ТО ВСЕ", "*НА СВОИХ МЕСТАХ!*"], 96, B0), 1.72, 4.66),                      # the reveal — the headline
-        (Plate(["ВЫПОЛНИЛИ", "*ПОДТЯЖКУ ГРУДИ*"], 90, 990), 4.80, 6.52),                             # examination, operating room, surgeon — higher here: the surgeon's face is low in the split shot
+        (Plate(["ВЫПОЛНИЛИ", "*ПОДТЯЖКУ ГРУДИ*", "БЕЗ ИМПЛАНТОВ"], 84, 1070), 4.80, 6.52),                           # examination, operating room, surgeon: below the breasts, above the surgeon’s face
         (Plate(["*5 ДНЕЙ*", "ПОСЛЕ ОПЕРАЦИИ"], 90, B0), 6.66, 8.98),                                # her clip
         (Plate(["*Задача:* вернуть более высокое", "положение груди и скорректировать", "её форму."], 40, B0, font="mont", wght=500, stag=0.04), 9.08, 12.0),   # 3/4: the task and how it came out
         (Plate(["СРАЗУ ЧУВСТВУЕШЬ СЕБЯ", "*ДРУГИМ ЧЕЛОВЕКОМ*"], 80, B0), 12.12, 99)]               # side, to the end
