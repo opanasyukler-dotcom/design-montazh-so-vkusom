@@ -690,7 +690,8 @@ def s_c(t):
     HC.draw(fr, t, T_S["C"] + 0.05); return fr
 # D — «после операции постараемся его выровнять, чтобы он был по центру»: the marking, the plumb line
 HD = low(Drop(["ЗАДАЧА: ВЫРОВНЯТЬ", "*ПУПОК ПО ЦЕНТРУ*"], 84, LX, 0, maxw=920))
-NIP_3643 = [(7.2, 534, 690), (7.8, 528, 681), (8.4, 516, 680), (9.0, 523, 690), (9.6, 516, 716), (10.4, 516, 716)]
+NIP_3643 = [(7.0, 546, 690), (7.25, 546, 692), (7.5, 545, 702), (7.75, 543, 707), (8.0, 539, 707), (8.25, 537, 720), (8.5, 536, 715), (8.75, 538, 717),
+            (9.0, 538, 715), (9.25, 538, 715), (9.5, 536, 715), (9.75, 538, 717), (10.0, 543, 712), (10.25, 556, 715), (10.5, 558, 717), (10.75, 560, 720)]   # nipple tracked by hand every 0.25 s
 def stickered_3643(st):
     f = V["IMG_3643"].at(st).copy(); x = np.interp(st, [q[0] for q in NIP_3643], [q[1] for q in NIP_3643]); y = np.interp(st, [q[0] for q in NIP_3643], [q[2] for q in NIP_3643])
     put_sticker(f, x, y, 34); return f.astype(np.float32) / 255
@@ -734,11 +735,10 @@ def s_cmp(t):
     title_plate(fr, HF, t, T_CMP + 0.1); HF.draw(fr, t, T_CMP + 0.2)
     return fr
 # G — ПОСЛЕ close up, the question
-HG = low(center_drop(Drop(["НЕ УСТРАИВАЕТ РЕЗУЛЬТАТ", "*ПРЕДЫДУЩЕЙ ЛИПОСАКЦИИ?*"], 76, LX, 0, maxw=920)))
 def s_g(t):
     u = t - T_G; fr = dark(cam("IMG_3556", 0.3 + u, lerp(1.05, 1.16, eo(u / 3.4)), 540, 900)); chip(fr, "ПОСЛЕ", LX, 262)
     sparkle(fr, 300, 760, 26, t, T_G + 0.6); sparkle(fr, 800, 700, 20, t, T_G + 0.9)
-    HG.draw(fr, t, T_G + 0.15); return fr
+    return fr                                                                  # no headline here
 # Z — the end card
 HZ = Drop(["ЖДУ ВАС", "*НА КОНСУЛЬТАЦИИ*"], 100, LX, 820, maxw=920)
 TZ2 = Track(["подберём решение именно для вас"], 40, LX, 0, 400)
@@ -769,7 +769,7 @@ def render(t):
 # ---------------- sound: the music under the voice, a sound for every element
 def SFX_HOOK(put, typing, TICK, FX):
     typing(HA, 0.05, 0.4); typing(HB, T_S["B"] + 0.05); typing(HC, T_S["C"] + 0.05); typing(HD, T_S["D"] + 0.05); typing(HE, T_S["E"] + 0.05)
-    typing(HF, T_CMP + 0.2); typing(HG, T_G + 0.15); typing(HZ, T_Z + 0.2)
+    typing(HF, T_CMP + 0.2); typing(HZ, T_Z + 0.2)
     put(TICK, Rs("A", 11.5), 0.45); put(TICK, Rs("A", 13.2), 0.45); put(water(), Rs("A", 13.2), 0.25)
     put(FX["squish"], T_S["B"] + 0.4, 0.3); put(TICK, Rs("B", 16.9), 0.45); put(swoosh(0.4), T_B2() - 0.1, 0.12); put(FX["clock"], T_B2() + 0.2, 0.2)
     tn = T_S["C"] + 1.5; put(swoosh(0.4), tn - 0.1, 0.12); put(FX["clock"], tn + 0.25, 0.22); put(water(), tn + 1.0, 0.3); put(TICK, tn + 1.55, 0.45)
