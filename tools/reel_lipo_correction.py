@@ -518,12 +518,13 @@ def cam(k, st, z, cx, cy): return zoomc(V[k].at(st).astype(np.float32) / 255, z,
 P = {(a, n): cv2.imread(os.path.join(WORK, f"p_{a}_{n}.png"))[..., ::-1].astype(np.float32) / 255 for a in ("do", "po") for n in ("front", "34", "side")}
 
 # ---------------- voice: the surgeon at the examination, whole sentences
-VO = [("A", "IMG_3641", [(9.30, 14.85)]),     # у пациентки в анамнезе есть липосакция живота, немножко неровности здесь у неё образовались,
+VO = [("E", "IMG_3641", [(0.70, 9.20)]),     # (the surgeon to camera) сегодня у нас комплексная операция: мы делаем абдоминопластику, делаем подтяжку груди и липофилинг груди
+      ("A", "IMG_3641", [(9.30, 14.85)]),     # у пациентки в анамнезе есть липосакция живота, немножко неровности здесь у неё образовались,
       ("B", "IMG_3641", [(15.62, 18.30)]),    # и поэтому мы хотим выровнять живот полностью
       ("C", "IMG_3642", [(14.05, 17.30)]),    # пупочек немножко у нас не по серединке, видите, расположен
       ("D", "IMG_3642", [(27.85, 32.12)]),    # поэтому после операции мы, конечно, постараемся его выровнять, чтобы он был по центру
-      ("E", "IMG_3641", [(3.05, 9.20)])]      # мы делаем абдоминопластику, делаем подтяжку груди и липофилинг груди
-GAP = {"B": 0.45, "C": 0.6, "D": 0.5, "E": 0.6}
+      ]
+GAP = {"A": 0.5, "B": 0.45, "C": 0.6, "D": 0.5}
 SEG = []; _t = 0.1
 for _b, _s, _parts in VO:
     if SEG: _t += GAP[_b]
@@ -538,14 +539,14 @@ def Rs(b, src):
     return t0 + acc
 def Sr(b, t):
     _, _, parts, t0, d = next(x for x in SEG if x[0] == b); u = t - t0; return parts[0][0] + u
-T_S = {b: vstart(b) - 0.12 for b, *_ in VO}; T_S["A"] = 0.0
-T_CMP = vend("E") + 0.6; CMP_D = 3.8; T_G = T_CMP + 3 * CMP_D; T_Z = T_G + 3.4; DUR = T_Z + 3.6
+T_S = {b: vstart(b) - 0.12 for b, *_ in VO}; T_S["E"] = 0.0
+T_CMP = vend("D") + 0.6; CMP_D = 3.8; T_G = T_CMP + 3 * CMP_D; T_Z = T_G + 3.4; DUR = T_Z + 3.6
 
 # ---------------- captions (phrases, the spoken word lights up, the key words pink)
 FIX = {"ананузе": "анамнезе", "нее": "неё"}
-KEY = {"липосакция", "неровности", "выровнять", "живот", "Пупочек", "серединке,", "центру.", "абдоминопластику,", "подтяжку", "липофилинг"}
+KEY = {"комплексная", "липосакция", "неровности", "выровнять", "живот", "Пупочек", "серединке,", "центру.", "абдоминопластику,", "подтяжку", "липофилинг"}
 _W = {k: [(FIX.get(w, w), a, e) for w, a, e in eval(open(os.path.join(SRC, f"tr_{k}.txt")).read().replace("np.float64", ""))] for k in ("IMG_3641", "IMG_3642")}
-_W["IMG_3641"] = [x for x in _W["IMG_3641"] if not (3.0 <= x[1] < 9.2)] + [("Мы", 3.14, 3.32), ("делаем", 3.32, 3.62), ("абдоминопластику,", 3.62, 5.32), ("делаем", 5.6, 5.84),
+_W["IMG_3641"] = [x for x in _W["IMG_3641"] if not (3.0 <= x[1] < 9.2)] + [("мы", 3.14, 3.32), ("делаем", 3.32, 3.62), ("абдоминопластику,", 3.62, 5.32), ("делаем", 5.6, 5.84),
     ("подтяжку", 5.84, 6.44), ("груди", 6.44, 7.5), ("и", 7.5, 8.06), ("липофилинг", 8.06, 8.64), ("груди.", 8.64, 9.14)]
 _W["IMG_3641"] = [(w if not (w == "полностью," and a > 17) else "полностью.", a, e) for w, a, e in _W["IMG_3641"]]
 _W["IMG_3642"] = [("Пупочек", 14.10, 14.44), ("немножко", 14.44, 14.9), ("у", 14.9, 14.92), ("нас", 14.92, 15.42), ("не", 15.42, 15.62), ("по", 15.62, 15.84),
@@ -583,7 +584,7 @@ def subtitles(fr, t):
         x = W / 2 - tw / 2; y = CAP_Y + 16 * (1 - p)
         for a_, col, a in ims:
             lit = 1.0 if t >= a - 0.04 else 0.42
-            blend(fr, a_, x, y - a_.shape[0] / 2, col, op * lit)                                    # no dark outline/shadow on the letters; x += a_.shape[1] + sp
+            blend(fr, a_, x, y - a_.shape[0] / 2, col, op * lit); x += a_.shape[1] + sp           # no dark outline/shadow on the letters
 
 # ---------------- ADHD helpers: a bouncing pointer, a turning dashed ring, the navel against the midline
 def pointer(fr, tip, lt, d=-1, size=1.0):
@@ -656,13 +657,14 @@ def center_drop(hd):
 
 # A — the hook: her belly, the surgeon's voice: liposuction in the past, irregularities
 HA = low(Drop(["ПОСЛЕ ЛИПОСАКЦИИ", "*ЖИВОТ ОСТАЛСЯ НЕРОВНЫМ?*"], 84, LX, 0, maxw=920))
-def s_a(t):
+def s_a(t0):
+    t = t0 - T_S["A"]
     if t < 2.3: fr = cam("IMG_3636", 9.0 + t, lerp(1.42, 1.30, eo(t / 2.3)), 540, 960)
     elif t < 4.0: fr = flash(cam("IMG_3637", 4.2 + t - 2.3, lerp(1.18, 1.24, (t - 2.3) / 1.7), 180, 1150), t - 2.3)
     else: fr = flash(cam("IMG_3636", 12.2 + t - 4.0, lerp(1.20, 1.30, eo((t - 4.0) / 2.2)), 540, 1000), t - 4.0)
-    fr = dark(fr); HA.draw(fr, t, 0.05)
+    fr = dark(fr); HA.draw(fr, t, 0.05); t = t0
     labels_up(fr, t, [("липосакция живота в анамнезе", Rs("A", 11.5), False), ("неровности", Rs("A", 13.2), False)], HA.y)
-    if t > Rs("A", 13.2) and t >= 4.0: pointer(fr, (860, 880), t - Rs("A", 13.2))
+    if t > Rs("A", 13.2) and t - T_S["A"] >= 4.0: pointer(fr, (860, 880), t - Rs("A", 13.2))
     return fr
 # B — the surgeon shows the belly: «поэтому мы хотим выровнять живот полностью»; ДО close up, the uneven area ringed
 HB = low(Drop(["МОЖНО ЛИ ИСПРАВИТЬ", "*РЕЗУЛЬТАТ ПРЕДЫДУЩЕЙ ОПЕРАЦИИ?*"], 76, LX, 0, maxw=920))
@@ -703,12 +705,11 @@ def s_d(t):
     if t < tp: icard(fr, "centre", 860, 380, 0.62, t, Rs("D", 30.5), tp - 0.1)
     return fr
 # E — the plan: «мы делаем абдоминопластику, подтяжку груди и липофилинг груди», each item ticks in on the word
-HE = low(Drop(["ПЛАН *ОПЕРАЦИИ*"], 96, LX, 0, maxw=920))
+HE = low(Drop(["СЕГОДНЯ У НАС", "*КОМПЛЕКСНАЯ ОПЕРАЦИЯ*"], 84, LX, 0, maxw=920))
 PLAN = [("абдоминопластика", Rs("E", 3.62)), ("коррекция талии", Rs("E", 4.7)), ("подтяжка груди", Rs("E", 5.84)), ("липофилинг груди", Rs("E", 8.06))]
 def s_e(t):
-    t1, t2 = T_S["E"] + 2.3, T_S["E"] + 4.3
-    if t < t1: fr = cam("IMG_3641", Sr("E", t), lerp(1.05, 1.12, eo((t - T_S["E"]) / 2.3)), 700, 900)
-    elif t < t2: fr = flash(cam("IMG_3642", 50.0 + t - t1, lerp(1.20, 1.28, eo((t - t1) / 2.0)), 540, 1500), t - t1)
+    t2 = Rs("E", 7.4)                                                          # the surgeon to camera, then the operating room on «липофилинг груди»
+    if t < t2: fr = cam("IMG_3641", Sr("E", t), lerp(1.04, 1.12, eo(t / t2)), 700, 700)
     else: fr = flash(cam("IMG_3651", 0.5 + t - t2, lerp(1.08, 1.16, eo((t - t2) / 2.4)), 540, 700), t - t2)
     fr = dark(fr); HE.draw(fr, t, T_S["E"] + 0.05); ticks_up(fr, t, PLAN, HE.y); return fr
 # F — ДО → ПОСЛЕ, the same scale and angle, the whole silhouette in frame: ДО, the diagonal wipe, ПОСЛЕ eases closer (never cropping the body)
@@ -749,8 +750,8 @@ def s_z(t):
     if t > DUR - 0.8: fr = fr * (1 - eio((t - DUR + 0.8) / 0.8))
     return fr
 
-SCENES = [(0, s_a), (T_S["B"], s_b), (T_S["C"], s_c), (T_S["D"], s_d), (T_S["E"], s_e), (T_CMP, s_cmp), (T_G, s_g), (T_Z, s_z)]
-TRANS = {T_S["B"]: ("zoom", 0.4), T_S["C"]: ("diag", 0.5), T_S["D"]: ("zoom", 0.4), T_S["E"]: ("diag", 0.5), T_CMP: ("iris", 0.6), T_G: ("diag", 0.5), T_Z: ("iris", 0.6)}
+SCENES = [(0, s_e), (T_S["A"], s_a), (T_S["B"], s_b), (T_S["C"], s_c), (T_S["D"], s_d), (T_CMP, s_cmp), (T_G, s_g), (T_Z, s_z)]
+TRANS = {T_S["A"]: ("diag", 0.5), T_S["B"]: ("zoom", 0.4), T_S["C"]: ("diag", 0.5), T_S["D"]: ("zoom", 0.4), T_CMP: ("iris", 0.6), T_G: ("diag", 0.5), T_Z: ("iris", 0.6)}
 def base(t):
     k = max(i for i, (s0, _) in enumerate(SCENES) if t >= s0); s0, fn = SCENES[k]; kind, d = TRANS.get(s0, ("none", 0))
     if kind != "none" and t < s0 + d:
@@ -768,14 +769,14 @@ def render(t):
 
 # ---------------- sound: the music under the voice, a sound for every element
 def SFX_HOOK(put, typing, TICK, FX):
-    typing(HA, 0.05, 0.4); typing(HB, T_S["B"] + 0.05); typing(HC, T_S["C"] + 0.05); typing(HD, T_S["D"] + 0.05); typing(HE, T_S["E"] + 0.05)
+    typing(HE, 0.05, 0.4); typing(HA, T_S["A"] + 0.05); typing(HB, T_S["B"] + 0.05); typing(HC, T_S["C"] + 0.05); typing(HD, T_S["D"] + 0.05)
     typing(HF, T_CMP + 0.2); typing(HZ, T_Z + 0.2)
     put(TICK, Rs("A", 11.5), 0.45); put(TICK, Rs("A", 13.2), 0.45); put(water(), Rs("A", 13.2), 0.25)
     put(FX["squish"], T_S["B"] + 0.4, 0.3); put(TICK, Rs("B", 16.9), 0.45); put(swoosh(0.4), T_B2() - 0.1, 0.12); put(FX["clock"], T_B2() + 0.2, 0.2)
     tn = T_S["C"] + 1.5; put(swoosh(0.4), tn - 0.1, 0.12); put(FX["clock"], tn + 0.25, 0.22); put(water(), tn + 1.0, 0.3); put(TICK, tn + 1.55, 0.45)
     put(FX["squish"], Rs("D", 30.5), 0.3); put(swoosh(0.4), T_S["D"] + 2.3, 0.12)
     for _, t0 in PLAN: put(FX["click"], t0, 0.4); put(TICK, t0 + 0.25, 0.4)
-    put(swoosh(0.4), T_S["E"] + 2.2, 0.12); put(swoosh(0.4), T_S["E"] + 4.2, 0.12)
+    put(swoosh(0.4), Rs("E", 7.4) - 0.1, 0.12)
     for k in range(3):
         s0 = T_CMP + k * CMP_D; put(TICK, s0 + 0.05, 0.3); put(swoosh(0.7), s0 + 1.25, 0.18); put(FX["bloom"], s0 + 1.95, 0.45)
         if k == 0: put(FX["clock"], s0 + 2.2, 0.2); put(water(), s0 + 2.95, 0.3); put(TICK, s0 + 3.5, 0.45)
