@@ -301,8 +301,7 @@ def st4():
     def ov(sl):
         head_text(sl, ["А ВОТ И НАШ РЕЗУЛЬТАТ"], 70, y=100)
         sl.d.rectangle((0, 0, 1, 1), fill=(0, 0, 0, 0))
-        bottom(sl, [("Посмотрите на контур живота, талию и форму груди.", BOLD, 34, WHITE),
-                    ("Рубцы и ткани продолжают восстанавливаться.", 400, 30, POWDER)], 1830)
+        bottom(sl, [("Посмотрите на контур живота, талию и форму груди.", BOLD, 34, WHITE)], 1830)
     ovp = os.path.join(TMP, "ov4.png")
     ys = np.arange(H, dtype=np.float32)
     g = np.maximum(np.clip(1 - ys / 200, 0, 1) * 0.75, np.clip((ys - 1690) / 230, 0, 1) * 0.8)
