@@ -1,12 +1,26 @@
-import cv2, numpy as np, sys
-D = sys.argv[1]; W, H = 1080, 1920; A = np.load(f"{D}/_work/align.npy", allow_pickle=True).item()
+#!/usr/bin/env python3
+"""ДО/ПОСЛЕ pairs for the liposuction-correction reel: both photos WHOLE on the screen, in the same scale and position.
+
+ДО is a 2160x3840 frame (col/do_<ang>.png), ПОСЛЕ a 1536x2730 photo (col/po_<ang>.png); _work/align.npy (tools/align_lipo_correction.py)
+maps ПОСЛЕ into ДО pixels: do = k * po + (ox, oy). The ПОСЛЕ photo (9:16) fills the screen whole; ДО is placed in the same scale and
+position over it. The head is blurred above the shoulders (no dark patch).
+Writes _work/p_{do,po}_<ang>.png and _work/pairs.json: per angle the screen map of ДО pixels (g, tx, ty) and the shoulder row on screen.
+
+usage: python3 tools/pairs_lipo_correction.py <dir>
+"""
+import cv2, numpy as np, sys, json
+D = sys.argv[1]; W, H = 1080, 1920; A = np.load(f"{D}/_work/align.npy", allow_pickle=True).item(); out = {}
+def blur_head(fr, y_cut, span=90):
+    """strong blur above y_cut (face and hair unreadable), feathered into the sharp picture below"""
+    sm = cv2.resize(fr, None, fx=0.04, fy=0.04, interpolation=cv2.INTER_AREA); bl = cv2.GaussianBlur(cv2.resize(sm, (W, H), interpolation=cv2.INTER_LINEAR), (0, 0), 25)
+    m = np.clip((y_cut - np.arange(H, dtype=np.float32)) / span, 0, 1)[:, None, None]; return fr * (1 - m) + bl * m
 for ang, (k, ox, oy, ysh, y1) in A.items():
-    a = cv2.imread(f"{D}/col/do_{ang}.png"); b = cv2.imread(f"{D}/col/po_{ang}.png")
-    m = cv2.cvtColor(a, cv2.COLOR_BGR2HSV)[..., 2] > 75; band = m[int(ysh):int(ysh) + 1500]; cols = np.where(band.mean(0) > 0.08)[0]; cx = (cols[0] + cols[-1]) / 2   # silhouette centre on ДО
-    S_ = 1920 / 3000; TOPY = 250                                   # ДО rows ysh-… → shoulders at y≈TOPY+70, knees near the bottom
-    DX = {'front': 0, '34': 0, 'side': -10}[ang]                    # side: centred on the silhouette so the breast and the back are both whole
-    M = np.float32([[S_, 0, W / 2 - cx * S_ + DX], [0, S_, TOPY + 70 - ysh * S_]])
-    for nm, im, MM in (("do", a, M), ("po", b, M @ np.float32([[k, 0, ox], [0, k, oy], [0, 0, 1]]))):
-        fr = cv2.warpAffine(im, MM, (W, H), flags=cv2.INTER_AREA, borderMode=cv2.BORDER_REPLICATE).astype(np.float32)
-        fade = np.clip((np.arange(H) - (TOPY - 30)) / 70, 0, 1)[:, None, None]; fr = fr * fade + (1 - fade) * np.float32([40, 12, 0]) * 0.25   # head hidden, fades to deep navy
-        cv2.imwrite(f"{D}/_work/p_{nm}_{ang}.png", fr.clip(0, 255).astype(np.uint8))
+    a = cv2.imread(f"{D}/col/do_{ang}.png").astype(np.float32); b = cv2.imread(f"{D}/col/po_{ang}.png").astype(np.float32)
+    g = W / b.shape[1]                                              # ПОСЛЕ (9:16) fills the screen exactly, nothing cropped
+    Mb = np.float32([[g, 0, 0], [0, g, 0]]); M = np.float32([[g / k, 0, -g * ox / k], [0, g / k, -g * oy / k]])   # ДО in the same scale and place
+    y_cut = g * (ysh - 150 - oy) / k                                # a little above the shoulder line: the neck stays, the face goes
+    for nm, im, MM in (("do", a, M), ("po", b, Mb)):
+        fr = cv2.warpAffine(im, MM, (W, H), flags=cv2.INTER_AREA, borderMode=cv2.BORDER_REPLICATE)
+        cv2.imwrite(f"{D}/_work/p_{nm}_{ang}.png", blur_head(fr, y_cut).clip(0, 255).astype(np.uint8))
+    out[ang] = dict(g=float(g / k), tx=float(-g * ox / k), ty=float(-g * oy / k), y_cut=float(y_cut))
+json.dump(out, open(f"{D}/_work/pairs.json", "w"), indent=1); print(out)

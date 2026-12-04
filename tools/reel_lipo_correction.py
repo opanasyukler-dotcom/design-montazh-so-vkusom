@@ -458,7 +458,7 @@ def click():
 LX = 80; BLK = np.float32([0, 0, 0]); HB_ = 1336
 GTOP = np.repeat((np.clip(1 - (yy[:, :1] - 150) / 700, 0, 1) ** 1.3 * 0.35)[..., None], W, 1).astype(np.float32)
 GBOT = np.repeat((np.clip((yy[:, :1] - 950) / 560, 0, 1) ** 1.2 * 0.7)[..., None], W, 1).astype(np.float32)
-def dark(fr): fr = np.asarray(fr, np.float32).copy(); shade(fr, GTOP, BLK); shade(fr, GBOT, BLK); return fr
+def dark(fr): fr = np.asarray(fr, np.float32).copy(); shade(fr, GBOT, BLK); return fr          # only a soft bottom gradient under the text — never a dark band on top
 def low(hd, bottom=HB_): hd.y = bottom - hd.h; return hd
 def navy_card(fr, cx, cy, hw, hh, s, op=1.0):
     if s <= 0.02: return
@@ -583,7 +583,7 @@ def subtitles(fr, t):
         x = W / 2 - tw / 2; y = CAP_Y + 16 * (1 - p)
         for a_, col, a in ims:
             lit = 1.0 if t >= a - 0.04 else 0.42
-            blend(fr, cv2.GaussianBlur(a_, (0, 0), 3), x + 2, y - a_.shape[0] / 2 + 4, DEEP, 0.6 * op); blend(fr, a_, x, y - a_.shape[0] / 2, col, op * lit); x += a_.shape[1] + sp
+            blend(fr, a_, x, y - a_.shape[0] / 2, col, op * lit)                                    # no dark outline/shadow on the letters; x += a_.shape[1] + sp
 
 # ---------------- ADHD helpers: a bouncing pointer, a turning dashed ring, the navel against the midline
 def pointer(fr, tip, lt, d=-1, size=1.0):
@@ -599,17 +599,17 @@ def turning_ring(fr, c, ax, lt, col=PINK, th=5):
     rot = lt * 0.45; n = 28
     for k in range(int(n * p)):
         a0 = rot + k * 2 * np.pi / n; path_draw(fr, ellipse_pts(c[0], c[1], ax[0], ax[1], 0, a0, a0 + 2 * np.pi / n * 0.55, 8), 1, col, th)
-NAV_DO, MID_DO = (550, 1020), 563                                       # on p_do_front: the navel sits left of the sternum line (her right — «смещён вправо»)
-NAV_PO, MID_PO = (533, 1008), 536                                       # on p_po_front: on the line
+NAV_DO, MID_DO = (565, 896), 577                                       # on p_do_front: the navel sits left of the sternum line (her right — «смещён вправо»)
+NAV_PO, MID_PO = (548, 885), 551                                       # on p_po_front: on the line
 def midline(fr, mid, nav, z, cx, cy, lt, lab=None):
     T = lambda x, y: (cx + (x - cx) * z, cy + (y - cy) * z)
     p = eo(lt / 0.8)
     if p <= 0: return
-    (lx, ly0), (_, ly1) = T(mid, 520), T(mid, 1500); ye = lerp(max(240, ly0), ly1, p)
+    (lx, ly0), (_, ly1) = T(mid, 420), T(mid, 1354); ye = lerp(max(240, ly0), ly1, p)
     dashed(fr, [(lx, max(240, ly0)), (lx, ye)], 1, NAVY, 5); dot(fr, lx, ye, 11, NAVY)
     q = eo((lt - 0.75) / 0.6)
     if q > 0:
-        nx, ny = T(*nav); r = 30 * z
+        nx, ny = T(*nav); r = 29 * z
         path_draw(fr, ellipse_pts(nx, ny, r + 5, r + 5, 0, -np.pi / 2, -np.pi / 2 + 2 * np.pi * q), 1, NAVY, 3)
         path_draw(fr, ellipse_pts(nx, ny, r, r, 0, -np.pi / 2, -np.pi / 2 + 2 * np.pi * q), 1, PINK, 6)
     if lab and lt > 1.3:
@@ -671,29 +671,33 @@ def s_b(t):
     tb = T_B2()
     if t < tb: fr = dark(cam("IMG_3641", Sr("B", t), lerp(1.06, 1.12, eo((t - T_S["B"]) / 2.0)), 330, 1000))
     else:
-        u = t - tb; z = lerp(1.30, 1.45, eo(u / 2.5)); fr = dark(flash(zoomc(P[("do", "front")], z, 550, 1140), u))
-        Tm = lambda x, y: (550 + (x - 550) * z, 1140 + (y - 1140) * z); c = Tm(555, 960)
-        turning_ring(fr, c, (300 * z, 125 * z), u - 0.2); chip(fr, "ДО", LX, 262, eo(u / 0.3))
+        u = t - tb; z = lerp(1.37, 1.52, eo(u / 2.5)); fr = dark(flash(zoomc(P[("do", "front")], z, 565, 1010), u))
+        Tm = lambda x, y: (565 + (x - 565) * z, 1010 + (y - 1010) * z); c = Tm(569, 839)
+        turning_ring(fr, c, (286 * z, 119 * z), u - 0.2); chip(fr, "ДО", LX, 262, eo(u / 0.3))
     HB.draw(fr, t, T_S["B"] + 0.05)
     if t < tb: icard(fr, "belly", 860, 360, 0.62, t, T_S["B"] + 0.4, tb - 0.1)
     labels_up(fr, t, [("выровнять живот полностью", Rs("B", 16.9), False)], HB.y)
     return fr
 # C — the marking: «пупочек немножко не по серединке»; the ДО photo: the plumb line drops, the ring closes round the navel
 HC = low(Drop(["ДАЖЕ ПУПОК РАСПОЛОЖЕН", "*НЕ СОВСЕМ ПО ЦЕНТРУ*"], 80, LX, 0, maxw=920))
-NZ = (556, 1240)
+NZ = (570, 1106)
 def s_c(t):
     tn = T_S["C"] + 1.5
     if t < tn: fr = dark(cam("IMG_3642", Sr("C", t), lerp(1.22, 1.30, eo((t - T_S["C"]) / 1.5)), 700, 1500))
     else:
-        u = t - tn; z = lerp(1.95, 2.15, eo(u / 3.0)); fr = dark(flash(zoomc(P[("do", "front")], z, *NZ), u))
+        u = t - tn; z = lerp(2.05, 2.25, eo(u / 3.0)); fr = dark(flash(zoomc(P[("do", "front")], z, *NZ), u))
         midline(fr, MID_DO, NAV_DO, z, *NZ, u - 0.25, "смещён")
     HC.draw(fr, t, T_S["C"] + 0.05); return fr
 # D — «после операции постараемся его выровнять, чтобы он был по центру»: the marking, the plumb line
 HD = low(Drop(["ЗАДАЧА: ВЫРОВНЯТЬ", "*ПУПОК ПО ЦЕНТРУ*"], 84, LX, 0, maxw=920))
+NIP_3643 = [(7.2, 534, 690), (7.8, 528, 681), (8.4, 516, 680), (9.0, 523, 690), (9.6, 516, 716), (10.4, 516, 716)]
+def stickered_3643(st):
+    f = V["IMG_3643"].at(st).copy(); x = np.interp(st, [q[0] for q in NIP_3643], [q[1] for q in NIP_3643]); y = np.interp(st, [q[0] for q in NIP_3643], [q[2] for q in NIP_3643])
+    put_sticker(f, x, y, 34); return f.astype(np.float32) / 255
 def s_d(t):
     tp = T_S["D"] + 2.4
     if t < tp: fr = dark(cam("IMG_3642", Sr("D", t), lerp(1.30, 1.38, eo((t - T_S["D"]) / 2.4)), 760, 1500))
-    else: fr = dark(flash(cam("IMG_3643", 7.2 + t - tp, lerp(1.18, 1.26, eo((t - tp) / 2.4)), 540, 1500), t - tp))
+    else: fr = dark(flash(zoomc(stickered_3643(7.2 + t - tp), lerp(1.18, 1.26, eo((t - tp) / 2.4)), 540, 1500), t - tp))
     HD.draw(fr, t, T_S["D"] + 0.05)
     if t < tp: icard(fr, "centre", 860, 380, 0.62, t, Rs("D", 30.5), tp - 0.1)
     return fr
@@ -708,22 +712,26 @@ def s_e(t):
     fr = dark(fr); HE.draw(fr, t, T_S["E"] + 0.05); ticks_up(fr, t, PLAN, HE.y); return fr
 # F — ДО → ПОСЛЕ, the same scale and angle, the whole silhouette in frame: ДО, the diagonal wipe, ПОСЛЕ eases closer (never cropping the body)
 HF = center_drop(Drop(["А ВОТ ЧТО ПОЛУЧИЛОСЬ", "*ПОСЛЕ КОРРЕКЦИИ*"], 76, LX, 0, maxw=920)); HF.y = HB_ - HF.h
-CMP = ("front", "34", "side"); SPAN = {n: body_span(n) for n in CMP}
+CMP = ("front", "34", "side")
+def title_plate(fr, hd, t, t0):
+    """a navy plate with a pink rim behind a centred headline (springs open)"""
+    p = eback((t - t0) / 0.35)
+    if p <= 0.02: return
+    mw = max(w for _, w in hd.rows); cx, cy = W / 2, hd.y + hd.h / 2; hw, hh = (mw / 2 + 40) * min(1, p), (hd.h / 2 + 34) * min(1, p)
+    blend(fr, rrect(cx - hw, cy - hh, cx + hw, cy + hh, 26), 0, 0, NAVY, 0.88 * min(1, p * 2)); rrect_line(fr, cx - hw, cy - hh, cx + hw, cy + hh, 26, PINK, 3, min(1, p * 2))
 def s_cmp(t):
     u = t - T_CMP; k = min(2, int(u / CMP_D)); v = u - k * CMP_D; n = CMP[k]
-    x0, x1 = SPAN[n]; cx = (x0 + x1) / 2; zmax = min(1.3, (W - 160) / (x1 - x0))
-    zd = 1.0 + 0.02 * cl(v / 1.3); zp = zd + max(0, zmax - zd) * eio((v - 2.1) / 1.6)
-    do = zoomc(P[("do", n)], zd, cx, 1000)
+    cx = 540; zp = 1.0; do = P[("do", n)]                                   # the whole photo on screen, never zoomed in
     if v < 1.25: fr = do
-    elif v < 2.0: fr = diag_wipe(do, zoomc(P[("po", n)], zp, cx, 1000), (v - 1.25) / 0.75)
-    else: fr = zoomc(P[("po", n)], zp, cx, 1000)
+    elif v < 2.0: fr = diag_wipe(do, P[("po", n)], (v - 1.25) / 0.75)
+    else: fr = P[("po", n)]
     fr = fr.copy()
     if v < 1.6: chip(fr, "ДО", LX, 262)
     else: chip(fr, "ПОСЛЕ", LX, 262, eo((v - 1.6) / 0.3))
-    if n == "front": midline(fr, MID_PO, NAV_PO, zp, cx, 1000, v - 2.2, "по центру")
+    if n == "front": midline(fr, MID_PO, NAV_PO, 1.0, 540, 960, v - 2.2, "по центру")
     else:
-        sparkle(fr, cx - 290, 880, 30, t, T_CMP + k * CMP_D + 2.0); sparkle(fr, cx + 280, 1060, 22, t, T_CMP + k * CMP_D + 2.3)
-    text_shadow(fr, HF, t, T_CMP + 0.2); HF.draw(fr, t, T_CMP + 0.2)
+        sparkle(fr, 250, 820, 30, t, T_CMP + k * CMP_D + 2.0); sparkle(fr, 830, 1000, 22, t, T_CMP + k * CMP_D + 2.3)
+    title_plate(fr, HF, t, T_CMP + 0.1); HF.draw(fr, t, T_CMP + 0.2)
     return fr
 # G — ПОСЛЕ close up, the question
 HG = low(center_drop(Drop(["НЕ УСТРАИВАЕТ РЕЗУЛЬТАТ", "*ПРЕДЫДУЩЕЙ ЛИПОСАКЦИИ?*"], 76, LX, 0, maxw=920)))
@@ -824,13 +832,12 @@ COVERS = [(["СДЕЛАЛА ЛИПОСАКЦИЮ.", "*НО ЖИВОТ ОСТАЛ
           (["ЛИПОСАКЦИЯ УЖЕ БЫЛА.", "*ПОЧЕМУ ПОТРЕБОВАЛАСЬ*", "*АБДОМИНОПЛАСТИКА?*"], "показываю результат коррекции"),
           (["ДАЖЕ ПУПОК БЫЛ НЕ ПО ЦЕНТРУ.", "*ПОКАЗЫВАЮ КОРРЕКЦИЮ*"], "результат абдоминопластики")]
 def make_cover(path, k=0):
-    fr = np.zeros((H, W, 3), np.float32) + DEEP
+    fr = np.zeros((H, W, 3), np.float32) + NAVY
     for a, x0 in (("do", 0), ("po", 540)):
-        c = cv2.resize(P[(a, "front")][230:1510], (675, 960), interpolation=cv2.INTER_AREA); fr[250:1210, x0:x0 + 540] = c[:, 67:607]
-    fr[250:1210, 539:541] = PINK; chip(fr, "ДО", 40, 270); chip(fr, "ПОСЛЕ", 580, 270)
-    g = np.clip((yy[:, :1] - 990) / 220, 0, 1)[..., None]; fr = fr * (1 - g) + DEEP * g
-    lines, sub = COVERS[k]; hd = Drop(lines, 92 if len(lines) == 2 else 80, 70, 1240, maxw=940); hd.draw(fr, 99, 0)
-    ty = Track([sub], 32, 72, 0, 300); ty.y = 1240 + hd.h + 44 + ty.top; ty.draw(fr, 99, 0)
+        fr[180:1140, x0:x0 + 540] = cv2.resize(P[(a, "front")], (540, 960), interpolation=cv2.INTER_AREA)      # both photos whole, no fade over them
+    fr[180:1140, 539:541] = PINK; chip(fr, "ДО", 40, 200); chip(fr, "ПОСЛЕ", 580, 200)
+    lines, sub = COVERS[k]; hd = Drop(lines, 92 if len(lines) == 2 else 80, 70, 1200, maxw=940); hd.draw(fr, 99, 0)
+    ty = Track([sub], 32, 72, 0, 300); ty.y = 1200 + hd.h + 44 + ty.top; ty.draw(fr, 99, 0)
     blend(fr, logo_alpha(220), 540 - 110, max(1500, ty.y + 60), WHITE, 0.9)
     cv2.imwrite(path, cv2.cvtColor((np.clip(fr, 0, 1) * 255).astype(np.uint8), cv2.COLOR_RGB2BGR), [cv2.IMWRITE_JPEG_QUALITY, 95])
 
