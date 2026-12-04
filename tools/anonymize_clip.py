@@ -90,7 +90,9 @@ def clean(src, a, b, objects, out, sticker):
             if kind == "nipple_keys":
                 keys = objects[i][1]; t = n / fps
                 x_ = np.interp(t, [k[0] for k in keys], [k[1] for k in keys]); y_ = np.interp(t, [k[0] for k in keys], [k[2] for k in keys])
-                d_ = boxes[i][2]; boxes[i] = [int(x_ - d_ / 2), int(y_ - d_ / 2), d_, d_]
+                d_ = objects[i][3]
+                vis = keys[0][0] - 0.05 <= t <= keys[-1][0] + 0.05      # only while that nipple is in the shot
+                boxes[i] = [int(x_ - d_ / 2), int(y_ - d_ / 2), d_, d_] if vis else None
                 continue
             if kind == "blue_all":       # every dark-blue patient sticker inside the region gets the brand sticker
                 x0r, y0r, x1r, y1r = objects[i][1:5]
@@ -129,6 +131,7 @@ def clean(src, a, b, objects, out, sticker):
             if kind == "blue_all":
                 for cx, cy, d_ in boxes[i]: put_sticker(fr, cx, cy, max(d_, 30) * 1.45, cache, sticker)
                 continue
+            if boxes[i] is None: continue
             x, y, ww, hh = boxes[i]; cx, cy = x + ww / 2, y + hh / 2
             if kind == "face_keys":
                 blur_ellipse(fr, cx, cy, ww / 2, hh / 2, pixel=True)

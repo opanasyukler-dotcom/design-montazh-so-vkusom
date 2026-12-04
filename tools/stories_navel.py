@@ -77,10 +77,49 @@ def overlay_png(fn, path, v=None):
     base = v if v is not None else veil(); base.alpha_composite(im); base.save(path)
 
 
+# ------------------------------------------------------------------ anonymisation
+# hand-marked every 0.5 s on the source (720x1280): patient's face = fixed blur zone over the area her head moves in,
+# nipples = brand sticker following the keyframes (interpolated between them, only while the nipple is in the shot)
+STICKER = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets", "brand_sticker.png")
+NA = [(11.1, 484, 542), (11.6, 426, 542), (14.1, 421, 542), (14.6, 416, 537), (15.6, 426, 537), (16.1, 416, 537), (16.6, 383, 537),
+      (17.1, 403, 537), (17.6, 413, 537), (18.1, 413, 535), (18.6, 396, 535), (19.1, 406, 535), (19.6, 396, 535), (20.1, 386, 535),
+      (20.6, 383, 535), (21.1, 368, 532), (22.6, 368, 532), (23.1, 365, 532), (23.6, 381, 532), (24.1, 391, 532), (24.5, 395, 532)]
+NB_L = [(8.8, 88, 378), (9.3, 136, 378), (9.8, 76, 398), (10.3, 48, 378), (10.8, 91, 391), (11.3, 93, 398), (11.8, 86, 398),
+        (12.3, 93, 383), (12.8, 108, 378), (13.3, 121, 365), (13.6, 121, 365)]
+NB_R = [(8.8, 252, 373), (9.3, 249, 373), (9.8, 262, 365), (10.3, 265, 360), (10.8, 260, 360), (11.3, 270, 365), (11.8, 270, 365),
+        (12.3, 262, 335), (12.8, 280, 335), (13.3, 297, 328), (13.6, 297, 328)]
+NC = [(3.8, 418, 549), (4.5, 416, 549), (5.0, 421, 537), (5.5, 438, 549), (6.0, 438, 549), (6.5, 436, 559), (6.75, 436, 559)]
+ND_L = [(18.1, 131, 373), (18.6, 262, 398)]
+ND_R = [(18.1, 315, 328), (18.6, 350, 315), (19.1, 360, 302), (19.6, 358, 315), (20.1, 350, 328), (20.6, 340, 302), (21.1, 300, 302),
+        (21.6, 340, 302), (22.1, 363, 328), (22.6, 360, 353), (23.1, 333, 353), (23.6, 280, 328), (24.1, 169, 391), (24.5, 169, 391)]
+NE = [(0.5, 315, 465), (1.0, 305, 385), (1.5, 300, 416), (2.0, 307, 416), (2.5, 318, 441), (3.0, 318, 403), (3.5, 307, 454),
+      (4.0, 328, 466), (4.5, 300, 479), (5.0, 323, 466), (5.5, 333, 454), (6.0, 330, 454), (6.5, 328, 491), (7.0, 338, 491),
+      (7.5, 328, 517), (8.0, 318, 517), (8.5, 323, 517), (9.0, 333, 517)]
+CLEAN = {  # key: (file, from, to, objects)
+    "A": ("IMG_3642.MP4", 11.1, 24.5, [("face_static", 350, 40, 300, 320), ("nipple_keys", NA, 0, 62, 62)]),
+    "B": ("IMG_3641.MP4", 8.8, 13.6, [("nipple_keys", NB_L, 0, 62, 62), ("nipple_keys", NB_R, 0, 62, 62)]),
+    "C": ("IMG_3642.MP4", 2.0, 6.75, [("face_static", 340, 30, 320, 240), ("nipple_keys", NC, 0, 62, 62)]),
+    "D": ("IMG_3641.MP4", 18.1, 24.5, [("nipple_keys", ND_L, 0, 62, 62), ("nipple_keys", ND_R, 0, 62, 62)]),
+    "E": ("IMG_3643.MP4", 0.5, 9.0, [("face_static", 170, 30, 320, 240), ("nipple_keys", NE, 0, 62, 62)]),
+}
+
+
+def cleaned(key):
+    from anonymize_clip import clean
+    f, a, b, objs = CLEAN[key]
+    objs = [(k, [(t - a, x, y) for t, x, y in o1], o2, o3, o4) if k == "nipple_keys" else (k, o1, o2, o3, o4) for k, o1, o2, o3, o4 in objs]
+    out = os.path.join(TMP, f"clean_{key}.mp4")
+    if not os.path.exists(out): clean(os.path.join(SRC, f), a, b, objs, out, STICKER)
+    return out
+
+
 # ------------------------------------------------------------------ video stories
 def clip(fn, a, b, path, speed=1.0):
+    """fn may be a CLEAN key: then the anonymised clip is used, times stay in source seconds"""
     d = (b - a) / speed
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", f"{a}", "-t", f"{b - a}", "-i", os.path.join(SRC, fn),
+    if fn in CLEAN: src, a, b = cleaned(fn), a - CLEAN[fn][1], b - CLEAN[fn][1]
+    else: src = os.path.join(SRC, fn)
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", f"{a}", "-t", f"{b - a}", "-i", src,
                     "-vf", f"setpts=(PTS-STARTPTS)/{speed},scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},fps={FPS},setsar=1",
                     "-an", "-t", f"{d}", "-c:v", "libx264", "-crf", "15", "-preset", "fast", "-pix_fmt", "yuv420p", path], check=True)
     return d
@@ -94,7 +133,7 @@ def video_story(n, shots, audio, ov_fn):
     ov = os.path.join(TMP, f"ov{n}.png"); overlay_png(ov_fn, ov)
     af, aa, ab = audio; dur = ab - aa; k = len(parts)
     fc = "".join(f"[{i}:v]" for i in range(k)) + f"concat=n={k}:v=1:a=0[cv];[cv][{k}:v]overlay=0:0,format=yuv420p,trim=duration={dur}[v];" \
-         f"[{k + 1}:a]afade=in:d=0.05,afade=out:st={dur - 0.12}:d=0.12,aresample=48000[a]"
+         f"[{k + 1}:a]afade=in:d=0.05,afade=out:st={dur - 0.3}:d=0.3,aresample=48000[a]"
     out = os.path.join(OUT, f"{n:02d}.mp4")
     subprocess.run(["ffmpeg", "-v", "error", "-y"] + sum((["-i", p] for p in parts), []) + ["-loop", "1", "-i", ov,
                     "-ss", f"{aa}", "-t", f"{dur}", "-i", os.path.join(SRC, af), "-filter_complex", fc, "-map", "[v]", "-map", "[a]",
@@ -106,20 +145,20 @@ def video_story(n, shots, audio, ov_fn):
 
 
 def st1():
-    video_story(1, [("IMG_3642.MP4", 11.1, 24.5)], ("IMG_3642.MP4", 11.1, 24.5),
+    video_story(1, [("A", 11.1, 24.5)], ("IMG_3642.MP4", 11.1, 24.5),
                 lambda sl: (head_text(sl, ["А ВЫ ЗНАЛИ, ЧТО ПУПОК", "МОЖЕТ БЫТЬ РАСПОЛОЖЕН", "НЕ ПО ЦЕНТРУ?"]),
                             bottom(sl, [("И это не единственная особенность, которую мы учитывали при планировании операции.", THIN, 38, WHITE)])))
 
 
 def st2():
-    video_story(2, [("IMG_3641.MP4", 8.8, 13.6), ("IMG_3642.MP4", 2.0, 6.6)], ("IMG_3641.MP4", 8.8, 18.1),
+    video_story(2, [("B", 8.8, 13.6), ("C", 2.0, 6.75)], ("IMG_3641.MP4", 8.8, 18.35),   # ends in the pause after «полностью»
                 lambda sl: (head_text(sl, ["МОЯ ПАЦИЕНТКА УЖЕ ДЕЛАЛА", "ЛИПОСАКЦИЮ ЖИВОТА…"]),
                             para(sl, X, 420, "Но после неё остались небольшие неровности.", 40, THIN, WHITE),
                             bottom(sl, [("Поэтому мы запланировали абдоминопластику.", BOLD, 40, WHITE)])))
 
 
 def st3():
-    video_story(3, [("IMG_3641.MP4", 18.1, 24.5), ("IMG_3643.MP4", 0.5, 9.0)], ("IMG_3641.MP4", 18.1, 33.0),
+    video_story(3, [("D", 18.1, 24.5), ("E", 0.5, 9.0)], ("IMG_3641.MP4", 18.1, 33.0),
                 lambda sl: (head_text(sl, ["А ЗАОДНО МЫ ПОРАБОТАЛИ", "И НАД ФОРМОЙ ГРУДИ"]),
                             bottom(sl, [("Выполнили подтяжку с липофилингом, чтобы добавить наполненность и скорректировать небольшую асимметрию.", BOLD, 36, WHITE),
                                         ("Также сделали абдоминопластику и липосакцию боков и спины.", THIN, 36, WHITE)])))
@@ -213,68 +252,78 @@ def pill(sl, x, y, text, bg, fg, size=26):
     sl.rrect((x, y, x + tw + 32, y + ph), ph / 2, bg, 235); sl.text((x + 16, y + ph / 2), text, f, fg, "lm")
 
 
+BEBAS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "skills/montage-svg-typography/Шрифты/Коллекция шрифтов/BebasNeueCyrillic.ttf")
+HALF = 960
+KC_B = 0.36; KC_A = KC_B * 1090 / 842     # same body size ДО / ПОСЛЕ (scale from the front pair)
+
+
+def collage(t, f, caption):
+    """the usual ДО/ПОСЛЕ collage: ПОСЛЕ on top, ДО below, neck to knees, black background, caption on the seam"""
+    from PIL import ImageFont
+    a = placed(load_after(f), f, KC_A, W, HALF, 0.24); b = placed(load_before(t), t, KC_B, W, HALF, 0.24)
+    fr = np.concatenate([np.asarray(a), np.asarray(b)], 0).astype(np.float32)
+    y = np.arange(H, dtype=np.float32)[:, None, None] % HALF
+    fr *= np.clip((y - 20) / 30, 0, 1) * np.clip((HALF - 20 - y) / 30, 0, 1)     # soft cut under the chin / at the knees
+    fr[HALF - 3:HALF + 3] = (34, 34, 44)
+    im = Image.fromarray(np.clip(fr, 0, 255).astype(np.uint8)); d = ImageDraw.Draw(im)
+    def pill_b(x, y_, txt, col):
+        fnt = ImageFont.truetype(BEBAS, 60); tw = fnt.getlength(txt); hh = 66; ww = int(tw + 60)
+        d.rounded_rectangle((x, y_, x + ww, y_ + hh), radius=hh // 2, fill=col)
+        d.text((x + ww / 2, y_ + hh / 2 + 2), txt, font=fnt, fill=(28, 24, 40), anchor="mm")
+    pill_b(54, 40, "ПОСЛЕ", (233, 214, 242)); pill_b(54, HALF + 72, "ДО", (232, 212, 206))
+    if caption:
+        fnt = ImageFont.truetype(BEBAS, 84); tw = fnt.getlength(caption)
+        arr = np.asarray(im).astype(np.float32)
+        lay = Image.new("L", (W, H), 0); ImageDraw.Draw(lay).text((W / 2, HALF + 2), caption, font=fnt, fill=255, anchor="mm")
+        tt = np.asarray(lay).astype(np.float32) / 255
+        sh = np.clip(cv2.GaussianBlur(cv2.dilate(tt, np.ones((9, 9), np.uint8)), (0, 0), 10) * 1.6, 0, 1)[..., None]
+        arr = arr * (1 - sh); arr[HALF - 3:HALF + 3, int(W / 2 - tw / 2 - 26):int(W / 2 + tw / 2 + 26)] = 0
+        arr = arr * (1 - tt[..., None]) + 255 * tt[..., None]; im = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8))
+    return im
+
+
 def st4():
-    top, bot = 470, 1380; ph = bot - top
-    frames = []
-    for name, t, f in PAIRS:
-        im, cw, gap = pair_image(t, f, W, ph)
-        frames.append((name, im, cw, gap))
+    caps = {"анфас": "АНФАС", "профиль": "ПРОФИЛЬ", "три четверти": "ТРИ ЧЕТВЕРТИ"}
+    cols = [np.asarray(collage(t, f, caps[n])).astype(np.float32) / 255 for n, t, f in PAIRS]
+    for (n, _, _), c in zip(PAIRS, cols): Image.fromarray((c * 255).astype(np.uint8)).save(os.path.join(OUT, f"04_collage_{n.replace(' ', '_')}.jpg"), quality=94)
+    # last part: close-up of the abdomen after (IMG_3556) with the text of the story
     def ov(sl):
         head_text(sl, ["А ВОТ И НАШ РЕЗУЛЬТАТ"], 80)
         para(sl, X, 340, "Посмотрите на контур живота, талию и форму груди.", 36, THIN, WHITE)
         bottom(sl, [("Для сравнения используем одинаковые ракурсы ДО и ПОСЛЕ.", BOLD, 34, WHITE),
                     ("Рубцы и ткани продолжают восстанавливаться.", 400, 30, POWDER)], 1700)
-    ovp = os.path.join(TMP, "ov4.png"); overlay_png(ov, ovp, veil(0.0001, 1300, 0, 0.0, base=0.0))
+        pill(sl, 40, 470, "ПОСЛЕ", POWDER, NAVY)
+    ovp = os.path.join(TMP, "ov4.png"); overlay_png(ov, ovp, veil(820, 1250, 0.7, 0.85, base=0.05))
     ovl = np.asarray(Image.open(ovp)).astype(np.float32) / 255
-    labels = []
-    for name, im, cw, gap in frames:
-        L = Slide(W, H, Image.new("RGBA", (W * S, H * S), (0, 0, 0, 0)))
-        pill(L, 16, top + 16, "ДО", NAVY, WHITE); pill(L, cw + gap + 16, top + 16, "ПОСЛЕ", POWDER, NAVY)
-        L.text((W / 2, bot - 40), name, mont(26, 500), WHITE, "mm", a=220)
-        labels.append(np.asarray(L.im.resize((W, H), Image.LANCZOS)).astype(np.float32) / 255)
-    # close-up of the abdomen after (IMG_3556), slowed slightly
-    cu = os.path.join(TMP, "cu.mp4")
+    raw = os.path.join(TMP, "cu.raw")
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", os.path.join(SRC, "IMG_3556.MP4"), "-vf",
-                    f"scale={W}:{ph}:force_original_aspect_ratio=increase,crop={W}:{ph},fps={FPS}", "-an", "-f", "rawvideo", "-pix_fmt", "rgb24", cu + ".raw"], check=True)
-    raw = np.fromfile(cu + ".raw", np.uint8); ncu = len(raw) // (W * ph * 3); cuf = raw[: ncu * W * ph * 3].reshape(ncu, ph, W, 3)
-    seq = []
-    for i, (name, im, cw, gap) in enumerate(frames):
-        A = np.asarray(im).astype(np.float32) / 255
-        seq += [("pair", i, A, j / FPS) for j in range(int(2.4 * FPS))]
-    seq += [("cu", None, None, j / FPS) for j in range(ncu)]
+                    f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},fps={FPS}", "-an", "-f", "rawvideo", "-pix_fmt", "rgb24", raw], check=True)
+    cuf = np.fromfile(raw, np.uint8); ncu = len(cuf) // (W * H * 3); cuf = cuf[: ncu * W * H * 3].reshape(ncu, H, W, 3)
     out = os.path.join(OUT, "04.mp4")
     p = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
-                          "-c:v", "libx264", "-crf", "17", "-preset", "medium", "-pix_fmt", "yuv420p", "-movflags", "+faststart", out],
-                         stdin=subprocess.PIPE)
-    bg = np.zeros((H, W, 3), np.float32); bg[:] = np.float32(NAVY) / 255 * 0.6
-    prev = None; mid = None
-    for kind, i, A, t in seq:
-        fr = bg.copy()
-        if kind == "pair":
-            img = A.copy()
-            if prev is not None and t < 0.35:          # quick wipe from the previous angle
-                cut = int(W * (t / 0.35)); img[:, cut:] = prev[:, cut:]
-            fr[top:bot] = img
-            L = labels[i]; fr = fr * (1 - L[..., 3:]) + L[..., :3] * L[..., 3:]
-            if t >= 2.4 - 1 / FPS: prev = A
-        else:
-            idx = min(int(t * FPS), ncu - 1); fr[top:bot] = cuf[idx].astype(np.float32) / 255
-            if mid is None: mid = fr.copy()
-        fr = fr * (1 - ovl[..., 3:]) + ovl[..., :3] * ovl[..., 3:]
+                          "-c:v", "libx264", "-crf", "17", "-preset", "medium", "-pix_fmt", "yuv420p", "-movflags", "+faststart", out], stdin=subprocess.PIPE)
+    prev = None
+    for c in cols:                                   # each angle 2.5 s, quick left-to-right wipe between them
+        for j in range(int(2.5 * FPS)):
+            t = j / FPS; fr = c.copy()
+            if prev is not None and t < 0.35: cut = int(W * t / 0.35); fr[:, cut:] = prev[:, cut:]
+            p.stdin.write((fr * 255).astype(np.uint8).tobytes())
+        prev = c
+    for j in range(ncu):
+        fr = cuf[j].astype(np.float32) / 255; fr = fr * (1 - ovl[..., 3:]) + ovl[..., :3] * ovl[..., 3:]
         p.stdin.write((np.clip(fr, 0, 1) * 255).astype(np.uint8).tobytes())
-    p.stdin.close(); p.wait(); os.remove(cu + ".raw")
+    for _ in range(int(2.0 * FPS)): p.stdin.write((np.clip(fr, 0, 1) * 255).astype(np.uint8).tobytes())   # hold on the text
+    p.stdin.close(); p.wait(); os.remove(raw)
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", "1.2", "-i", out, "-frames:v", "1", "-q:v", "2", os.path.join(OUT, "04_frame.jpg")], check=True)
     print("done 4", flush=True)
 
 
 def st5():
-    im, cw, gap = pair_image(PAIRS[1][1], PAIRS[1][2], W, H - 200)
-    base = Image.new("RGB", (W, H), (0, 0, 0)); base.paste(im, (0, 100))
-    base = Image.fromarray((np.asarray(base).astype(np.float32) * 0.55).astype(np.uint8)).convert("RGBA")
-    base.alpha_composite(veil(900, 1000, 0.7, 0.9, base=0.1))
-    sl = Slide(W, H, base.resize((W * S, H * S)))
+    c = collage(PAIRS[1][1], PAIRS[1][2], None).convert("RGBA")
+    c = Image.fromarray((np.asarray(c).astype(np.float32) * np.float32([0.5, 0.5, 0.5, 1])).astype(np.uint8))
+    c.alpha_composite(veil(900, 1000, 0.75, 0.9, base=0.1))
+    sl = Slide(W, H, c.resize((W * S, H * S)))
     head_text(sl, ["А ЕСЛИ МЕНЯ ТОЖЕ", "НЕ УСТРАИВАЕТ РЕЗУЛЬТАТ", "ПРЕДЫДУЩЕЙ ЛИПОСАКЦИИ?"])
-    pill(sl, 30, 560, "ДО", NAVY, WHITE); pill(sl, cw + gap + 30, 560, "ПОСЛЕ", POWDER, NAVY)
     y = 1180
     y = para(sl, X, y, "Даже если операция уже была, можно обсудить варианты повторной коррекции.", 36, BOLD, WHITE)
     y = para(sl, X, y + 16, "На консультации я оценю состояние тканей, разберу, почему могли остаться неровности, и расскажу, что можно сделать в вашем случае.", 32, THIN, WHITE)
