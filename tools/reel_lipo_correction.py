@@ -705,13 +705,14 @@ def s_d(t):
     if t < tp: icard(fr, "centre", 860, 380, 0.62, t, Rs("D", 30.5), tp - 0.1)
     return fr
 # E — the plan: «мы делаем абдоминопластику, подтяжку груди и липофилинг груди», each item ticks in on the word
-HE = low(Drop(["СЕГОДНЯ У НАС", "*КОМПЛЕКСНАЯ ОПЕРАЦИЯ*"], 84, LX, 0, maxw=920))
+HE = low(Drop(["ХОТЕЛИ РОВНЫЙ ЖИВОТ,", "НО ПОСЛЕ ЛИПОСАКЦИИ", "*ПОЯВИЛИСЬ НЕРОВНОСТИ?*"], 80, LX, 0, maxw=920), 1290)       # the hook over the surgeon
+TE = Track(["рассказываю под видео, почему так происходит,", "и исправляю чужую работу"], 30, LX + 4, 1290 + 30)
 PLAN = [("абдоминопластика", Rs("E", 3.62)), ("коррекция талии", Rs("E", 4.7)), ("подтяжка груди", Rs("E", 5.84)), ("липофилинг груди", Rs("E", 8.06))]
 def s_e(t):
     t2 = Rs("E", 7.4)                                                          # the surgeon to camera, then the operating room on «липофилинг груди»
     if t < t2: fr = cam("IMG_3641", Sr("E", t), lerp(1.04, 1.12, eo(t / t2)), 700, 700)
     else: fr = flash(cam("IMG_3651", 0.5 + t - t2, lerp(1.08, 1.16, eo((t - t2) / 2.4)), 540, 700), t - t2)
-    fr = dark(fr); ticks_up(fr, t, PLAN, HB_); return fr                      # no headline over the surgeon: she says it herself
+    fr = dark(fr); HE.draw(fr, t, 0.05); TE.draw(fr, t, 0.05 + 0.9); ticks_up(fr, t, PLAN, HE.y); return fr
 # F — ДО → ПОСЛЕ, the same scale and angle, the whole silhouette in frame: ДО, the diagonal wipe, ПОСЛЕ eases closer (never cropping the body)
 HF = center_drop(Drop(["А ВОТ ЧТО ПОЛУЧИЛОСЬ", "*ПОСЛЕ КОРРЕКЦИИ*"], 76, LX, 0, maxw=920)); HF.y = HB_ - HF.h
 CMP = ("front", "34", "side")
@@ -769,7 +770,7 @@ def render(t):
 
 # ---------------- sound: the music under the voice, a sound for every element
 def SFX_HOOK(put, typing, TICK, FX):
-    typing(HA, T_S["A"] + 0.05); typing(HB, T_S["B"] + 0.05); typing(HC, T_S["C"] + 0.05); typing(HD, T_S["D"] + 0.05)
+    typing(HE, 0.05, 0.4); typing(HA, T_S["A"] + 0.05); typing(HB, T_S["B"] + 0.05); typing(HC, T_S["C"] + 0.05); typing(HD, T_S["D"] + 0.05)
     typing(HF, T_CMP + 0.2); typing(HZ, T_Z + 0.2)
     put(TICK, Rs("A", 11.5), 0.45); put(TICK, Rs("A", 11.5) + 0.35, 0.45); put(TICK, Rs("A", 13.2), 0.45); put(water(), Rs("A", 13.2), 0.25)
     put(FX["squish"], T_S["B"] + 0.4, 0.3); put(TICK, Rs("B", 16.9), 0.45); put(swoosh(0.4), T_B2() - 0.1, 0.12); put(FX["clock"], T_B2() + 0.2, 0.2)
