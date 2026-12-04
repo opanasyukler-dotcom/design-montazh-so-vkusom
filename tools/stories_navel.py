@@ -92,15 +92,17 @@ NC = [(3.8, 418, 549), (4.5, 416, 549), (5.0, 421, 537), (5.5, 438, 549), (6.0, 
 ND_L = [(18.1, 131, 373), (18.6, 262, 398)]
 ND_R = [(18.1, 315, 328), (18.6, 350, 315), (19.1, 360, 302), (19.6, 358, 315), (20.1, 350, 328), (20.6, 340, 302), (21.1, 300, 302),
         (21.6, 340, 302), (22.1, 363, 328), (22.6, 360, 353), (23.1, 333, 353), (23.6, 280, 328), (24.1, 169, 391), (24.5, 169, 391)]
-NE = [(0.5, 315, 465), (1.0, 305, 385), (1.5, 300, 416), (2.0, 307, 416), (2.5, 318, 441), (3.0, 318, 403), (3.5, 307, 454),
-      (4.0, 328, 466), (4.5, 300, 479), (5.0, 323, 466), (5.5, 333, 454), (6.0, 330, 454), (6.5, 328, 491), (7.0, 338, 491),
-      (7.5, 328, 517), (8.0, 318, 517), (8.5, 323, 517), (9.0, 333, 517)]
-CLEAN = {  # key: (file, from, to, objects)
-    "A": ("IMG_3642.MP4", 11.1, 24.5, [("face_static", 350, 40, 300, 320), ("nipple_keys", NA, 0, 62, 62)]),
-    "B": ("IMG_3641.MP4", 8.8, 13.6, [("nipple_keys", NB_L, 0, 62, 62), ("nipple_keys", NB_R, 0, 62, 62)]),
-    "C": ("IMG_3642.MP4", 2.0, 6.75, [("face_static", 340, 30, 320, 240), ("nipple_keys", NC, 0, 62, 62)]),
-    "D": ("IMG_3641.MP4", 18.1, 24.5, [("nipple_keys", ND_L, 0, 62, 62), ("nipple_keys", ND_R, 0, 62, 62)]),
-    "E": ("IMG_3643.MP4", 0.5, 9.0, [("face_static", 170, 30, 320, 240), ("nipple_keys", NE, 0, 62, 62)]),
+# IMG_3643 is the only shot with bare nipples (everywhere else the patient wears her own blue stickers);
+# keyed from 1.5 s, before that the nipple is fully under the surgeon's hand
+NE = [(1.5, 322, 444), (2.0, 329, 434), (2.5, 331, 434), (3.0, 333, 439), (3.5, 328, 439), (4.0, 320, 439), (4.5, 331, 444),
+      (5.0, 331, 439), (5.5, 354, 439), (6.0, 356, 439), (6.5, 360, 450), (7.0, 360, 465), (7.5, 356, 460), (8.0, 355, 470),
+      (8.5, 355, 476), (9.0, 356, 476)]
+CLEAN = {  # key: (file, from, to, objects) — stickers only on bare nipples (shot E); her own stickers stay untouched
+    "A": ("IMG_3642.MP4", 11.1, 24.5, [("face_static", 350, 40, 300, 320)]),
+    "B": ("IMG_3641.MP4", 8.8, 13.6, []),
+    "C": ("IMG_3642.MP4", 2.0, 6.75, [("face_static", 340, 30, 320, 240)]),
+    "D": ("IMG_3641.MP4", 18.1, 24.5, []),
+    "E": ("IMG_3643.MP4", 0.5, 9.0, [("face_static", 170, 30, 320, 240), ("nipple_keys", NE, 0, 56, 56)]),
 }
 
 
@@ -284,7 +286,7 @@ def collage(t, f, caption):
 
 def st4():
     caps = {"анфас": "АНФАС", "профиль": "ПРОФИЛЬ", "три четверти": "ТРИ ЧЕТВЕРТИ"}
-    cols = [np.asarray(collage(t, f, caps[n])).astype(np.float32) / 255 for n, t, f in PAIRS]
+    cols = [np.asarray(collage(t, f, None)).astype(np.float32) / 255 for n, t, f in PAIRS]   # no angle captions
     for (n, _, _), c in zip(PAIRS, cols): Image.fromarray((c * 255).astype(np.uint8)).save(os.path.join(OUT, f"04_collage_{n.replace(' ', '_')}.jpg"), quality=94)
     # last part: close-up of the abdomen after (IMG_3556) with the text of the story
     def ov(sl):
