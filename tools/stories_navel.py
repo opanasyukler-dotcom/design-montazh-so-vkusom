@@ -1,4 +1,4 @@
-"""5 stories 9:16 'Пупок не по центру' (abdominoplasty after a previous liposuction).
+"""4 stories 9:16 'Пупок не по центру' (abdominoplasty after a previous liposuction).
 
 Look of the earlier stories: three powder dots, classic Montserrat bold/thin, static text straight on the
 footage with light top/bottom gradients; the surgeon's own voice is kept, cut in pauses.
@@ -22,7 +22,7 @@ from surgeon_style import Slide, mont, POWDER, NAVY, DEEP, WHITE, S  # noqa: E40
 
 W, H, FPS, X = 1080, 1920, 30, 78
 BOLD, THIN = 700, 300
-PAIRS = [("анфас", 19.0, "IMG_1161.JPG"), ("профиль", 13.0, "IMG_3545.JPG"), ("три четверти", 16.3, "IMG_3543.JPG")]
+PAIRS = [("анфас", 20.0, "IMG_1161.JPG"), ("профиль", 13.0, "IMG_3545.JPG"), ("три четверти", 16.3, "IMG_3543.JPG")]
 
 
 # ------------------------------------------------------------------ text
@@ -45,7 +45,7 @@ def head_text(sl, rows, size=70, y=230):
     while max(mont(size, BOLD).getlength(r) / S for r in rows) > W - 2 * X - 10: size -= 2
     lh = int(size * 1.1)
     for i in range(3):
-        cx = X + 6 + i * 24; sl.d.ellipse(((cx - 6) * S, 164 * S, (cx + 6) * S, 176 * S), fill=POWDER + (255,))
+        cx = X + 6 + i * 24; sl.d.ellipse(((cx - 6) * S, (y - 66) * S, (cx + 6) * S, (y - 54) * S), fill=POWDER + (255,))
     for i, r in enumerate(rows): sl.text((X, y + i * lh), r, mont(size, BOLD), WHITE)
     return y + len(rows) * lh
 
@@ -231,13 +231,21 @@ def aligned(img, w, h, anchor=(0.5, 0.36), torso=0.30):
 # Scale comes from the front pair (nipple line -> crotch: ДО 1090 px, ПОСЛЕ 842 px) and is reused for profile and 3/4,
 # because both sessions were shot from a fixed distance.
 KB = 0.317; KA = KB * 1090 / 842
-ANCH = {19.0: ((1195, 1378), 0.50), 13.0: ((1558, 1314), 0.62), 16.3: ((1218, 1410), 0.52),
+ANCH = {19.0: ((1195, 1378), 0.50), 20.0: ((1098, 1448), 0.50), 13.0: ((1558, 1314), 0.62), 16.3: ((1218, 1410), 0.52),
         "IMG_1161.JPG": ((723, 728), 0.50), "IMG_3545.JPG": ((1046, 660), 0.62), "IMG_3543.JPG": ((787, 728), 0.52)}
+
+
+# ДО front = the frame where she stands straight (IMG_3634 at 20 s): stickers levelled (-3.6 deg), and her
+# nipple->crotch here is 1132 px instead of 1090, so the scale is corrected to keep the body the same size
+LEVEL = {20.0: -3.56}
+KFIX = {20.0: 1090 / 1132}
 
 
 def placed(img, key, k, w, h, ay_frac=0.30):
     m = body_mask(img); (ax, ay), fx = ANCH[key]
-    M = np.float32([[k, 0, fx * w - k * ax], [0, k, ay_frac * h - k * ay]])
+    k *= KFIX.get(key, 1.0)
+    M = cv2.getRotationMatrix2D((float(ax), float(ay)), float(LEVEL.get(key, 0.0)), float(k))
+    M[0, 2] += fx * w - ax; M[1, 2] += ay_frac * h - ay
     a = cv2.GaussianBlur(m.astype(np.float32), (0, 0), 1.5)[..., None]
     return Image.fromarray(cv2.warpAffine((img * a).astype(np.uint8), M, (w, h), flags=cv2.INTER_AREA, borderValue=(0, 0, 0)))
 
@@ -259,7 +267,7 @@ HALF = 960
 KC_B = 0.36; KC_A = KC_B * 1090 / 842     # same body size ДО / ПОСЛЕ (scale from the front pair)
 
 
-def collage(t, f, caption):
+def collage(t, f, caption, pill_y=40):
     """the usual ДО/ПОСЛЕ collage: ПОСЛЕ on top, ДО below, neck to knees, black background, caption on the seam"""
     from PIL import ImageFont
     a = placed(load_after(f), f, KC_A, W, HALF, 0.24); b = placed(load_before(t), t, KC_B, W, HALF, 0.24)
@@ -272,7 +280,7 @@ def collage(t, f, caption):
         fnt = ImageFont.truetype(BEBAS, 60); tw = fnt.getlength(txt); hh = 66; ww = int(tw + 60)
         d.rounded_rectangle((x, y_, x + ww, y_ + hh), radius=hh // 2, fill=col)
         d.text((x + ww / 2, y_ + hh / 2 + 2), txt, font=fnt, fill=(28, 24, 40), anchor="mm")
-    pill_b(54, 40, "ПОСЛЕ", (233, 214, 242)); pill_b(54, HALF + 72, "ДО", (232, 212, 206))
+    pill_b(54, pill_y, "ПОСЛЕ", (233, 214, 242)); pill_b(54, HALF + 72, "ДО", (232, 212, 206))
     if caption:
         fnt = ImageFont.truetype(BEBAS, 84); tw = fnt.getlength(caption)
         arr = np.asarray(im).astype(np.float32)
@@ -285,17 +293,21 @@ def collage(t, f, caption):
 
 
 def st4():
-    caps = {"анфас": "АНФАС", "профиль": "ПРОФИЛЬ", "три четверти": "ТРИ ЧЕТВЕРТИ"}
-    cols = [np.asarray(collage(t, f, None)).astype(np.float32) / 255 for n, t, f in PAIRS]   # no angle captions
-    for (n, _, _), c in zip(PAIRS, cols): Image.fromarray((c * 255).astype(np.uint8)).save(os.path.join(OUT, f"04_collage_{n.replace(' ', '_')}.jpg"), quality=94)
-    # last part: close-up of the abdomen after (IMG_3556) with the text of the story
+    """collages ПОСЛЕ/ДО (2.5 s each) then the abdomen close-up; the text is on screen from the first frame,
+    placed only at the top (over the neck) and the bottom (over the shins) so chest and abdomen stay clear"""
+    cols = [np.asarray(collage(t, f, None, pill_y=200)).astype(np.float32) / 255 for n, t, f in PAIRS]
+    for (n, t, f) in PAIRS:
+        collage(t, f, None).save(os.path.join(OUT, f"collage_{n.replace(' ', '_')}.jpg"), quality=94)
     def ov(sl):
-        head_text(sl, ["А ВОТ И НАШ РЕЗУЛЬТАТ"], 80)
-        para(sl, X, 340, "Посмотрите на контур живота, талию и форму груди.", 36, THIN, WHITE)
-        bottom(sl, [("Для сравнения используем одинаковые ракурсы ДО и ПОСЛЕ.", BOLD, 34, WHITE),
-                    ("Рубцы и ткани продолжают восстанавливаться.", 400, 30, POWDER)], 1700)
-        pill(sl, 40, 470, "ПОСЛЕ", POWDER, NAVY)
-    ovp = os.path.join(TMP, "ov4.png"); overlay_png(ov, ovp, veil(820, 1250, 0.7, 0.85, base=0.05))
+        head_text(sl, ["А ВОТ И НАШ РЕЗУЛЬТАТ"], 70, y=100)
+        sl.d.rectangle((0, 0, 1, 1), fill=(0, 0, 0, 0))
+        bottom(sl, [("Посмотрите на контур живота, талию и форму груди.", BOLD, 34, WHITE),
+                    ("Рубцы и ткани продолжают восстанавливаться.", 400, 30, POWDER)], 1830)
+    ovp = os.path.join(TMP, "ov4.png")
+    ys = np.arange(H, dtype=np.float32)
+    g = np.maximum(np.clip(1 - ys / 200, 0, 1) * 0.75, np.clip((ys - 1690) / 230, 0, 1) * 0.8)
+    v = np.zeros((H, W, 4), np.uint8); v[..., :3] = DEEP; v[..., 3] = (g * 255)[:, None]
+    overlay_png(ov, ovp, Image.fromarray(v, "RGBA"))
     ovl = np.asarray(Image.open(ovp)).astype(np.float32) / 255
     raw = os.path.join(TMP, "cu.raw")
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", os.path.join(SRC, "IMG_3556.MP4"), "-vf",
@@ -304,39 +316,22 @@ def st4():
     out = os.path.join(OUT, "04.mp4")
     p = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
                           "-c:v", "libx264", "-crf", "17", "-preset", "medium", "-pix_fmt", "yuv420p", "-movflags", "+faststart", out], stdin=subprocess.PIPE)
+    def put(fr): p.stdin.write((np.clip(fr * (1 - ovl[..., 3:]) + ovl[..., :3] * ovl[..., 3:], 0, 1) * 255).astype(np.uint8).tobytes())
     prev = None
-    for c in cols:                                   # each angle 2.5 s, quick left-to-right wipe between them
+    for c in cols:
         for j in range(int(2.5 * FPS)):
             t = j / FPS; fr = c.copy()
             if prev is not None and t < 0.35: cut = int(W * t / 0.35); fr[:, cut:] = prev[:, cut:]
-            p.stdin.write((fr * 255).astype(np.uint8).tobytes())
+            put(fr)
         prev = c
-    for j in range(ncu):
-        fr = cuf[j].astype(np.float32) / 255; fr = fr * (1 - ovl[..., 3:]) + ovl[..., :3] * ovl[..., 3:]
-        p.stdin.write((np.clip(fr, 0, 1) * 255).astype(np.uint8).tobytes())
-    for _ in range(int(2.0 * FPS)): p.stdin.write((np.clip(fr, 0, 1) * 255).astype(np.uint8).tobytes())   # hold on the text
+    for j in range(ncu): put(cuf[j].astype(np.float32) / 255)
+    for _ in range(int(1.0 * FPS)): put(cuf[-1].astype(np.float32) / 255)
     p.stdin.close(); p.wait(); os.remove(raw)
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", "1.2", "-i", out, "-frames:v", "1", "-q:v", "2", os.path.join(OUT, "04_frame.jpg")], check=True)
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", "0.5", "-i", out, "-frames:v", "1", "-q:v", "2", os.path.join(OUT, "04_frame.jpg")], check=True)
     print("done 4", flush=True)
-
-
-def st5():
-    c = collage(PAIRS[1][1], PAIRS[1][2], None).convert("RGBA")
-    c = Image.fromarray((np.asarray(c).astype(np.float32) * np.float32([0.5, 0.5, 0.5, 1])).astype(np.uint8))
-    c.alpha_composite(veil(900, 1000, 0.75, 0.9, base=0.1))
-    sl = Slide(W, H, c.resize((W * S, H * S)))
-    head_text(sl, ["А ЕСЛИ МЕНЯ ТОЖЕ", "НЕ УСТРАИВАЕТ РЕЗУЛЬТАТ", "ПРЕДЫДУЩЕЙ ЛИПОСАКЦИИ?"])
-    y = 1180
-    y = para(sl, X, y, "Даже если операция уже была, можно обсудить варианты повторной коррекции.", 36, BOLD, WHITE)
-    y = para(sl, X, y + 16, "На консультации я оценю состояние тканей, разберу, почему могли остаться неровности, и расскажу, что можно сделать в вашем случае.", 32, THIN, WHITE)
-    y = para(sl, X, y + 16, "Обсудим также стоимость и восстановление.", 32, THIN, WHITE)
-    bt = "Записаться на консультацию"; fb = mont(38, BOLD); bw = fb.getlength(bt) / S; by = y + 40
-    sl.rrect((W / 2 - bw / 2 - 50, by, W / 2 + bw / 2 + 50, by + 96), 48, POWDER); sl.text((W / 2, by + 48), bt, fb, NAVY, "mm")
-    sl.im.resize((W, H), Image.LANCZOS).convert("RGB").save(os.path.join(OUT, "05.jpg"), quality=95)
-    print("done 5", flush=True)
 
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    for i, fn in enumerate([st1, st2, st3, st4, st5], 1):
+    for i, fn in enumerate([st1, st2, st3, st4], 1):   # the consultation story was dropped
         if not ONLY or i in ONLY: fn()
