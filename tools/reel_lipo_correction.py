@@ -663,7 +663,7 @@ def s_a(t0):
     elif t < 4.0: fr = flash(cam("IMG_3637", 4.2 + t - 2.3, lerp(1.18, 1.24, (t - 2.3) / 1.7), 180, 1150), t - 2.3)
     else: fr = flash(cam("IMG_3636", 12.2 + t - 4.0, lerp(1.20, 1.30, eo((t - 4.0) / 2.2)), 540, 1000), t - 4.0)
     fr = dark(fr); HA.draw(fr, t, 0.05); t = t0
-    labels_up(fr, t, [("липосакция живота в анамнезе", Rs("A", 11.5), False), ("неровности", Rs("A", 13.2), False)], HA.y)
+    labels_up(fr, t, [("липосакция живота в анамнезе", Rs("A", 11.5), False), ("выполнена не в нашей клинике", Rs("A", 11.5) + 0.35, False), ("неровности", Rs("A", 13.2), False)], HA.y)
     if t > Rs("A", 13.2) and t - T_S["A"] >= 4.0: pointer(fr, (860, 880), t - Rs("A", 13.2))
     return fr
 # B — the surgeon shows the belly: «поэтому мы хотим выровнять живот полностью»; ДО close up, the uneven area ringed
@@ -711,7 +711,7 @@ def s_e(t):
     t2 = Rs("E", 7.4)                                                          # the surgeon to camera, then the operating room on «липофилинг груди»
     if t < t2: fr = cam("IMG_3641", Sr("E", t), lerp(1.04, 1.12, eo(t / t2)), 700, 700)
     else: fr = flash(cam("IMG_3651", 0.5 + t - t2, lerp(1.08, 1.16, eo((t - t2) / 2.4)), 540, 700), t - t2)
-    fr = dark(fr); HE.draw(fr, t, T_S["E"] + 0.05); ticks_up(fr, t, PLAN, HE.y); return fr
+    fr = dark(fr); ticks_up(fr, t, PLAN, HB_); return fr                      # no headline over the surgeon: she says it herself
 # F — ДО → ПОСЛЕ, the same scale and angle, the whole silhouette in frame: ДО, the diagonal wipe, ПОСЛЕ eases closer (never cropping the body)
 HF = center_drop(Drop(["А ВОТ ЧТО ПОЛУЧИЛОСЬ", "*ПОСЛЕ КОРРЕКЦИИ*"], 76, LX, 0, maxw=920)); HF.y = HB_ - HF.h
 CMP = ("front", "34", "side")
@@ -769,9 +769,9 @@ def render(t):
 
 # ---------------- sound: the music under the voice, a sound for every element
 def SFX_HOOK(put, typing, TICK, FX):
-    typing(HE, 0.05, 0.4); typing(HA, T_S["A"] + 0.05); typing(HB, T_S["B"] + 0.05); typing(HC, T_S["C"] + 0.05); typing(HD, T_S["D"] + 0.05)
+    typing(HA, T_S["A"] + 0.05); typing(HB, T_S["B"] + 0.05); typing(HC, T_S["C"] + 0.05); typing(HD, T_S["D"] + 0.05)
     typing(HF, T_CMP + 0.2); typing(HZ, T_Z + 0.2)
-    put(TICK, Rs("A", 11.5), 0.45); put(TICK, Rs("A", 13.2), 0.45); put(water(), Rs("A", 13.2), 0.25)
+    put(TICK, Rs("A", 11.5), 0.45); put(TICK, Rs("A", 11.5) + 0.35, 0.45); put(TICK, Rs("A", 13.2), 0.45); put(water(), Rs("A", 13.2), 0.25)
     put(FX["squish"], T_S["B"] + 0.4, 0.3); put(TICK, Rs("B", 16.9), 0.45); put(swoosh(0.4), T_B2() - 0.1, 0.12); put(FX["clock"], T_B2() + 0.2, 0.2)
     tn = T_S["C"] + 1.5; put(swoosh(0.4), tn - 0.1, 0.12); put(FX["clock"], tn + 0.25, 0.22); put(water(), tn + 1.0, 0.3); put(TICK, tn + 1.55, 0.45)
     put(FX["squish"], Rs("D", 30.5), 0.3); put(swoosh(0.4), T_S["D"] + 2.3, 0.12)
