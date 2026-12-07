@@ -10,6 +10,11 @@ MAT_DIR:   p1.png (Lumecca), p2.png (peptides), p3.png (vial + syringe), p4.png 
 Brand palette: #2F0600 #825D4D #C5A29C #C5B0AD #F7DFDD.
 Nyght Serif has no Ы/Э/Ё, those glyphs fall back to Forum (repo fonts/).
 
+Sounds (v3): sfx_*.wav in BUILD_DIR, cut from the client's sound pack (10.5 s mp4):
+  futon 1.22+0.80 s, tictac 1.98+1.05, card 2.98+0.95, roll 3.98+1.30, ratchet 5.22+1.25.
+  futon = soft cuts to the inserts, tictac = the 10 000+ counter, card = point cards and the
+  final question, roll = the four-point recap, ratchet = the «КОНСУЛЬТАЦИЯ» button.
+
 v2 (feedback): opens on the doctor's face, voice only (no music, no transition sounds),
 calm pacing — one insert per point, soft crossfades, no punch zooms or flashes, text held
 long enough to read, everything inside the Instagram Reels safe zone (SAFE below).
@@ -457,13 +462,48 @@ def frame(n, fr):
     return dst.convert("RGB")
 
 
-# ---------------------------------------------------------------- render (voice only)
+# ---------------------------------------------------------------- audio: voice + client sounds
+SR = 48000
+
+
+def load_wav(p):
+    w = wave.open(p); a = np.frombuffer(w.readframes(w.getnframes()), np.int16).astype(np.float32) / 32768
+    a = a.reshape(-1, w.getnchannels()).mean(1); assert w.getframerate() == SR, p
+    return a
+
+
+def mix_audio(path):
+    n = int((DUR + 0.2) * SR)
+    voice = load_wav(os.path.join(BUILD, "voice.wav"))[:n]
+    rms = np.sqrt(np.mean(voice[np.abs(voice) > 0.01] ** 2)); voice = voice * (0.12 / rms)   # voice ~ -18 dBFS rms
+    trk = np.zeros(n, np.float32); trk[:len(voice)] += voice
+    sfx = {k: load_wav(os.path.join(BUILD, f"sfx_{k}.wav")) for k in ("futon", "tictac", "card", "roll", "ratchet")}
+    sfx = {k: v / max(np.abs(v).max(), 1e-6) for k, v in sfx.items()}          # peak-normalise each sound
+
+    def put(k, t, g):
+        i = int(max(0.0, t) * SR); seg = trk[i:i + len(sfx[k])]; seg += sfx[k][:len(seg)] * g
+
+    put("tictac", 0.25, 0.22)                                      # 10 000+ counter
+    for _, key, *_ in ITEMS: put("card", SEC[key][0], 0.30)       # point cards
+    for a, b, kind, p in SHOTS[1:]:
+        if kind != "doc" or a == SEC["final"][0]: put("futon", a - 0.15, 0.30)   # soft cuts to inserts / final
+    f0 = SEC["final"][0]
+    put("roll", f0 + 0.3, 0.30)                                    # recap of the four points
+    put("card", f0 + 4.0, 0.30)                                    # «А что из этого нужно именно вам?»
+    put("ratchet", f0 + 5.8, 0.28)                                 # «Напишите КОНСУЛЬТАЦИЯ»
+    pk = np.abs(trk).max(); trk = trk * (0.95 / pk) if pk > 0.95 else trk
+    st = np.repeat((trk * 32767).astype(np.int16)[:, None], 2, 1)
+    w = wave.open(path, "wb"); w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR); w.writeframes(st.tobytes()); w.close()
+
+
+# ---------------------------------------------------------------- render
 if __name__ == "__main__":
     only = [float(x) for x in os.environ.get("PREVIEW", "").split(",") if x]
     enc = None
     if not only:
+        mix = os.path.join(BUILD, "mix.wav"); mix_audio(mix)
         enc = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}",
-                                "-r", str(FPS), "-i", "-", "-i", os.path.join(BUILD, "voice.wav"), "-map", "0:v", "-map", "1:a",
+                                "-r", str(FPS), "-i", "-", "-i", mix, "-map", "0:v", "-map", "1:a",
                                 "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p",
                                 "-af", "loudnorm=I=-14:TP=-1.5:LRA=11", "-ar", "48000", "-c:a", "aac", "-b:a", "192k",
                                 "-shortest", "-movflags", "+faststart", OUT], stdin=subprocess.PIPE)
