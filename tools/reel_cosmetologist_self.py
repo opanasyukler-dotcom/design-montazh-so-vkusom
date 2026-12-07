@@ -454,16 +454,15 @@ def final(dst, lt, d):
         paste(dst, CTA, CX, 1150, 1.0 + 0.015 * math.sin(l3 * 3.0), ease(l3 / 0.45))
 
 
-_g = np.clip((np.arange(H) - 640) / 560, 0, 1) ** 1.4 * 0.42
-_g[1500:] = np.maximum(_g[1500:] * (1 - (np.arange(H - 1500) / 420)), 0.18)
-SHADE = Image.new("RGBA", (W, H), DARK + (0,))
+_g = np.clip((np.arange(H) - 480) / 1300, 0, 1) ** 1.15 * 0.82     # long black gradient, 0 at y=480 -> 82 % at the bottom
+SHADE = Image.new("RGBA", (W, H), (0, 0, 0, 0))
 SHADE.putalpha(Image.fromarray((np.repeat(_g[:, None], W, 1) * 255).astype(np.uint8)))
 
 
 def frame(n, fr):
     t = n / FPS
     dst, info = background(t, fr)
-    if info["kind"] != "stk": dst.alpha_composite(SHADE)
+    dst.alpha_composite(SHADE)
     sec = next((k for k, (a, b) in SEC.items() if a <= t < b), "final")
     s0, s1 = SEC[sec]; slt = t - s0
     if info["kind"] in ("stk", "ai"): circle(dst, fr, info)
