@@ -3,8 +3,9 @@
 usage: python3 reel_cosmetologist_self.py BUILD_DIR MAT_DIR OUT.mp4
        PREVIEW=1.0,5.0 python3 ... (only saves those frames as jpg into BUILD_DIR)
 
-BUILD_DIR: base.mov (take 2 cut to the six phrases, no pauses, 1.25x, 1080x1920/30),
-           voice.wav (its audio), ai1080.mp4 (the AI clip scaled to 1080x1920)
+BUILD_DIR: base.mov (take 2 = IMG_1973 cut by reel_cosmetologist_self_cut.py, 1.1x, 1080x1920/30),
+           voice.wav (its audio), voice16.json (Whisper words of base.mov), sections.json,
+           ai1080.mp4 (the AI clip scaled to 1080x1920)
 MAT_DIR:   p1.png (Lumecca), p2.png (peptides), p3.png (vial + syringe), p4.png (home care),
            Nexa-ExtraLight.ttf, NyghtSerif-Regular.ttf
 Brand palette: #2F0600 #825D4D #C5A29C #C5B0AD #F7DFDD.
@@ -14,6 +15,9 @@ Sounds (v3): sfx_*.wav in BUILD_DIR, cut from the client's sound pack (10.5 s mp
   futon 1.22+0.80 s, tictac 1.98+1.05, card 2.98+0.95, roll 3.98+1.30, ratchet 5.22+1.25.
   futon = soft cuts to the inserts, tictac = the 10 000+ counter, card = point cards and the
   final question, roll = the four-point recap, ratchet = the «КОНСУЛЬТАЦИЯ» button.
+
+v5 (feedback): synced to the real words of take 2 (IMG_1973); all text white without
+highlights, brand colour only on headings, a soft shade on the lower picture keeps it readable.
 
 v2 (feedback): opens on the doctor's face, voice only (no music, no transition sounds),
 calm pacing — one insert per point, soft crossfades, no punch zooms or flashes, text held
@@ -32,76 +36,85 @@ FORUM = os.path.join(ROOT, "fonts", "Forum-Regular.ttf")
 
 W, H, FPS = 1080, 1920, 30
 DARK, BROWN, ROSE, MAUVE, BLUSH = (47, 6, 0), (130, 93, 77), (197, 162, 156), (197, 176, 173), (247, 223, 221)
+WHITE = (255, 255, 255)
 
 # Instagram Reels UI: header on top, caption + buttons at the bottom, action icons on the right.
 SAFE = dict(x0=70, x1=930, y0=270, y1=1480)
 CX = (SAFE["x0"] + SAFE["x1"]) // 2          # 500: horizontal centre of the safe zone
 MAXW = SAFE["x1"] - SAFE["x0"]               # 860
 
-# ---------------------------------------------------------------- timeline
-SEG = [0.0, 3.088, 8.24, 9.472, 14.288, 15.472, 16.72, 19.488, 25.424, 30.48, 31.024]
+# ---------------------------------------------------------------- timeline (word-level transcript)
+# BUILD_DIR/sections.json: reel start/end of every phrase; BUILD_DIR/voice16.json: Whisper words of base.mov
+import json
+_TL = json.load(open(os.path.join(BUILD, "sections.json")))["sections"]
+WORDS = [dict(w=w["w"].strip(), s=w["s"], e=w["e"])
+         for seg in json.load(open(os.path.join(BUILD, "voice16.json"))) for w in seg["words"]]
 DUR = float(subprocess.check_output(["ffprobe", "-v", "error", "-show_entries", "format=duration",
                                      "-of", "csv=p=0", os.path.join(BUILD, "base.mov")]).decode())
 NF = int(DUR * FPS)
-SEC = {"hook": (0.0, 3.088), "bio": (3.088, 8.24), "botox": (8.24, 14.288),
-       "lum": (14.288, 19.488), "home": (19.488, 25.424), "final": (25.424, DUR)}
+
+
+def wt(word, after=0.0):
+    """reel time where a spoken word starts"""
+    return next(w["s"] for w in WORDS if w["s"] >= after and w["w"].lower().strip(".,?!«»").startswith(word))
+
+
+SEC = {"hook": (0.0, _TL["bio"][0]), "bio": tuple(_TL["bio"][:2]), "botox": tuple(_TL["botox"][:2]),
+       "lum": tuple(_TL["lum"][:2]), "home": tuple(_TL["home"][:2]), "final": (_TL["final"][0], DUR)}
+T10K = wt("десяти")                       # «…более десяти тысяч пациентов»
+T_INS = wt("точно") - 0.15                # «и точно знаю, какие процедуры тебе нужны»
+T_CTA = wt("консультац", SEC["final"][0])
+T_FORE = wt("верхн")
 ITEMS = [("01", "bio", "БИОРЕВИТАЛИЗАЦИЯ", "Качество кожи", "p2"),
          ("02", "botox", "БОТУЛИНОТЕРАПИЯ", "Мимические морщины", "p3"),
          ("03", "lum", "ФОТОТЕРАПИЯ LUMECCA", "Пигментация и сосуды", "p1"),
          ("04", "home", "ДОМАШНИЙ УХОД", "Ежедневный уход", "p4")]
-FACE = (480, 560)
+FACE = (520, 520)
 FORE = (470, 430)
-XF = 0.4          # crossfade length
-CARD_T = 3.0      # how long the title card stays on the doctor
+XF = 0.4                                  # crossfade length
+CARD_T = {"bio": 2.8, "botox": 99, "lum": 2.6, "home": 99}   # card time on the doctor (99 = whole point)
 
 
 def shots():
-    L = []
-    def add(sec, a, b, kind, **p):
-        s0, s1 = SEC[sec]
-        L.append((s0 + a, s1 if b is None else s0 + b, kind, p))
-    # hook + point 1 intro: one continuous shot of the doctor (opens on her face)
-    L.append((0.0, SEC["bio"][0] + CARD_T, "doc", dict(z0=1.12, z1=1.0, c=FACE)))
-    add("bio", CARD_T, None, "ai", start=1.0, speed=0.85)
-    add("botox", 0.0, CARD_T, "doc", z0=1.0, z1=1.1, c=FORE, fore=True)
-    add("botox", CARD_T, None, "ai", start=0.0, speed=0.6, mirror=True)
-    add("lum", 0.0, CARD_T, "doc", z0=1.0, z1=1.08, c=FACE)
-    add("lum", CARD_T, None, "stk", img="p1", flash=True)
-    add("home", 0.0, CARD_T, "doc", z0=1.0, z1=1.08, c=FACE)
-    add("home", CARD_T, None, "stk", img="p4")
-    add("final", 0.0, None, "doc", z0=1.08, z1=1.0, c=FACE)
-    return L
+    b0, k0, l0, h0, f0 = (SEC[k][0] for k in ("bio", "botox", "lum", "home", "final"))
+    return [(0.0, T_INS, "doc", dict(z0=1.10, z1=1.0, c=FACE)),
+            (T_INS, b0, "ai", dict(start=0.0, speed=2.0 / (b0 - T_INS))),          # needle -> skin layers
+            (b0, b0 + CARD_T["bio"], "doc", dict(z0=1.0, z1=1.08, c=FACE)),
+            (b0 + CARD_T["bio"], k0, "ai", dict(start=2.0, speed=1.0)),           # drops -> collagen -> glowing face
+            (k0, l0, "doc", dict(z0=1.0, z1=1.08, c=FACE)),
+            (l0, l0 + CARD_T["lum"], "doc", dict(z0=1.0, z1=1.08, c=FACE)),
+            (l0 + CARD_T["lum"], h0, "stk", dict(img="p1", flash=True)),
+            (h0, f0, "doc", dict(z0=1.0, z1=1.08, c=FACE)),
+            (f0, DUR + 1, "doc", dict(z0=1.08, z1=1.0, c=FACE))]
 
 
 SHOTS = shots()
 
-SUBS = [(0, "Какие процедуры я делаю себе как врач-косметолог, и вот почему"),
-        (1, "Себе я делаю курс биоревитализации с пептидным комплексом, для того чтобы кожа сияла и была холёной"),
-        (2, "Ботокс в верхней трети"),
-        (3, "по показаниям, для того чтобы предотвратить появление глубоких морщин"),
-        (4, "Фототерапия"),
-        (5, "на аппарате Lumecca"),
-        (6, "чтобы убрать пигмент и сосуды для ровного тона")]
-
-
-def vowels(s): return max(1, sum(ch in "аеёиоуыэюяaeiouy" for ch in s.lower()))
+# subtitles from the real words; spelling fixed where Whisper misheard
+FIX = {"бюре": "биоревитализации", "-витализации": "", "халёной.": "холёной.", "Ботокс,": "Ботокс",
+       "верхний": "в верхней", "третий": "трети", "люмека,": "Lumecca,", "из": "и",
+       "консультации,": "«консультация»,", "десяти": "10 000", "тысяч": ""}
 
 
 def build_subs():
+    toks = []
+    for w in WORDS:
+        t = FIX.get(w["w"], w["w"])
+        if t == "": toks[-1]["e"] = w["e"]; continue
+        if t.startswith("-") and toks: toks[-1]["w"] += t; toks[-1]["e"] = w["e"]; continue
+        toks.append(dict(w=t, s=w["s"], e=w["e"]))
+    chunks, cur = [], []
+    for k in toks:
+        if cur and (len(" ".join(x["w"] for x in cur + [k])) > 26 or k["s"] - cur[-1]["e"] > 0.45):
+            chunks.append(cur); cur = []
+        cur.append(k)
+        if k["w"][-1] in ".?!": chunks.append(cur); cur = []
+    if cur: chunks.append(cur)
     out = []
-    for idx, text in SUBS:
-        a = SEG[idx] + 0.04
-        b = (SEG[idx + 1] if idx + 1 < len(SEG) else DUR) - 0.06
-        chunks, cur = [], []
-        for w in text.split():
-            if cur and (len(" ".join(cur + [w])) > 26 or len(cur) == 5):
-                chunks.append(" ".join(cur)); cur = []
-            cur.append(w)
-        if cur: chunks.append(" ".join(cur))
-        tot = sum(vowels(c) for c in chunks); t = a
-        for c in chunks:
-            d = (b - a) * vowels(c) / tot
-            out.append((t, t + d, c)); t += d
+    for i, c in enumerate(chunks):
+        a = c[0]["s"]; e = c[-1]["e"] + 0.25
+        if i + 1 < len(chunks): e = min(max(e, chunks[i + 1][0]["s"] - 0.02), chunks[i + 1][0]["s"] - 0.02)
+        out.append((a, e, " ".join(x["w"] for x in c).rstrip(".")))
     return out
 
 
@@ -165,18 +178,12 @@ def pill(s, size=40, fg=DARK, bg=BLUSH, alpha=235, padx=34, pady=16, path=NEXA, 
     return b
 
 
-def halo(im, r=22, k=1.0):
-    """soft blush glow under the glyphs: keeps dark text readable on the footage without a frame"""
-    pad = r * 2
-    out = Image.new("RGBA", (im.width + pad * 2, im.height + pad * 2), (0, 0, 0, 0))
-    al = Image.new("L", out.size, 0); al.paste(im.getchannel("A"), (pad, pad))
-    g = al.filter(ImageFilter.MaxFilter(11)).filter(ImageFilter.GaussianBlur(r)).point(lambda v: min(235, int(v * 3.2 * k)))
-    gl = Image.new("RGBA", out.size, (252, 238, 236, 0)); gl.putalpha(g)
-    out = Image.alpha_composite(out, gl); out.alpha_composite(im, (pad, pad))
-    return out
+def halo(im, r=8, k=0.55):
+    """no highlight behind text: just a faint soft shadow so white type holds on the light footage"""
+    return shadowed(im, blur=r, off=(0, 2), a=k)
 
 
-def plain(s, size=40, fg=DARK, path=NEXA, track=1, maxw=MAXW):
+def plain(s, size=40, fg=WHITE, path=NEXA, track=1, maxw=MAXW):
     return halo(fit_text(s, path, maxw, size, fg, track))
 
 
@@ -262,30 +269,27 @@ CARD_W, CARD_H = MAXW, 380
 CARD_BG = Image.new("RGBA", (CARD_W + 104, CARD_H + 104), (0, 0, 0, 0))
 CARDS, CHIPS = {}, {}
 for num, key, name, label, stk in ITEMS:
-    CARDS[key] = (text_img(num, NYGHT, 150, BROWN), text_img("/ 04", NEXA, 40, BROWN, 2),
-                  fit_text(name, NYGHT, CARD_W - 90, 84, DARK), text_img(label, NEXA, 48, DARK, 1), STK_ICON[stk])
-    CHIPS[key] = plain(f"{num}  ·  {name}", 32, DARK, track=2)
+    CARDS[key] = (text_img(num, NYGHT, 150, ROSE), text_img("/ 04", NEXA, 40, WHITE, 2),
+                  fit_text(name, NYGHT, CARD_W - 90, 84, BLUSH), text_img(label, NEXA, 48, WHITE, 1), STK_ICON[stk])
+    CHIPS[key] = plain(f"{num}  ·  {name}", 32, WHITE, track=2)
 CARD_CY = 1010
 
 HOOK_BG = Image.new("RGBA", (CARD_W + 104, 440 + 104), (0, 0, 0, 0))
-HOOK_L1 = text_img("ПАЦИЕНТОВ", NEXA, 50, DARK, 8)
-HOOK_L2 = fit_text("А ЧТО Я ДЕЛАЮ", NYGHT, CARD_W - 100, 92, DARK)
-HOOK_L3 = fit_text("СОБСТВЕННОМУ ЛИЦУ?", NYGHT, CARD_W - 100, 92, DARK)
+HOOK_L1 = text_img("10 000 ПАЦИЕНТОВ.", NEXA, 50, WHITE, 6)
+PAT = halo(text_img("ПАЦИЕНТОВ", NEXA, 64, WHITE, 12))
+HOOK_L2 = fit_text("А ЧТО Я ДЕЛАЮ", NYGHT, CARD_W - 100, 92, BLUSH)
+HOOK_L3 = fit_text("СОБСТВЕННОМУ ЛИЦУ?", NYGHT, CARD_W - 100, 92, BLUSH)
 
-RECAP = [plain(f"{n}   {t}", 46, DARK)
-         for n, t in [("01", "Биоревитализация"), ("02", "Ботулинотерапия"), ("03", "Фототерапия Lumecca"), ("04", "Домашний уход")]]
 Q_BG = Image.new("RGBA", (CARD_W + 104, 260 + 104), (0, 0, 0, 0))
-Q1 = fit_text("А ЧТО ИЗ ЭТОГО", NEXA, CARD_W - 100, 60, DARK, 6)
-Q2 = fit_text("НУЖНО ИМЕННО ВАМ?", NYGHT, CARD_W - 100, 90, DARK)
-CTA = shadowed(pill("Напишите «КОНСУЛЬТАЦИЯ»", 44, BLUSH, DARK, 250, 44, 22), 18, (0, 12), 0.35)
-HOME_CH = [(0.6, 2.9, plain("с активами", 52, DARK)),
-           (3.1, 5.9, plain("строго по показаниям", 52, DARK))]
+Q1 = fit_text("А ЧТО ИЗ ЭТОГО", NEXA, CARD_W - 100, 60, WHITE, 6)
+Q2 = fit_text("НУЖНО ИМЕННО ВАМ?", NYGHT, CARD_W - 100, 90, BLUSH)
+CTA = plain("Напишите «КОНСУЛЬТАЦИЯ»", 56, WHITE, track=1)
 SUB_Y = 1400
 _sc = {}
 
 
 def sub_img(s):
-    if s not in _sc: _sc[s] = plain(s, 54, DARK, track=0)
+    if s not in _sc: _sc[s] = plain(s, 54, track=0)
     return _sc[s]
 
 
@@ -363,7 +367,7 @@ def sticker_scene(dst, info):
 
 
 def forehead_marks(dst, info):
-    lt = info["lt"] - 0.9
+    lt = info["lt"] - (T_FORE - SEC["botox"][0])
     if lt <= 0: return
     x0, y0, z = info["geo"]
     def sc(x, y): return ((x - x0) * z, (y - y0) * z)
@@ -392,7 +396,7 @@ def progress(dst, t):
 
 
 def card(dst, key, lt):
-    a = life(lt, 0.0, CARD_T, 0.45, 0.35)
+    a = life(lt, 0.0, min(CARD_T[key], SEC[key][1] - SEC[key][0]), 0.45, 0.35)
     if a <= 0: return
     num, of, nm, lb, icon = CARDS[key]
     layer = Image.new("RGBA", CARD_BG.size, (0, 0, 0, 0)); layer.alpha_composite(CARD_BG)
@@ -407,7 +411,8 @@ def card(dst, key, lt):
 
 
 def chip(dst, key, lt, d):
-    a = life(lt, CARD_T - 0.1, d, 0.4, 0.3)
+    if CARD_T[key] >= d: return
+    a = life(lt, CARD_T[key] - 0.1, d, 0.4, 0.3)
     paste(dst, CHIPS[key], CX, 336, 1.0, a)
 
 
@@ -419,41 +424,46 @@ def subtitles(dst, t):
 
 
 def hook(dst, t):
-    end = SEC["bio"][0]
-    a = life(t, 0.25, end, 0.45, 0.35)
-    if a <= 0: return
-    lt = t - 0.25
-    v = 10000 if lt > 1.1 else int(round(10000 * ease(lt / 1.1) / 100) * 100)
-    num = text_img(f"{v:,}".replace(",", " ") + ("+" if v >= 10000 else ""), NYGHT, 140, BROWN)
-    layer = Image.new("RGBA", HOOK_BG.size, (0, 0, 0, 0)); layer.alpha_composite(HOOK_BG)
-    ox, oy = 52 + 48, 52 + 26
-    layer.alpha_composite(num, (ox, oy))
-    layer.alpha_composite(fade(HOOK_L1, ease((lt - 0.3) / 0.4)), (ox + 6, oy + 146))
-    layer.alpha_composite(fade(HOOK_L2, ease((lt - 0.8) / 0.5)), (ox, oy + 216))
-    layer.alpha_composite(fade(HOOK_L3, ease((lt - 1.1) / 0.5)), (ox, oy + 302))
-    paste(dst, halo(layer), CX, CARD_CY + 24 * (1 - ease(lt / 0.5)), 1.0, a)
+    # 1) the question, while she says «Какие процедуры я делаю себе…»
+    a = life(t, 0.2, T10K - 0.15, 0.45, 0.35)
+    if a > 0:
+        lt = t - 0.2
+        layer = Image.new("RGBA", HOOK_BG.size, (0, 0, 0, 0))
+        ox, oy = 52 + 48, 52 + 80
+        layer.alpha_composite(fade(HOOK_L1, ease(lt / 0.4)), (ox + 6, oy))
+        layer.alpha_composite(fade(HOOK_L2, ease((lt - 0.3) / 0.5)), (ox, oy + 70))
+        layer.alpha_composite(fade(HOOK_L3, ease((lt - 0.6) / 0.5)), (ox, oy + 160))
+        paste(dst, halo(layer), CX, CARD_CY + 24 * (1 - ease(lt / 0.5)), 1.0, a)
+    # 2) big 10 000+ on «…более десяти тысяч пациентов»
+    a = life(t, T10K - 0.05, T_INS, 0.3, 0.3)
+    if a > 0:
+        lt = t - T10K
+        v = 10000 if lt > 0.6 else int(round(10000 * ease(lt / 0.6) / 100) * 100)
+        num = halo(text_img(f"{v:,}".replace(",", " ") + ("+" if v >= 10000 else ""), NYGHT, 230, ROSE))
+        paste(dst, num, CX, 960, 1.0, a)
+        paste(dst, PAT, CX, 1120, 1.0, a * ease((lt - 0.3) / 0.4))
 
 
 def final(dst, lt, d):
-    if lt < 4.0:                                 # recap of the four points
-        for k, im in enumerate(RECAP):
-            t0 = 0.3 + 0.3 * k
-            a = ease((lt - t0) / 0.45) * ease((3.9 - lt) / 0.35)
-            paste(dst, im, SAFE["x0"] - 10, 870 + 105 * k + 16 * (1 - ease((lt - t0) / 0.45)), 1.0, a, anchor="l")
-        return
-    l2 = lt - 4.0
-    layer = Image.new("RGBA", Q_BG.size, (0, 0, 0, 0)); layer.alpha_composite(Q_BG)
+    layer = Image.new("RGBA", Q_BG.size, (0, 0, 0, 0))
     layer.alpha_composite(Q1, ((Q_BG.width - Q1.width) // 2, 52 + 36))
-    layer.alpha_composite(fade(Q2, ease((l2 - 0.3) / 0.5)), ((Q_BG.width - Q2.width) // 2, 52 + 116))
-    paste(dst, halo(layer), CX, 930 + 20 * (1 - ease(l2 / 0.5)), 1.0, ease(l2 / 0.45))
-    if lt > 5.8:
-        l3 = lt - 5.8
+    layer.alpha_composite(fade(Q2, ease((lt - 0.3) / 0.5)), ((Q_BG.width - Q2.width) // 2, 52 + 116))
+    paste(dst, halo(layer), CX, 930 + 20 * (1 - ease(lt / 0.5)), 1.0, ease(lt / 0.45))
+    l3 = lt - (T_CTA - SEC["final"][0])
+    if l3 > 0:
         paste(dst, CTA, CX, 1150, 1.0 + 0.015 * math.sin(l3 * 3.0), ease(l3 / 0.45))
+
+
+_g = np.clip((np.arange(H) - 640) / 560, 0, 1) ** 1.4 * 0.42
+_g[1500:] = np.maximum(_g[1500:] * (1 - (np.arange(H - 1500) / 420)), 0.18)
+SHADE = Image.new("RGBA", (W, H), DARK + (0,))
+SHADE.putalpha(Image.fromarray((np.repeat(_g[:, None], W, 1) * 255).astype(np.uint8)))
 
 
 def frame(n, fr):
     t = n / FPS
     dst, info = background(t, fr)
+    if info["kind"] != "stk": dst.alpha_composite(SHADE)
     sec = next((k for k, (a, b) in SEC.items() if a <= t < b), "final")
     s0, s1 = SEC[sec]; slt = t - s0
     if info["kind"] in ("stk", "ai"): circle(dst, fr, info)
@@ -462,9 +472,6 @@ def frame(n, fr):
     elif sec == "final": final(dst, slt, s1 - s0)
     else:
         card(dst, sec, slt); chip(dst, sec, slt, s1 - s0)
-        if sec == "home":
-            for a, b, im in HOME_CH:
-                paste(dst, im, CX, SUB_Y, 1.0, life(slt, a, b, 0.4, 0.3))
     subtitles(dst, t)
     return dst.convert("RGB")
 
@@ -490,14 +497,12 @@ def mix_audio(path):
     def put(k, t, g):
         i = int(max(0.0, t) * SR); seg = trk[i:i + len(sfx[k])]; seg += sfx[k][:len(seg)] * g
 
-    put("tictac", 0.25, 0.22)                                      # 10 000+ counter
+    put("tictac", T10K - 0.05, 0.22)                              # 10 000+ counter
     for _, key, *_ in ITEMS: put("card", SEC[key][0], 0.30)       # point cards
+    put("card", SEC["final"][0], 0.30)                             # «А что из этого нужно именно вам?»
     for a, b, kind, p in SHOTS[1:]:
-        if kind != "doc" or a == SEC["final"][0]: put("futon", a - 0.15, 0.30)   # soft cuts to inserts / final
-    f0 = SEC["final"][0]
-    put("roll", f0 + 0.3, 0.30)                                    # recap of the four points
-    put("card", f0 + 4.0, 0.30)                                    # «А что из этого нужно именно вам?»
-    put("ratchet", f0 + 5.8, 0.28)                                 # «Напишите КОНСУЛЬТАЦИЯ»
+        if kind != "doc": put("futon", a - 0.15, 0.30)             # soft cuts to the inserts
+    put("ratchet", T_CTA, 0.28)                                    # «Напишите КОНСУЛЬТАЦИЯ»
     pk = np.abs(trk).max(); trk = trk * (0.95 / pk) if pk > 0.95 else trk
     st = np.repeat((trk * 32767).astype(np.int16)[:, None], 2, 1)
     w = wave.open(path, "wb"); w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR); w.writeframes(st.tobytes()); w.close()
