@@ -237,11 +237,17 @@ def read_frames(path, n=None):
 AI = [Image.fromarray(f.copy()) for f in read_frames(os.path.join(BUILD, "ai1080.mp4"))]
 AIFPS = 24.0
 
-# v12: the doctor's real procedure footage (client's DSCF clips, pre-cut to 1080x1920/30 as BUILD/pr_*.mp4):
-#   pr_0263 injection at the lips, pr_9237 injection in the hand, pr_1497 device procedure on the face.
-PR = {k: [Image.fromarray(f.copy()) for f in read_frames(os.path.join(BUILD, f"pr_{k}.mp4"))] for k in ("0263", "9237", "1497")}
-HOOK_CUTS = [(0.0, 1.05, "0263", 0.2), (1.05, 2.1, "9237", 0.3), (2.1, 3.15, "1497", 0.3)]   # (from, to, clip, clip offset)
-T_HOOK_DOC = HOOK_CUTS[-1][1]           # the doctor full screen after the procedure cuts
+# v13: the doctor's real footage (client's DSCF clips, pre-cut to 1080x1920/30 as BUILD/pr_*.mp4), each used once:
+#   1433 the doctor at work (mask), 0547 device procedure from above (light flash), 0263 injection,
+#   9237 biorevitalization injection in the hand, 1497 device procedure on the face, 1435 product applied with a brush.
+PR = {k: [Image.fromarray(f.copy()) for f in read_frames(os.path.join(BUILD, f"pr_{k}.mp4"))]
+      for k in ("0263", "9237", "1497", "1433", "0547", "1435")}
+# full-screen inserts (from, to, clip, clip offset). The reel opens on the doctor's face; first cut only after 3 s.
+INSERTS = [(3.15, 4.45, "1433", 0.3),                      # «я приняла уже более…» — the doctor at work
+           (4.45, 5.60, "0547", 0.4),                      # «…десяти тысяч пациентов» — procedure, light flash
+           (T_AI, wt("сияла", B0) - 0.1, "0263", 0.5),     # «с пептидным комплексом» — injection, then the AI glow
+           (H0, H0 + 1.9, "1435", 0.5)]                    # «грамотный домашний уход с активами» — product on the skin
+DISS = 0.25
 
 
 def pr_frame(k, sec): return PR[k][min(max(int(sec * FPS), 0), len(PR[k]) - 1)]
@@ -492,13 +498,12 @@ def circle(dst, fr, lt, d, c):
 def overlays(dst, i, t, fr):
     a, b, kind, p = SC[i]; lt, d = t - a, b - a; sid = p["id"]
     if sid == "hook":
-        if t < T_HOOK_DOC: circle(dst, fr, t + 0.25, T_HOOK_DOC + 0.25, (CX, 455))      # doctor's face in a circle over the procedures
         hook(dst, t)
     elif sid == "intro":
         side_card(dst, pr_frame("1497", 1.0 + lt), lt, d, 710, 1000, 380, 540, 6)     # device procedure
     elif sid in ("bio", "lum"):
         heading(dst, sid, lt, d, 345)
-        if sid == "bio": side_card(dst, pr_frame("0263", 1.0 + lt * 0.9), lt, d, 705, 985, 380, 540, 5)   # injection
+        if sid == "bio": side_card(dst, pr_frame("9237", 0.3 + lt), lt, d, 705, 985, 380, 540, 5)   # biorevitalization injection
         else: sticker(dst, STK_BIG, 700, 930, lt, 0.7, d, glow=True)
     elif sid == "bio_ai":
         circle(dst, fr, lt, d, (770, 900))
@@ -521,26 +526,35 @@ def overlays(dst, i, t, fr):
 
 
 # ---------------------------------------------------------------- frame
+def _ins(t, fr):
+    c = next((c for c in INSERTS if c[0] <= t < c[1]), None)
+    return (pr_frame(c[2], c[3] + t - c[0]), c) if c else (fr, None)
+
+
+def insert_src(t, fr):
+    """frame source at t: an insert clip or the doctor (fr); short dissolve after each insert boundary"""
+    cur, c = _ins(t, fr)
+    for b in sorted({x for c_ in INSERTS for x in c_[:2]}):
+        if 0 <= t - b < DISS and all(abs(b - sc[0]) > 0.01 for sc in SC):     # scene starts have their own transition
+            pc = next((c_ for c_ in INSERTS if c_[0] < b <= c_[1]), None)        # what was on screen before b
+            prev = pr_frame(pc[2], pc[3] + t - pc[0]) if pc else fr
+            if prev is cur: return cur
+            return Image.blend(prev, cur, inout((t - b) / DISS))
+    return cur
+
+
 def render_scene(i, t, fr):
     a, b, kind, p = SC[i]; lt = t - a
     if kind == "ai":
-        dst = ai_frame(p["start"] + lt * p["speed"]).resize((W, H), Image.BILINEAR,
-                                                           box=zoom_box(1.03 + 0.05 * lt / (b - a))).convert("RGBA")
+        base = ai_frame(p["start"] + lt * p["speed"]).resize((W, H), Image.BILINEAR, box=zoom_box(1.03 + 0.05 * lt / (b - a)))
+        dst = insert_src(t, base).convert("RGBA")
         dst.alpha_composite(SHADE)
     else:
         dst = PAPER_IM.copy()
         s, k = doc_state(i, lt)
         if kind == "full" and i > 0 and SC[i - 1][2] == "full": k = 1.0      # full -> full: no morph, shade stays
         full = kind == "full" and k >= 0.999
-        src = fr
-        if p["id"] == "hook" and t < T_HOOK_DOC + 0.3:      # opening: procedure cuts, then the doctor
-            c = next((c for c in HOOK_CUTS if c[0] <= t < c[1]), None)
-            src = pr_frame(c[2], c[3] + t - c[0]) if c else fr
-            j = next((j for j, c in enumerate(HOOK_CUTS) if 0 < t - c[1] < 0.25), None)   # short dissolve between cuts
-            if j is not None:
-                nxt = pr_frame(HOOK_CUTS[j + 1][2], HOOK_CUTS[j + 1][3] + t - HOOK_CUTS[j + 1][0]) if j + 1 < len(HOOK_CUTS) else fr
-                prv = pr_frame(HOOK_CUTS[j][2], HOOK_CUTS[j][3] + t - HOOK_CUTS[j][0])
-                src = Image.blend(prv, nxt, inout((t - HOOK_CUTS[j][1]) / 0.25))
+        src = insert_src(t, fr)
         draw_card(dst, src, s if src is fr else dict(s, box=(0, 0, W, H)), shadow=not full)
         if kind == "full": dst.alpha_composite(SHADE if k >= 0.999 else Image.blend(Image.new("RGBA", (W, H), (0, 0, 0, 0)), SHADE, k))
     overlays(dst, i, t, fr)
