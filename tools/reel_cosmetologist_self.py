@@ -7,9 +7,9 @@ BUILD_DIR: base.mov (take 2 = IMG_1973 cut by reel_cosmetologist_self_cut.py, 1.
            voice.wav (its audio), voice16.json (Whisper words of base.mov), sections.json,
            ai1080.mp4 (the AI clip scaled to 1080x1920)
 MAT_DIR:   p1.png (Lumecca), p2.png (peptides), p3.png (vial + syringe), p4.png (home care),
-           Nexa-ExtraLight.ttf, NyghtSerif-Regular.ttf
 Brand palette: #2F0600 #825D4D #C5A29C #C5B0AD #F7DFDD.
-Nyght Serif has no Ы/Э/Ё, those glyphs fall back to Forum (repo fonts/).
+Fonts (v7): Montserrat Bold (headings, numbers) and Montserrat Light (second font, subtitles),
+cut from fonts/Montserrat-VariableFont_wght.ttf.
 
 Sounds (v3): sfx_*.wav in BUILD_DIR, cut from the client's sound pack (10.5 s mp4):
   futon 1.22+0.80 s, tictac 1.98+1.05, card 2.98+0.95, roll 3.98+1.30, ratchet 5.22+1.25.
@@ -30,8 +30,20 @@ from fontTools.ttLib import TTFont
 
 BUILD, MAT, OUT = sys.argv[1], sys.argv[2], sys.argv[3]
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-NEXA = os.path.join(MAT, "Nexa-ExtraLight.ttf")
-NYGHT = os.path.join(MAT, "NyghtSerif-Regular.ttf")
+# fonts: Montserrat Bold for headings and numbers, Montserrat Light for everything else (subtitles too).
+# Static instances are cut from the repo's variable Montserrat once and cached in BUILD_DIR.
+def _montserrat(wght):
+    out = os.path.join(BUILD, f"Montserrat-w{wght}.ttf")
+    if not os.path.exists(out):
+        from fontTools.ttLib import TTFont as _TT
+        from fontTools.varLib.instancer import instantiateVariableFont
+        instantiateVariableFont(_TT(os.path.join(ROOT, "fonts", "Montserrat-VariableFont_wght.ttf")),
+                                {"wght": wght}, updateFontNames=True).save(out)
+    return out
+
+
+NYGHT = _montserrat(700)      # main font: bold (name kept from the earlier serif version)
+NEXA = _montserrat(300)       # second font + subtitles: light
 FORUM = os.path.join(ROOT, "fonts", "Forum-Regular.ttf")
 
 W, H, FPS = 1080, 1920, 30
@@ -131,7 +143,7 @@ def F(p, s):
 
 
 def text_img(s, path, size, color, track=0):
-    sw = 1 if (path == NEXA and size >= 30) else 0
+    sw = 0
     f = F(path, size); fb = F(FORUM, size)
     asc, desc = f.getmetrics(); h = asc + desc + size // 6
     if track == 0 and all(ord(c) in CMAP[path] or c == " " for c in s):
