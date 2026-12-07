@@ -71,7 +71,7 @@ SC = [
     (K0, L0, "full", dict(z0=1.0, z1=1.07, id="botox")),
     (L0, H0, "paper", dict(id="lum", card=(360, 905, 450, 640, -4))),
     (H0, F0, "full", dict(z0=1.0, z1=1.06, id="home")),
-    (F0, DUR + 1, "paper", dict(id="final", card=(500, 870, 520, 640, 3))),
+    (F0, DUR + 1, "full", dict(z0=1.06, z1=1.12, id="final")),        # v11: doctor full screen, slow push in
 ]
 FACE = (520, 520)
 MORPH = 0.5
@@ -273,9 +273,9 @@ for k, (n, name) in HEAD.items():
     HEAD_IM[k] = (ghost(text_img(n, BOLD, 120, BROWN if on_paper else ROSE)), fit(name, BOLD, MAXW - 40, 72, col))
 PILL_IM = {k: pill(s, 50, angle=(-5 if i % 2 == 0 else 4)) for i, (k, (s, _)) in enumerate(PILLS.items())}
 
-Q1 = text_img("а что из этого", LIGHT, 66, DARK)
-Q2 = ghost(fit("нужно именно вам?", BOLD, MAXW - 40, 84, BROWN))
-CTA_A = text_img("напишите", LIGHT, 58, DARK)
+Q1 = halo(text_img("а что из этого", LIGHT, 66, WHITE))
+Q2 = halo(ghost(fit("нужно именно вам?", BOLD, MAXW - 40, 84, ROSE)))
+CTA_A = halo(text_img("напишите", LIGHT, 58, WHITE))
 CTA_P = pill("«консультация»", 64, angle=-4)
 CARD_R = 30
 
@@ -490,14 +490,14 @@ def overlays(dst, i, t, fr):
         sticker(dst, STK_ICON["p3" if sid == "botox" else "p4"], 790, 830, lt, 0.9, d)
     elif sid == "final":
         al = ease((lt - 0.3) / 0.45)
-        paste(dst, Q1, CX, 345 + 14 * (1 - al), 1.0, al)
+        paste(dst, Q1, CX, 1000 + 14 * (1 - al), 1.0, al)
         al2 = ease((lt - 0.55) / 0.45)
-        paste(dst, Q2, CX + 10, 445 + 14 * (1 - al2), 1.0, al2)
+        paste(dst, Q2, CX + 10, 1095 + 14 * (1 - al2), 1.0, al2)
         l3 = t - T_CTA
         if l3 > 0:
-            paste(dst, CTA_A, CX, 1290, 1.0, ease(l3 / 0.4))
+            paste(dst, CTA_A, CX, 1235, 1.0, ease(l3 / 0.4))
             q = cl((l3 - 0.2) / 0.45)
-            paste(dst, CTA_P, CX + 10, 1395, (pop(q) if q > 0 else 0) * (1 + 0.015 * math.sin(l3 * 3)), ease(q / 0.4))
+            paste(dst, CTA_P, CX + 10, 1340, (pop(q) if q > 0 else 0) * (1 + 0.015 * math.sin(l3 * 3)), ease(q / 0.4))
     if sid in PILLS:
         x, y = {"bio_ai": (440, 1225), "botox": (560, 1225), "lum": (640, 1235), "home": (520, 1225)}[sid]
         pill_at(dst, sid, t, x, y, b)
@@ -513,6 +513,7 @@ def render_scene(i, t, fr):
     else:
         dst = PAPER_IM.copy()
         s, k = doc_state(i, lt)
+        if kind == "full" and i > 0 and SC[i - 1][2] == "full": k = 1.0      # full -> full: no morph, shade stays
         full = kind == "full" and k >= 0.999
         draw_card(dst, fr, s, shadow=not full)
         if kind == "full": dst.alpha_composite(SHADE if k >= 0.999 else Image.blend(Image.new("RGBA", (W, H), (0, 0, 0, 0)), SHADE, k))
@@ -559,7 +560,8 @@ def mix_audio(path):
     put("title", 0.2, 0.32)                     # hook headline
     put("tictac", 0.32, 0.22)                   # 10 000+ counting
     put("card", 1.7, 0.26)                      # «для собственного лица» pill
-    for a, b, kind, p in SC[1:]: put("futon", a - 0.12, 0.28)     # card shrink / expand, scene changes
+    for a, b, kind, p in SC[1:]:
+        if p["id"] != "final": put("futon", a - 0.12, 0.28)     # card shrink / expand, scene changes
     for s, t0 in PILLS.values(): put("card", t0, 0.26)            # accent pills
     put("ratchet", T_CTA + 0.2, 0.28)           # «консультация»
     pk = np.abs(trk).max(); trk = trk * (0.95 / pk) if pk > 0.95 else trk
