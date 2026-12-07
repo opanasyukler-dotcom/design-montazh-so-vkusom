@@ -66,7 +66,7 @@ T_AI = B0 + 2.8                                   # bio: paper card -> full AI c
 SC = [
     (0.0, T_INS, "full", dict(z0=1.10, z1=1.0, id="hook")),
     (T_INS, B0, "paper", dict(id="intro", card=(380, 1060, 450, 620, -4))),
-    (B0, T_AI, "paper", dict(id="bio", card=(500, 905, 540, 720, 3))),
+    (B0, T_AI, "paper", dict(id="bio", card=(360, 905, 450, 640, -4))),
     (T_AI, K0, "ai", dict(id="bio_ai", start=2.0, speed=1.0)),
     (K0, L0, "full", dict(z0=1.0, z1=1.07, id="botox")),
     (L0, H0, "paper", dict(id="lum", card=(360, 905, 450, 640, -4))),
@@ -236,6 +236,29 @@ def read_frames(path, n=None):
 
 AI = [Image.fromarray(f.copy()) for f in read_frames(os.path.join(BUILD, "ai1080.mp4"))]
 AIFPS = 24.0
+
+# v12: the doctor's real procedure footage (client's DSCF clips, pre-cut to 1080x1920/30 as BUILD/pr_*.mp4):
+#   pr_0263 injection at the lips, pr_9237 injection in the hand, pr_1497 device procedure on the face.
+PR = {k: [Image.fromarray(f.copy()) for f in read_frames(os.path.join(BUILD, f"pr_{k}.mp4"))] for k in ("0263", "9237", "1497")}
+HOOK_CUTS = [(0.0, 1.05, "0263", 0.2), (1.05, 2.1, "9237", 0.3), (2.1, 3.15, "1497", 0.3)]   # (from, to, clip, clip offset)
+T_HOOK_DOC = HOOK_CUTS[-1][1]           # the doctor full screen after the procedure cuts
+
+
+def pr_frame(k, sec): return PR[k][min(max(int(sec * FPS), 0), len(PR[k]) - 1)]
+
+
+def fit_box(w, h, sw=W, sh=H):
+    """centred source box of the card's aspect inside a 1080x1920 frame"""
+    if w / h > sw / sh: bh = sw * h / w; return (0, (sh - bh) / 2, sw, (sh + bh) / 2)
+    bw = sh * w / h; return ((sw - bw) / 2, 0, (sw + bw) / 2, sh)
+
+
+def side_card(dst, img, lt, d, cx, cy, w, h, ang):
+    q = cl((lt - 0.35) / 0.5)
+    if q <= 0: return
+    sc_ = pop(q, 1.0)
+    s = dict(cx=cx, cy=cy + 4 * math.sin(lt * 1.4 + 1), w=w * sc_, h=h * sc_, a=ang, r=CARD_R, box=fit_box(w, h))
+    draw_card(dst, img, s, ease(q / 0.4) * ease((d - lt) / 0.3))
 
 
 def ai_frame(sec): return AI[min(max(int(sec * AIFPS), 0), len(AI) - 1)]
@@ -468,20 +491,14 @@ def circle(dst, fr, lt, d, c):
 
 def overlays(dst, i, t, fr):
     a, b, kind, p = SC[i]; lt, d = t - a, b - a; sid = p["id"]
-    if sid == "hook": hook(dst, t)
+    if sid == "hook":
+        if t < T_HOOK_DOC: circle(dst, fr, t + 0.25, T_HOOK_DOC + 0.25, (CX, 455))      # doctor's face in a circle over the procedures
+        hook(dst, t)
     elif sid == "intro":
-        q = cl((lt - 0.35) / 0.5)      # AI clip card tucked behind / beside the doctor card
-        if q > 0:
-            s = dict(cx=710, cy=1000 + 4 * math.sin(lt * 1.4 + 1), w=380, h=540, a=6, r=CARD_R, box=None)
-            ai = ai_frame(lt * 2.0 / d)
-            s["box"] = (0, 0, W, H)
-            al = ease(q / 0.4) * ease((d - lt) / 0.3)
-            sc_ = pop(q, 1.0)
-            s2 = dict(s, w=s["w"] * sc_, h=s["h"] * sc_)
-            draw_card(dst, ai, s2, al)
+        side_card(dst, pr_frame("1497", 1.0 + lt), lt, d, 710, 1000, 380, 540, 6)     # device procedure
     elif sid in ("bio", "lum"):
         heading(dst, sid, lt, d, 345)
-        if sid == "bio": sticker(dst, STK_ICON["p2"], 790, 600, lt, 1.0, d)
+        if sid == "bio": side_card(dst, pr_frame("0263", 1.0 + lt * 0.9), lt, d, 705, 985, 380, 540, 5)   # injection
         else: sticker(dst, STK_BIG, 700, 930, lt, 0.7, d, glow=True)
     elif sid == "bio_ai":
         circle(dst, fr, lt, d, (770, 900))
@@ -515,7 +532,16 @@ def render_scene(i, t, fr):
         s, k = doc_state(i, lt)
         if kind == "full" and i > 0 and SC[i - 1][2] == "full": k = 1.0      # full -> full: no morph, shade stays
         full = kind == "full" and k >= 0.999
-        draw_card(dst, fr, s, shadow=not full)
+        src = fr
+        if p["id"] == "hook" and t < T_HOOK_DOC + 0.3:      # opening: procedure cuts, then the doctor
+            c = next((c for c in HOOK_CUTS if c[0] <= t < c[1]), None)
+            src = pr_frame(c[2], c[3] + t - c[0]) if c else fr
+            j = next((j for j, c in enumerate(HOOK_CUTS) if 0 < t - c[1] < 0.25), None)   # short dissolve between cuts
+            if j is not None:
+                nxt = pr_frame(HOOK_CUTS[j + 1][2], HOOK_CUTS[j + 1][3] + t - HOOK_CUTS[j + 1][0]) if j + 1 < len(HOOK_CUTS) else fr
+                prv = pr_frame(HOOK_CUTS[j][2], HOOK_CUTS[j][3] + t - HOOK_CUTS[j][0])
+                src = Image.blend(prv, nxt, inout((t - HOOK_CUTS[j][1]) / 0.25))
+        draw_card(dst, src, s if src is fr else dict(s, box=(0, 0, W, H)), shadow=not full)
         if kind == "full": dst.alpha_composite(SHADE if k >= 0.999 else Image.blend(Image.new("RGBA", (W, H), (0, 0, 0, 0)), SHADE, k))
     overlays(dst, i, t, fr)
     typed(dst, t)
