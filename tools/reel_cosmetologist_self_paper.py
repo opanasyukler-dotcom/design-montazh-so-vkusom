@@ -499,7 +499,7 @@ _SH = {}
 
 
 def sheen(dst, lt):
-    """«кожа сияла»: one soft diagonal light sweep over her face plus a few twinkles"""
+    """«кожа сияла»: one soft diagonal light sweep over her face (v15: no twinkles)"""
     if lt <= 0: return
     if not _SH:
         band = Image.new("L", (W, H), 0); d = ImageDraw.Draw(band)
@@ -509,13 +509,6 @@ def sheen(dst, lt):
     if lt < 1.4:
         a = _SH["band"].transform((W, H), Image.AFFINE, (1, 0, -x, 0, 1, 0)).point(lambda v: int(v * 0.55 * ease((1.4 - lt) / 0.4)))
         lay = Image.new("RGBA", (W, H), (255, 246, 240, 0)); lay.putalpha(a); dst.alpha_composite(lay)
-    d = ImageDraw.Draw(dst, "RGBA")
-    for k, (sx, sy, ph) in enumerate([(330, 640, 0.0), (650, 590, 0.35), (520, 860, 0.7), (720, 800, 1.0)]):
-        g = math.sin(cl((lt - ph) / 0.7) * math.pi)
-        if g <= 0.02: continue
-        r = 26 * g; al = int(230 * g)
-        d.polygon([(sx, sy - r), (sx + r * 0.22, sy - r * 0.22), (sx + r, sy), (sx + r * 0.22, sy + r * 0.22),
-                   (sx, sy + r), (sx - r * 0.22, sy + r * 0.22), (sx - r, sy), (sx - r * 0.22, sy - r * 0.22)], fill=(255, 250, 245, al))
 
 
 def overlays(dst, i, t, fr):
