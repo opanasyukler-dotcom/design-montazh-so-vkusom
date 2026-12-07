@@ -12,7 +12,7 @@ Fonts (v7): Montserrat Bold (headings, numbers) and Montserrat Light (second fon
 cut from fonts/Montserrat-VariableFont_wght.ttf.
 
 Sounds (v3): sfx_*.wav in BUILD_DIR, cut from the client's sound pack (10.5 s mp4):
-  futon 1.22+0.80 s, tictac 1.98+1.05, card 2.98+0.95, roll 3.98+1.30, ratchet 5.22+1.25.
+  title 0+0.58 s (the pack's headline reveal), futon 1.22+0.80 s, tictac 1.98+1.05, card 2.98+0.95, roll 3.98+1.30, ratchet 5.22+1.25.
   futon = soft cuts to the inserts, tictac = the 10 000+ counter, card = point cards and the
   final question, roll = the four-point recap, ratchet = the «КОНСУЛЬТАЦИЯ» button.
 
@@ -287,10 +287,11 @@ for num, key, name, label, stk in ITEMS:
 CARD_CY = 1010
 
 HOOK_BG = Image.new("RGBA", (CARD_W + 104, 440 + 104), (0, 0, 0, 0))
-HOOK_L1 = text_img("10 000 ПАЦИЕНТОВ.", NEXA, 50, WHITE, 6)
+HOOK_L1 = fit_text("Я ПРИНЯЛА БОЛЕЕ 10 000 ПАЦИЕНТОВ.", NEXA, CARD_W - 60, 44, WHITE)
 PAT = halo(text_img("ПАЦИЕНТОВ", NEXA, 64, WHITE, 12))
-HOOK_L2 = fit_text("А ЧТО Я ДЕЛАЮ", NYGHT, CARD_W - 100, 92, BLUSH)
-HOOK_L3 = fit_text("СОБСТВЕННОМУ ЛИЦУ?", NYGHT, CARD_W - 100, 92, BLUSH)
+_hl = ("И ВОТ КАКИЕ ПРОЦЕДУРЫ", "Я ВЫБИРАЮ ДЛЯ", "СОБСТВЕННОГО ЛИЦА")
+_hs = next(z for z in range(74, 20, -2) if all(text_img(l, NYGHT, z, BLUSH).width <= CARD_W - 60 for l in _hl))
+HOOK_HEAD = [text_img(l, NYGHT, _hs, BLUSH) for l in _hl]
 
 Q_BG = Image.new("RGBA", (CARD_W + 104, 260 + 104), (0, 0, 0, 0))
 Q1 = fit_text("А ЧТО ИЗ ЭТОГО", NEXA, CARD_W - 100, 60, WHITE, 6)
@@ -441,10 +442,10 @@ def hook(dst, t):
     if a > 0:
         lt = t - 0.2
         layer = Image.new("RGBA", HOOK_BG.size, (0, 0, 0, 0))
-        ox, oy = 52 + 48, 52 + 80
-        layer.alpha_composite(fade(HOOK_L1, ease(lt / 0.4)), (ox + 6, oy))
-        layer.alpha_composite(fade(HOOK_L2, ease((lt - 0.3) / 0.5)), (ox, oy + 70))
-        layer.alpha_composite(fade(HOOK_L3, ease((lt - 0.6) / 0.5)), (ox, oy + 160))
+        ox, oy = 52 + 48, 52 + 70
+        layer.alpha_composite(fade(HOOK_L1, ease(lt / 0.4)), (ox + 4, oy))
+        for k, im in enumerate(HOOK_HEAD):
+            layer.alpha_composite(fade(im, ease((lt - 0.3 - 0.25 * k) / 0.5)), (ox, oy + 72 + 92 * k))
         paste(dst, halo(layer), CX, CARD_CY + 24 * (1 - ease(lt / 0.5)), 1.0, a)
     # 2) big 10 000+ on «…более десяти тысяч пациентов»
     a = life(t, T10K - 0.05, T_INS, 0.3, 0.3)
@@ -502,12 +503,13 @@ def mix_audio(path):
     voice = load_wav(os.path.join(BUILD, "voice.wav"))[:n]
     rms = np.sqrt(np.mean(voice[np.abs(voice) > 0.01] ** 2)); voice = voice * (0.12 / rms)   # voice ~ -18 dBFS rms
     trk = np.zeros(n, np.float32); trk[:len(voice)] += voice
-    sfx = {k: load_wav(os.path.join(BUILD, f"sfx_{k}.wav")) for k in ("futon", "tictac", "card", "roll", "ratchet")}
+    sfx = {k: load_wav(os.path.join(BUILD, f"sfx_{k}.wav")) for k in ("title", "futon", "tictac", "card", "roll", "ratchet")}
     sfx = {k: v / max(np.abs(v).max(), 1e-6) for k, v in sfx.items()}          # peak-normalise each sound
 
     def put(k, t, g):
         i = int(max(0.0, t) * SR); seg = trk[i:i + len(sfx[k])]; seg += sfx[k][:len(seg)] * g
 
+    put("title", 0.2, 0.32)                                        # hook headline appears
     put("tictac", T10K - 0.05, 0.22)                              # 10 000+ counter
     for _, key, *_ in ITEMS: put("card", SEC[key][0], 0.30)       # point cards
     put("card", SEC["final"][0], 0.30)                             # «А что из этого нужно именно вам?»
