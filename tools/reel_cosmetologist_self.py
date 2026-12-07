@@ -118,18 +118,19 @@ def F(p, s):
 
 
 def text_img(s, path, size, color, track=0):
+    sw = 1 if (path == NEXA and size >= 30) else 0
     f = F(path, size); fb = F(FORUM, size)
     asc, desc = f.getmetrics(); h = asc + desc + size // 6
     if track == 0 and all(ord(c) in CMAP[path] or c == " " for c in s):
         im = Image.new("RGBA", (int(f.getlength(s)) + 8, h), (0, 0, 0, 0))
-        ImageDraw.Draw(im).text((4, 0), s, font=f, fill=color)
+        ImageDraw.Draw(im).text((4, 0), s, font=f, fill=color, stroke_width=sw, stroke_fill=color)
         return im
     parts, x = [], 0.0
     for c in s:
         fo = f if (ord(c) in CMAP[path] or c == " ") else fb
         parts.append((x, c, fo)); x += fo.getlength(c) + track
     im = Image.new("RGBA", (int(x - track) + 8, h), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
-    for x0, c, fo in parts: d.text((x0 + 4, 0), c, font=fo, fill=color)
+    for x0, c, fo in parts: d.text((x0 + 4, 0), c, font=fo, fill=color, stroke_width=sw, stroke_fill=color)
     return im
 
 
@@ -162,6 +163,21 @@ def pill(s, size=40, fg=DARK, bg=BLUSH, alpha=235, padx=34, pady=16, path=NEXA, 
     b = rounded(t.width + padx * 2, t.height + pady * 2 - size // 6, (t.height + pady * 2) // 2, bg, alpha)
     b.alpha_composite(t, (padx, pady - 2))
     return b
+
+
+def halo(im, r=22, k=1.0):
+    """soft blush glow under the glyphs: keeps dark text readable on the footage without a frame"""
+    pad = r * 2
+    out = Image.new("RGBA", (im.width + pad * 2, im.height + pad * 2), (0, 0, 0, 0))
+    al = Image.new("L", out.size, 0); al.paste(im.getchannel("A"), (pad, pad))
+    g = al.filter(ImageFilter.MaxFilter(11)).filter(ImageFilter.GaussianBlur(r)).point(lambda v: min(235, int(v * 3.2 * k)))
+    gl = Image.new("RGBA", out.size, (252, 238, 236, 0)); gl.putalpha(g)
+    out = Image.alpha_composite(out, gl); out.alpha_composite(im, (pad, pad))
+    return out
+
+
+def plain(s, size=40, fg=DARK, path=NEXA, track=1, maxw=MAXW):
+    return halo(fit_text(s, path, maxw, size, fg, track))
 
 
 def paste(dst, img, cx, cy, scale=1.0, alpha=1.0, anchor="c"):
@@ -243,36 +259,33 @@ CIRC_C = (SAFE["x1"] - CIRC_D // 2 - 20, 1135)        # right edge stays inside 
 
 # point cards: number + name + label, product sticker in the corner
 CARD_W, CARD_H = MAXW, 380
-CARD_BG = shadowed(rounded(CARD_W, CARD_H, 44, BLUSH, 238), 26, (0, 14), 0.24)
+CARD_BG = Image.new("RGBA", (CARD_W + 104, CARD_H + 104), (0, 0, 0, 0))
 CARDS, CHIPS = {}, {}
 for num, key, name, label, stk in ITEMS:
-    CARDS[key] = (text_img(num, NYGHT, 150, BROWN), text_img("/ 04", NEXA, 40, ROSE, 2),
-                  fit_text(name, NYGHT, CARD_W - 90, 84, DARK), text_img(label, NEXA, 44, BROWN, 1), STK_ICON[stk])
-    CHIPS[key] = shadowed(pill(f"{num}  ·  {name}", 30, BLUSH, DARK, 235, 28, 13), 12, (0, 6), 0.25)
+    CARDS[key] = (text_img(num, NYGHT, 150, BROWN), text_img("/ 04", NEXA, 40, BROWN, 2),
+                  fit_text(name, NYGHT, CARD_W - 90, 84, DARK), text_img(label, NEXA, 48, DARK, 1), STK_ICON[stk])
+    CHIPS[key] = plain(f"{num}  ·  {name}", 32, DARK, track=2)
 CARD_CY = 1010
 
-HOOK_BG = shadowed(rounded(CARD_W, 440, 44, BLUSH, 238), 26, (0, 14), 0.24)
-HOOK_L1 = text_img("ПАЦИЕНТОВ", NEXA, 50, BROWN, 8)
+HOOK_BG = Image.new("RGBA", (CARD_W + 104, 440 + 104), (0, 0, 0, 0))
+HOOK_L1 = text_img("ПАЦИЕНТОВ", NEXA, 50, DARK, 8)
 HOOK_L2 = fit_text("А ЧТО Я ДЕЛАЮ", NYGHT, CARD_W - 100, 92, DARK)
 HOOK_L3 = fit_text("СОБСТВЕННОМУ ЛИЦУ?", NYGHT, CARD_W - 100, 92, DARK)
 
-RECAP = [shadowed(pill(f"{n}   {t}", 40, DARK, BLUSH, 240, 34, 16), 14, (0, 8), 0.22)
+RECAP = [plain(f"{n}   {t}", 46, DARK)
          for n, t in [("01", "Биоревитализация"), ("02", "Ботулинотерапия"), ("03", "Фототерапия Lumecca"), ("04", "Домашний уход")]]
-Q_BG = shadowed(rounded(CARD_W, 260, 44, BLUSH, 240), 26, (0, 14), 0.24)
-Q1 = fit_text("А ЧТО ИЗ ЭТОГО", NEXA, CARD_W - 100, 60, BROWN, 6)
+Q_BG = Image.new("RGBA", (CARD_W + 104, 260 + 104), (0, 0, 0, 0))
+Q1 = fit_text("А ЧТО ИЗ ЭТОГО", NEXA, CARD_W - 100, 60, DARK, 6)
 Q2 = fit_text("НУЖНО ИМЕННО ВАМ?", NYGHT, CARD_W - 100, 90, DARK)
 CTA = shadowed(pill("Напишите «КОНСУЛЬТАЦИЯ»", 44, BLUSH, DARK, 250, 44, 22), 18, (0, 12), 0.35)
-DISC_BG = shadowed(rounded(CARD_W, 124, 30, BLUSH, 228), 14, (0, 6), 0.18)
-DL1 = fit_text("Мой личный набор — не универсальная рекомендация.", NEXA, CARD_W - 60, 30, DARK)
-DL2 = fit_text("Процедуры подбираются по показаниям на консультации.", NEXA, CARD_W - 60, 30, DARK)
-HOME_CH = [(0.6, 2.9, shadowed(pill("с активами", 42), 14, (0, 8), 0.22)),
-           (3.1, 5.9, shadowed(pill("строго по показаниям", 42), 14, (0, 8), 0.22))]
+HOME_CH = [(0.6, 2.9, plain("с активами", 52, DARK)),
+           (3.1, 5.9, plain("строго по показаниям", 52, DARK))]
 SUB_Y = 1400
 _sc = {}
 
 
 def sub_img(s):
-    if s not in _sc: _sc[s] = shadowed(pill(s, 48, DARK, BLUSH, 232, 30, 14, track=0), 12, (0, 6), 0.20)
+    if s not in _sc: _sc[s] = plain(s, 54, DARK, track=0)
     return _sc[s]
 
 
@@ -388,14 +401,14 @@ def card(dst, key, lt):
     layer.alpha_composite(fade(of, ease((lt - 0.2) / 0.4)), (ox + num.width + 8, oy + 98))
     layer.alpha_composite(fade(nm, ease((lt - 0.3) / 0.5)), (ox, oy + 170))
     layer.alpha_composite(fade(lb, ease((lt - 0.55) / 0.5)), (ox + 4, oy + 270))
-    paste(dst, layer, CX, CARD_CY + 24 * (1 - ease(lt / 0.5)), 1.0, a)
+    paste(dst, halo(layer), CX, CARD_CY + 24 * (1 - ease(lt / 0.5)), 1.0, a)
     ia = a * ease((lt - 0.4) / 0.5)          # product sticker floats at the card's top-right corner
     paste(dst, icon, SAFE["x1"] - 140, CARD_CY - CARD_H / 2 + 20 + 6 * math.sin(lt * 2.2), 1.0, ia)
 
 
 def chip(dst, key, lt, d):
     a = life(lt, CARD_T - 0.1, d, 0.4, 0.3)
-    paste(dst, CHIPS[key], CX, 340, 1.0, a)
+    paste(dst, CHIPS[key], CX, 336, 1.0, a)
 
 
 def subtitles(dst, t):
@@ -418,7 +431,7 @@ def hook(dst, t):
     layer.alpha_composite(fade(HOOK_L1, ease((lt - 0.3) / 0.4)), (ox + 6, oy + 146))
     layer.alpha_composite(fade(HOOK_L2, ease((lt - 0.8) / 0.5)), (ox, oy + 216))
     layer.alpha_composite(fade(HOOK_L3, ease((lt - 1.1) / 0.5)), (ox, oy + 302))
-    paste(dst, layer, CX, CARD_CY + 24 * (1 - ease(lt / 0.5)), 1.0, a)
+    paste(dst, halo(layer), CX, CARD_CY + 24 * (1 - ease(lt / 0.5)), 1.0, a)
 
 
 def final(dst, lt, d):
@@ -426,22 +439,16 @@ def final(dst, lt, d):
         for k, im in enumerate(RECAP):
             t0 = 0.3 + 0.3 * k
             a = ease((lt - t0) / 0.45) * ease((3.9 - lt) / 0.35)
-            paste(dst, im, SAFE["x0"] + 10, 880 + 100 * k + 16 * (1 - ease((lt - t0) / 0.45)), 1.0, a, anchor="l")
+            paste(dst, im, SAFE["x0"] - 10, 870 + 105 * k + 16 * (1 - ease((lt - t0) / 0.45)), 1.0, a, anchor="l")
         return
     l2 = lt - 4.0
     layer = Image.new("RGBA", Q_BG.size, (0, 0, 0, 0)); layer.alpha_composite(Q_BG)
     layer.alpha_composite(Q1, ((Q_BG.width - Q1.width) // 2, 52 + 36))
     layer.alpha_composite(fade(Q2, ease((l2 - 0.3) / 0.5)), ((Q_BG.width - Q2.width) // 2, 52 + 116))
-    paste(dst, layer, CX, 930 + 20 * (1 - ease(l2 / 0.5)), 1.0, ease(l2 / 0.45))
+    paste(dst, halo(layer), CX, 930 + 20 * (1 - ease(l2 / 0.5)), 1.0, ease(l2 / 0.45))
     if lt > 5.8:
         l3 = lt - 5.8
         paste(dst, CTA, CX, 1150, 1.0 + 0.015 * math.sin(l3 * 3.0), ease(l3 / 0.45))
-    if lt > 7.3:
-        a = ease((lt - 7.3) / 0.6)
-        layer = Image.new("RGBA", DISC_BG.size, (0, 0, 0, 0)); layer.alpha_composite(DISC_BG)
-        layer.alpha_composite(DL1, ((DISC_BG.width - DL1.width) // 2, 14 + 16))
-        layer.alpha_composite(DL2, ((DISC_BG.width - DL2.width) // 2, 14 + 62))
-        paste(dst, layer, CX, 1320, 1.0, a)
 
 
 def frame(n, fr):
