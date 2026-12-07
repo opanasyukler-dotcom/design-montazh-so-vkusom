@@ -286,12 +286,12 @@ for num, key, name, label, stk in ITEMS:
     CHIPS[key] = plain(f"{num}  ·  {name}", 32, WHITE, track=2)
 CARD_CY = 1010
 
-HOOK_BG = Image.new("RGBA", (CARD_W + 104, 440 + 104), (0, 0, 0, 0))
-HOOK_L1 = fit_text("Я ПРИНЯЛА БОЛЕЕ 10 000 ПАЦИЕНТОВ.", NEXA, CARD_W - 60, 44, WHITE)
-PAT = halo(text_img("ПАЦИЕНТОВ", NEXA, 64, WHITE, 12))
+# hook: accent on the number — «я приняла более / 10 000+ / пациентов / И ВОТ КАКИЕ ПРОЦЕДУРЫ…»
+HK_A = halo(text_img("я приняла более", NEXA, 50, WHITE, 2))
+HK_P = halo(text_img("пациентов", NEXA, 58, WHITE, 10))
 _hl = ("И ВОТ КАКИЕ ПРОЦЕДУРЫ", "Я ВЫБИРАЮ ДЛЯ", "СОБСТВЕННОГО ЛИЦА")
-_hs = next(z for z in range(74, 20, -2) if all(text_img(l, NYGHT, z, BLUSH).width <= CARD_W - 60 for l in _hl))
-HOOK_HEAD = [text_img(l, NYGHT, _hs, BLUSH) for l in _hl]
+_hs = next(z for z in range(64, 20, -2) if all(text_img(l, NYGHT, z, WHITE).width <= CARD_W - 40 for l in _hl))
+HK_L = [halo(text_img(l, NYGHT, _hs, WHITE)) for l in _hl]
 
 Q_BG = Image.new("RGBA", (CARD_W + 104, 260 + 104), (0, 0, 0, 0))
 Q1 = fit_text("А ЧТО ИЗ ЭТОГО", NEXA, CARD_W - 100, 60, WHITE, 6)
@@ -430,6 +430,7 @@ def chip(dst, key, lt, d):
 
 
 def subtitles(dst, t):
+    if t < T_INS: return                         # the hook headline carries the opening, no subtitles under it
     for a, b, s in SUBT:
         if a <= t < b:
             paste(dst, sub_img(s), CX, SUB_Y, 1.0, ease((t - a) / 0.12))
@@ -437,24 +438,18 @@ def subtitles(dst, t):
 
 
 def hook(dst, t):
-    # 1) the question, while she says «Какие процедуры я делаю себе…»
-    a = life(t, 0.2, T10K - 0.15, 0.45, 0.35)
-    if a > 0:
-        lt = t - 0.2
-        layer = Image.new("RGBA", HOOK_BG.size, (0, 0, 0, 0))
-        ox, oy = 52 + 48, 52 + 70
-        layer.alpha_composite(fade(HOOK_L1, ease(lt / 0.4)), (ox + 4, oy))
-        for k, im in enumerate(HOOK_HEAD):
-            layer.alpha_composite(fade(im, ease((lt - 0.3 - 0.25 * k) / 0.5)), (ox, oy + 72 + 92 * k))
-        paste(dst, halo(layer), CX, CARD_CY + 24 * (1 - ease(lt / 0.5)), 1.0, a)
-    # 2) big 10 000+ on «…более десяти тысяч пациентов»
-    a = life(t, T10K - 0.05, T_INS, 0.3, 0.3)
-    if a > 0:
-        lt = t - T10K
-        v = 10000 if lt > 0.6 else int(round(10000 * ease(lt / 0.6) / 100) * 100)
-        num = halo(text_img(f"{v:,}".replace(",", " ") + ("+" if v >= 10000 else ""), NYGHT, 230, ROSE))
-        paste(dst, num, CX, 960, 1.0, a)
-        paste(dst, PAT, CX, 1120, 1.0, a * ease((lt - 0.3) / 0.4))
+    a = life(t, 0.2, T_INS, 0.45, 0.35)          # held until the first insert
+    if a <= 0: return
+    lt = t - 0.2
+    paste(dst, HK_A, CX, 775, 1.0, a * ease(lt / 0.4))
+    p = ease((lt - 0.15) / 0.8)
+    v = 10000 if p >= 1 else int(round(10000 * p / 100) * 100)
+    num = halo(text_img(f"{v:,}".replace(",", " ") + "+", NYGHT, 210, ROSE))
+    paste(dst, num, CX, 920, 1.06 - 0.06 * ease((lt - 0.15) / 0.6), a * ease((lt - 0.1) / 0.35))
+    paste(dst, HK_P, CX, 1068, 1.0, a * ease((lt - 0.5) / 0.4))
+    for k, im in enumerate(HK_L):
+        q = ease((lt - 0.9 - 0.2 * k) / 0.5)
+        paste(dst, im, CX, 1168 + (_hs + 14) * k + 14 * (1 - q), 1.0, a * q)
 
 
 def final(dst, lt, d):
@@ -510,7 +505,7 @@ def mix_audio(path):
         i = int(max(0.0, t) * SR); seg = trk[i:i + len(sfx[k])]; seg += sfx[k][:len(seg)] * g
 
     put("title", 0.2, 0.32)                                        # hook headline appears
-    put("tictac", T10K - 0.05, 0.22)                              # 10 000+ counter
+    put("tictac", 0.32, 0.22)                                      # 10 000+ counting up in the headline
     for _, key, *_ in ITEMS: put("card", SEC[key][0], 0.30)       # point cards
     put("card", SEC["final"][0], 0.30)                             # «А что из этого нужно именно вам?»
     for a, b, kind, p in SHOTS[1:]:
