@@ -67,7 +67,7 @@ SC = [
     (0.0, T_INS, "full", dict(z0=1.10, z1=1.0, id="hook")),
     (T_INS, B0, "paper", dict(id="intro", card=(380, 1060, 450, 620, -4))),
     (B0, T_AI, "paper", dict(id="bio", card=(360, 905, 450, 640, -4))),
-    (T_AI, K0, "ai", dict(id="bio_ai", start=2.0, speed=1.0)),
+    (T_AI, K0, "full", dict(z0=1.25, z1=1.5, id="bio_ai")),     # v14: injection insert, then a close-up of her own glowing skin
     (K0, L0, "full", dict(z0=1.0, z1=1.07, id="botox")),
     (L0, H0, "paper", dict(id="lum", card=(360, 905, 450, 640, -4))),
     (H0, F0, "full", dict(z0=1.0, z1=1.06, id="home")),
@@ -495,6 +495,29 @@ def circle(dst, fr, lt, d, c):
     paste(dst, RING, c[0], cy + 4, s, a); paste(dst, face, c[0], cy, s, a)
 
 
+_SH = {}
+
+
+def sheen(dst, lt):
+    """«кожа сияла»: one soft diagonal light sweep over her face plus a few twinkles"""
+    if lt <= 0: return
+    if not _SH:
+        band = Image.new("L", (W, H), 0); d = ImageDraw.Draw(band)
+        d.polygon([(-200, 0), (60, 0), (-140, H), (-400, H)], fill=150)
+        _SH["band"] = band.filter(ImageFilter.GaussianBlur(70))
+    x = -300 + 1700 * inout(lt / 1.3)
+    if lt < 1.4:
+        a = _SH["band"].transform((W, H), Image.AFFINE, (1, 0, -x, 0, 1, 0)).point(lambda v: int(v * 0.55 * ease((1.4 - lt) / 0.4)))
+        lay = Image.new("RGBA", (W, H), (255, 246, 240, 0)); lay.putalpha(a); dst.alpha_composite(lay)
+    d = ImageDraw.Draw(dst, "RGBA")
+    for k, (sx, sy, ph) in enumerate([(330, 640, 0.0), (650, 590, 0.35), (520, 860, 0.7), (720, 800, 1.0)]):
+        g = math.sin(cl((lt - ph) / 0.7) * math.pi)
+        if g <= 0.02: continue
+        r = 26 * g; al = int(230 * g)
+        d.polygon([(sx, sy - r), (sx + r * 0.22, sy - r * 0.22), (sx + r, sy), (sx + r * 0.22, sy + r * 0.22),
+                   (sx, sy + r), (sx - r * 0.22, sy + r * 0.22), (sx - r, sy), (sx - r * 0.22, sy - r * 0.22)], fill=(255, 250, 245, al))
+
+
 def overlays(dst, i, t, fr):
     a, b, kind, p = SC[i]; lt, d = t - a, b - a; sid = p["id"]
     if sid == "hook":
@@ -506,7 +529,7 @@ def overlays(dst, i, t, fr):
         if sid == "bio": side_card(dst, pr_frame("9237", 0.3 + lt), lt, d, 705, 985, 380, 540, 5)   # biorevitalization injection
         else: sticker(dst, STK_BIG, 700, 930, lt, 0.7, d, glow=True)
     elif sid == "bio_ai":
-        circle(dst, fr, lt, d, (770, 900))
+        sheen(dst, t - (wt("сияла", B0) - 0.1))
     elif sid in ("botox", "home"):
         heading(dst, sid, lt, d, 1000)
         sticker(dst, STK_ICON["p3" if sid == "botox" else "p4"], 790, 830, lt, 0.9, d)
