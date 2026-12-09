@@ -697,21 +697,46 @@ def s_f(t):
     HF.draw(fr, t, T_F + 0.15); TF.draw(fr, t, T_F + 1.0); return fr
 
 # ---------------- the very end: ДО / ПОСЛЕ, one year — after on top, before below, on one shoulder line and one scale
-HE = center_drop(Drop(["РЕЗУЛЬТАТ", "*ЧЕРЕЗ 1 ГОД*"], 72, LX, 0, maxw=920))
+HE = Drop(["РЕЗУЛЬТАТ", "*ЧЕРЕЗ*", "*1 ГОД*"], 96, LX, 0, maxw=360)
+BXC = 690                                             # the bodies' chest centre: the left side stays free for the words
 STACK = [("2272", "5847"), ("2284", "5850"), ("2282", "5854")]
-R0, RH, RG = 120, 800, 20
-def stack_s(a, b): return max(W * LM[n][1] / (900 * photo(n).shape[1] / photo(n).shape[0]) for n in (a, b))   # wide enough to fill the row edge to edge
+R0, RH, RG = 110, 820, 20
+_CUT = {}
+def cutout(n):
+    """the body cut out of the black studio backdrop (rembg, human segmentation model), RGBA 0..1; made once into SRC/cut"""
+    if n not in _CUT:
+        fn = os.path.join(SRC, "cut", f"IMG_{n}.png")
+        if not os.path.exists(fn):
+            from rembg import remove, new_session; from PIL import Image
+            os.makedirs(os.path.dirname(fn), exist_ok=True); im = Image.open(os.path.join(SRC, f"IMG_{n}.png")).convert("RGB"); im.thumbnail((1400, 1400))
+            remove(im, session=new_session("u2net_human_seg")).save(fn)
+        a = cv2.imread(fn, cv2.IMREAD_UNCHANGED); _CUT[n] = np.concatenate([a[..., 2::-1], a[..., 3:]], 2).astype(np.float32) / 255
+    return _CUT[n]
+def stack_s(a, b): return min((RH - 40) * LM[n][1] / (FIT[n][1] - FIT[n][0] + 0.02 * 900) for n in (a, b))   # neck to knees fits the row
+def body_row(n, s):
+    """neck to knees, cut out, on the navy page: shoulder line on the row's fixed line, chest centred"""
+    k_ = ("row", n, int(s))
+    if k_ not in _FR:
+        im = cutout(n); by, bs = LM[n]; nk, kn, x0, x1 = FIT[n]; k = im.shape[0] / 900; g = s / bs
+        top = 24 + (by - nk) * g                                                      # the shoulder line, the same in every row
+        xl = BXC - g * (x0 + x1) / 2; y0 = top - g * by; G = g / k
+        rgba = cv2.warpAffine(im, np.float32([[G, 0, xl], [0, G, y0]]), (W, RH), flags=cv2.INTER_AREA, borderMode=cv2.BORDER_CONSTANT)
+        ys = np.arange(RH, dtype=np.float32); y_nk, y_kn = 24 + 0 * g, y0 + kn * g
+        y_nk = top - SH * s                                                           # the cut just under the chin
+        m = rgba[..., 3:] * ((ys >= y_nk) * np.clip((y_kn - ys) / 70, 0, 1))[:, None, None]
+        _FR[k_] = (rgba[..., :3] * m + NAVY * (1 - m)).astype(np.float32)
+    return _FR[k_]
 def s_e(t):
     u = t - T_E; k = min(2, int(u / ED)); t0 = T_E + k * ED; a, b = STACK[k]; s = stack_s(a, b)
     fr = np.zeros((H, W, 3), np.float32) + NAVY
     for j, (n, lab) in enumerate(((a, "ПОСЛЕ · 1 ГОД"), (b, "ДО"))):
         p = eo(0.25 + 0.75 * (t - t0 - j * 0.2) / 0.35) if t >= t0 + j * 0.2 else 0
         if p <= 0: continue
-        y0 = R0 + j * (RH + RG); im = aligned(n, s, W, RH, RH + 1); dx = int((1 - p) * (-120 if j == 0 else 120))
+        y0 = R0 + j * (RH + RG); im = body_row(n, s); dx = int((1 - p) * (-120 if j == 0 else 120))
         reg = fr[y0:y0 + RH]; sh_ = np.roll(im, dx, 1) if dx else im; reg[:] = reg * (1 - p) + sh_ * p
-        chip(fr, lab, LX, max(y0 + 24, 250), p)
-    fr[R0 + RH:R0 + RH + RG] = NAVY; fr[R0 + RH + RG // 2 - 1:R0 + RH + RG // 2 + 1, 60:W - 60] = PINK
-    HE.y = int(R0 + RH + RG / 2 - HE.h / 2); title_plate(fr, HE, t, T_E + 0.15); HE.draw(fr, t, T_E + 0.25)
+        chip(fr, lab, LX, 250 if j == 0 else R0 + RH + RG // 2 + HE.h // 2 + 40, p)
+    fr[R0 + RH:R0 + RH + RG] = NAVY; fr[R0 + RH + RG // 2 - 1:R0 + RH + RG // 2 + 1, 430:W - 60] = PINK
+    HE.y = int(R0 + RH + RG / 2 - HE.h / 2); HE.draw(fr, t, T_E + 0.25)
     return fr
 
 SCENES = [(0, s_h), (T_S, s_s), (T_D, s_d), (T_Y, s_y), (T_C, s_c), (T_F, s_f), (T_E, s_e)]
