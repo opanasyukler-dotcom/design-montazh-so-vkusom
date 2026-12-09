@@ -537,9 +537,6 @@ def title_plate(fr, hd, t, t0, t1=1e9):
 # ==== this reel ====
 # ---------------- the photos: one framing rule for every stage, the head blurred
 # landmarks measured on the upright photos scaled to 900 px high: (body centre x, shoulder top y, shoulder-to-elbow length)
-LM = {"5847": (385, 88, 252), "6060": (367, 103, 345), "2272": (270, 165, 287),          # front: ДО · несколько дней · через год
-      "5850": (300, 70, 260), "2284": (245, 60, 260),                                   # three quarters: ДО · через год
-      "5854": (325, 95, 270), "6065": (318, 115, 340), "2282": (225, 50, 235)}           # profile: ДО · несколько дней · через год
 _PH = {}
 def photo(n):
     if n not in _PH: _PH[n] = cv2.imread(os.path.join(SRC, f"IMG_{n}.png"))[..., ::-1].astype(np.float32) / 255
@@ -549,28 +546,31 @@ def head_blur(fr, y_cut, feather):
     h, w = fr.shape[:2]; sm = cv2.resize(fr, None, fx=0.04, fy=0.04, interpolation=cv2.INTER_AREA)
     bl = cv2.GaussianBlur(cv2.resize(sm, (w, h), interpolation=cv2.INTER_LINEAR), (0, 0), 25)
     m = np.clip((y_cut - np.arange(h, dtype=np.float32)) / feather, 0, 1)[:, None, None]; return fr * (1 - m) + bl * m
+# per photo, on the photo scaled to 900 px high: the cut (below the chin), the knees (or the photo's foot), the chest from side to side (profile: back to breast)
+FIT = {"5847": (80, 760, 240, 525), "6060": (95, 900, 155, 580), "2272": (150, 900, 95, 440),
+       "5850": (70, 790, 175, 430), "2284": (50, 760, 125, 370),
+       "5854": (75, 800, 197, 432), "6065": (105, 900, 172, 467), "2282": (50, 760, 133, 328)}
 _FR = {}
-CUT = 0.04                                            # the photo is cut just above the shoulder line (below the chin): no face, no blur
-def framed(n, span, top, cx, w=W, h=H):
-    """the photo scaled so shoulder-to-elbow = span px, the shoulder line at `top`, the body centre at `cx`;
-    cut above the shoulders, laid on the navy page — never mirrored or stretched past its own edge"""
-    k_ = (n, span, top, cx, w, h)
+def fit(n, w=W, h=H):
+    """neck to knees filling the frame, the whole chest always inside, the face cut off above the neck;
+    where the photo ends, the navy page — never mirrored or stretched"""
+    k_ = (n, w, h)
     if k_ not in _FR:
-        im = photo(n); bx, by, bs = LM[n]; k = im.shape[0] / 900; g = span / (bs * k)
-        xl = cx - g * bx * k; xr = xl + g * im.shape[1]
-        if xl > 0 and xr - xl >= w: cx -= xl                                       # slide to cover the frame when the photo is wide enough
-        elif xr < w and xr - xl >= w: cx += w - xr
-        xl = cx - g * bx * k; xr = xl + g * im.shape[1]; y0 = top - g * by * k; yb = y0 + g * im.shape[0]
-        M = np.float32([[g, 0, xl], [0, g, y0]])
+        im = photo(n); nk, kn, x0, x1 = FIT[n]; k = im.shape[0] / 900; iw = im.shape[1] / k
+        g = min(h / (kn - nk), (w - 24) / (x1 - x0))                               # 900-px units → frame px
+        xl = w / 2 - g * (x0 + x1) / 2
+        if iw * g >= w: xl = min(0, max(w - iw * g, xl))                           # cover the frame when the photo is wide enough …
+        xl = max(xl, 12 - g * x0); xl = min(xl, w - 12 - g * x1)                    # … but never cut the chest
+        xr = xl + iw * g; y0 = -g * nk; yb = y0 + g * 900
+        G = g / k; M = np.float32([[G, 0, xl], [0, G, y0]])
         fr = cv2.warpAffine(im, M, (w, h), flags=cv2.INTER_AREA, borderMode=cv2.BORDER_CONSTANT)
         xs, ys = np.arange(w, dtype=np.float32), np.arange(h, dtype=np.float32)
         mx = np.clip((xs - xl) / 40, 0, 1) * np.clip((xr - xs) / 40, 0, 1) if (xl > 0 or xr < w) else np.ones(w, np.float32)
-        my = np.clip((yb - ys) / 220, 0, 1) * (ys >= top - CUT * span)            # the foot melts into the page; above the cut — nothing
+        my = np.clip((yb - ys) / 220, 0, 1) if yb < h else np.ones(h, np.float32)
         m = (my[:, None] * mx[None, :])[..., None]
         _FR[k_] = (fr * m + NAVY * (1 - m)).astype(np.float32)
     return _FR[k_]
-FS = 640                                              # full-screen photos: the cut at the top edge of the frame
-def full_photo(n, cx=540): return framed(n, FS, CUT * FS, cx)
+def full_photo(n, cx=None): return fit(n, W, H)
 
 # ---------------- the clips (1080x1920): the face blurred above the neck
 V = {k: Src(os.path.join(WORK, f"{k}.mp4")) for k in ("IMG_5863", "IMG_5871", "IMG_6071", "IMG_2289")}
@@ -596,7 +596,7 @@ def stage_dots(fr, k, op=1.0):
 CY0 = 190                                                                      # collage cards: the photos on a navy page, never stretched past their edge
 FADE = np.clip((np.arange(1100, dtype=np.float32)[:, None, None] - 900) / 200, 0, 1)
 def card_img(n, span, top, cw, ch):
-    im = framed(n, span, CUT * span, cw / 2, cw, ch); f = FADE[1100 - ch:] if ch <= 1100 else 0
+    im = fit(n, cw, ch); f = FADE[1100 - ch:] if ch <= 1100 else 0
     return im * (1 - f) + NAVY * f                                               # the card's foot melts into the page
 def collage(names, labels, t, t0, stag=0.12):
     fr = np.zeros((H, W, 3), np.float32) + NAVY; n_ = len(names); cw = W // n_
@@ -755,7 +755,7 @@ COVERS = [(["ПЕРВЫЕ ДНИ И ГОД ПОСЛЕ", "УВЕЛИЧЕНИЯ Г
 def make_cover(path, k=0):
     fr = np.zeros((H, W, 3), np.float32) + NAVY
     for j, (n, lab) in enumerate(zip(("5847", "6060", "2272"), ("ДО", "ДНИ", "ГОД"))):
-        fr[150:1110, j * 360:(j + 1) * 360] = framed(n, 300, CUT * 300, 180, 360, 960); chip(fr, lab, j * 360 + 20, 172)
+        fr[150:1110, j * 360:(j + 1) * 360] = fit(n, 360, 960); chip(fr, lab, j * 360 + 20, 172)
     fr[150:1110, 359:361] = PINK; fr[150:1110, 719:721] = PINK
     g_ = np.clip((np.arange(H, dtype=np.float32) - 760) / 180, 0, 1)[:, None, None]; fr[:] = fr * (1 - g_) + NAVY * g_   # all three end on one line
     lines, sub = COVERS[k]; hd = Drop(lines, 92 if len(lines) == 2 else 80, 70, 1180, maxw=940); hd.draw(fr, 99, 0)
