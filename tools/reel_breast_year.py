@@ -550,16 +550,27 @@ def head_blur(fr, y_cut, feather):
     bl = cv2.GaussianBlur(cv2.resize(sm, (w, h), interpolation=cv2.INTER_LINEAR), (0, 0), 25)
     m = np.clip((y_cut - np.arange(h, dtype=np.float32)) / feather, 0, 1)[:, None, None]; return fr * (1 - m) + bl * m
 _FR = {}
+CUT = 0.04                                            # the photo is cut just above the shoulder line (below the chin): no face, no blur
 def framed(n, span, top, cx, w=W, h=H):
-    """the photo scaled so shoulder-to-elbow = span px, the shoulder line at `top`, the body centre at `cx`"""
+    """the photo scaled so shoulder-to-elbow = span px, the shoulder line at `top`, the body centre at `cx`;
+    cut above the shoulders, laid on the navy page — never mirrored or stretched past its own edge"""
     k_ = (n, span, top, cx, w, h)
     if k_ not in _FR:
         im = photo(n); bx, by, bs = LM[n]; k = im.shape[0] / 900; g = span / (bs * k)
-        M = np.float32([[g, 0, cx - g * bx * k], [0, g, top - g * by * k]])
-        fr = cv2.warpAffine(im, M, (w, h), flags=cv2.INTER_AREA, borderMode=cv2.BORDER_REFLECT_101)      # mirrored past the edge, never smeared
-        _FR[k_] = head_blur(fr, top + 0.05 * span, 0.17 * span).astype(np.float32)
+        xl = cx - g * bx * k; xr = xl + g * im.shape[1]
+        if xl > 0 and xr - xl >= w: cx -= xl                                       # slide to cover the frame when the photo is wide enough
+        elif xr < w and xr - xl >= w: cx += w - xr
+        xl = cx - g * bx * k; xr = xl + g * im.shape[1]; y0 = top - g * by * k; yb = y0 + g * im.shape[0]
+        M = np.float32([[g, 0, xl], [0, g, y0]])
+        fr = cv2.warpAffine(im, M, (w, h), flags=cv2.INTER_AREA, borderMode=cv2.BORDER_CONSTANT)
+        xs, ys = np.arange(w, dtype=np.float32), np.arange(h, dtype=np.float32)
+        mx = np.clip((xs - xl) / 40, 0, 1) * np.clip((xr - xs) / 40, 0, 1) if (xl > 0 or xr < w) else np.ones(w, np.float32)
+        my = np.clip((yb - ys) / 220, 0, 1) * (ys >= top - CUT * span)            # the foot melts into the page; above the cut — nothing
+        m = (my[:, None] * mx[None, :])[..., None]
+        _FR[k_] = (fr * m + NAVY * (1 - m)).astype(np.float32)
     return _FR[k_]
-def full_photo(n, cx=540): return framed(n, 560, 520, cx)
+FS = 640                                              # full-screen photos: the cut at the top edge of the frame
+def full_photo(n, cx=540): return framed(n, FS, CUT * FS, cx)
 
 # ---------------- the clips (1080x1920): the face blurred above the neck
 V = {k: Src(os.path.join(WORK, f"{k}.mp4")) for k in ("IMG_5863", "IMG_5871", "IMG_6071", "IMG_2289")}
@@ -585,11 +596,11 @@ def stage_dots(fr, k, op=1.0):
 CY0 = 190                                                                      # collage cards: the photos on a navy page, never stretched past their edge
 FADE = np.clip((np.arange(1100, dtype=np.float32)[:, None, None] - 900) / 200, 0, 1)
 def card_img(n, span, top, cw, ch):
-    im = framed(n, span, top, cw / 2, cw, ch); f = FADE[1100 - ch:] if ch <= 1100 else 0
+    im = framed(n, span, CUT * span, cw / 2, cw, ch); f = FADE[1100 - ch:] if ch <= 1100 else 0
     return im * (1 - f) + NAVY * f                                               # the card's foot melts into the page
 def collage(names, labels, t, t0, stag=0.12):
     fr = np.zeros((H, W, 3), np.float32) + NAVY; n_ = len(names); cw = W // n_
-    ch, span, top = (1040, 300, 130) if n_ == 3 else (1100, 380, 150)
+    ch, span, top = (1040, 330, 0) if n_ == 3 else (1100, 380, 0)
     for j, (n, lab) in enumerate(zip(names, labels)):
         p = eo(0.25 + 0.75 * (t - t0 - j * stag) / 0.35) if t >= t0 + j * stag else 0
         if p <= 0: continue
@@ -626,7 +637,7 @@ def s_d(t):
     u = t - T_D
     if u < 4.0: fr = clip("IMG_6071", 2.3 + u, lerp(1.0, 1.05, eo(u / 4.0)), 540, 900); chip(fr, "НЕСКОЛЬКО ДНЕЙ", LX, 262, eo(u / 0.3))
     else:
-        v = u - 4.0; a, b = framed("5854", 560, 520, 470), framed("6065", 560, 520, 470)
+        v = u - 4.0; a, b = full_photo("5854", 470), full_photo("6065", 470)
         fr = a.copy() if v < 0.45 else (diag_wipe(a, b, (v - 0.45) / 0.45) if v < 0.9 else b.copy())
         fr = zoomc(fr, 1.0 + 0.03 * eo(v / 1.5), 540, 900); chip(fr, "ДО" if v < 0.7 else "НЕСКОЛЬКО ДНЕЙ", LX, 262)
     fr = dark(fr); HD.draw(fr, t, T_D + 0.1); TD.draw(fr, t, T_D + 1.0); return fr
@@ -637,7 +648,7 @@ DIAL = [("ХИРУРГ", "Потрогаем?", 16.38, 17.0), ("ХИРУРГ", "
         ("ХИРУРГ", "там уже ничего с ней не случится.", 19.6, 21.2), ("ПАЦИЕНТКА", "Нет, боюсь…", 21.3, 22.85)]
 def s_y(t):
     u = t - T_Y; fr = dark(clip("IMG_2289", Y0 + u, lerp(1.0, 1.05, eo(u / 7.0)), 540, 1000)); chip(fr, "ЧЕРЕЗ ГОД", LX, 262, eo(u / 0.3))
-    HY.draw(fr, t, T_Y + 0.1); sparkle(fr, 860, 700, 28, t, T_Y + 1.2); sparkle(fr, 230, 820, 20, t, T_Y + 1.5); return fr
+    HY.draw(fr, t, T_Y + 0.1); return fr
 def dialogue(fr, t):
     for who, txt, a, b in DIAL:
         t0, t1 = Ry(a) - 0.05, Ry(b) + 0.15
@@ -655,15 +666,14 @@ def s_c(t):
     u = t - T_C; k = min(2, int(u / CD)); v = u - k * CD; names, labs, ang = PAIRS[k]
     fr = collage(names, labs, t, T_C + k * CD + 0.05, 0.12 if len(names) == 3 else 0.35)
     title_plate(fr, HC, t, T_C + 0.1); HC.draw(fr, t, T_C + 0.2)
-    if len(names) == 2: sparkle(fr, 800, 600, 26, t, T_C + k * CD + 0.9)
     return fr
 
 # ---------------- the end: the best angle one year later
 HF = low(Drop(["А КАКОЙ РЕЗУЛЬТАТ", "*ХОТЕЛИ БЫ ВЫ?*"], 100, LX, 0, maxw=920), 1250)
 TF = Track(["Подбор имплантов и прогноз результата", "обсуждаем на консультации."], 30, LX + 4, 1250 + 34)
 def s_f(t):
-    u = t - T_F; fr = dark(zoomc(framed("2284", 560, 520, 500), 1.0 + 0.05 * eo(u / 3.3), 540, 800)); chip(fr, "ЧЕРЕЗ ГОД", LX, 262)
-    HF.draw(fr, t, T_F + 0.15); TF.draw(fr, t, T_F + 1.0); hearts(fr, t, T_F + 1.4); return fr
+    u = t - T_F; fr = dark(zoomc(full_photo("2284", 430), 1.0 + 0.05 * eo(u / 3.3), 540, 800)); chip(fr, "ЧЕРЕЗ ГОД", LX, 262)
+    HF.draw(fr, t, T_F + 0.15); TF.draw(fr, t, T_F + 1.0); return fr
 
 SCENES = [(0, s_h), (T_S, s_s), (T_D, s_d), (T_Y, s_y), (T_C, s_c), (T_F, s_f)]
 TRANS = {T_S: ("zoom", 0.4), T_D: ("diag", 0.5), T_Y: ("iris", 0.6), T_C: ("diag", 0.5), T_F: ("iris", 0.6)}
@@ -676,26 +686,24 @@ def base(t):
     return fn(t)
 LOGO_W = logo_alpha(200)
 def render(t):
-    fr = np.asarray(base(t), np.float32).copy(); dialogue(fr, t)
+    fr = np.asarray(base(t), np.float32).copy()
     if not (T_C <= t < T_F): blend(fr, LOGO_W, W // 2 - LOGO_W.shape[1] // 2, 1545, WHITE, 0.8)
     return fr
 
 # ---------------- sound: music, the live exchange, a sound for every element
-SEG = [("Y", "IMG_2289", [(Y0, Y1)], T_Y, Y1 - Y0)]
-BOOST = {"IMG_2289": [(16.3, 17.5, 6.0), (21.2, 22.7, 9.0)]}
-def SFX_HOOK(put, typing, TICK, FX):
-    typing(HH, 0.15, 0.35); typing(HS, T_S + 0.1); typing(HD, T_D + 0.1); typing(HY, T_Y + 0.1); typing(HC, T_C + 0.2); typing(HF, T_F + 0.15)
-    for k in range(3): put(FX["click"], k * 1.0, 0.45); put(swoosh(0.3), k * 1.0 - 0.12, 0.14)
-    put(FX["bloom"], 2.0, 0.4); put(swoosh(0.5), 2.9, 0.16)
-    for j in range(3): put(TICK, 3.0 + j * 0.12, 0.4)
-    put(swoosh(0.4), T_S - 0.1, 0.14); put(TICK, T_S + 0.05, 0.35); put(swoosh(0.4), T_S + 2.4, 0.13); put(TICK, T_S + 2.55, 0.35)
-    for t0 in (T_S + 2.3, T_S + 2.6): put(FX["click"], t0, 0.4); put(TICK, t0 + 0.25, 0.4)
-    put(swoosh(0.5), T_D - 0.1, 0.14); put(TICK, T_D + 0.05, 0.35); put(FX["squish"], T_D + 1.2, 0.25); put(swoosh(0.45), T_D + 4.45, 0.15); put(FX["bloom"], T_D + 4.9, 0.35)
-    put(swoosh(0.6), T_Y - 0.1, 0.16); put(FX["bloom"], T_Y + 0.4, 0.4); put(FX["flutter"], T_Y + 1.2, 0.3)
-    for k in range(3):
-        s0 = T_C + k * CD; put(swoosh(0.4), s0 - 0.05, 0.15); put(TICK, s0 + 0.12, 0.35); put(TICK, s0 + 0.47, 0.35); put(FX["bloom"], s0 + 0.6, 0.35)
-    put(swoosh(0.6), T_F - 0.1, 0.16); put(FX["flutter"], T_F + 1.4, 0.3); put(glass(1174.7), T_F + 0.3, 0.08)
-    for j in range(3): put(water(700 + 150 * j, 1900), T_F + 1.5 + 0.35 * j, 0.2)
+SEG = []                                              # no live voice: music and the client's sound pack only
+BOOST = {}
+SOUNDS = {"whoosh": (0.0, 0.36), "snap": (0.58, 0.72), "clock": (1.30, 3.05), "ticks": (1.95, 3.05),   # sounds.wav: the sound pack, seconds
+          "card": (3.15, 3.58), "roll": (3.98, 4.56), "ratchet": (5.15, 6.47)}
+def SFX_HOOK(put, U):
+    put(U["clock"], 0.0, 0.5); put(U["ticks"], 1.75, 0.5)                          # time running: ДО → дни → год
+    for k in (1, 2): put(U["snap"], k * 1.0, 0.45)
+    put(U["whoosh"], 2.85, 0.4); put(U["card"], 3.0, 0.45)                         # the three side by side
+    put(U["whoosh"], T_S - 0.15, 0.4); put(U["snap"], T_S + 2.3, 0.4); put(U["snap"], T_S + 2.6, 0.4)
+    put(U["whoosh"], T_D - 0.15, 0.4); put(U["card"], T_D + 4.45, 0.45)
+    put(U["ratchet"], T_Y - 1.0, 0.45); put(U["whoosh"], T_Y - 0.1, 0.4)          # the year wound forward
+    for k in range(3): s0 = T_C + k * CD; put(U["whoosh" if k == 0 else "card"], s0 - 0.08, 0.4); put(U["roll"], s0 + 0.05, 0.4)
+    put(U["whoosh"], T_F - 0.1, 0.4); put(U["snap"], T_F + 1.0, 0.4)
 MUSIC = os.path.join(SRC, "music.wav"); M0 = 0.5; G_VO, G_GAP = 0.022, 0.075
 def track(n):
     if not os.path.exists(MUSIC): return np.zeros((n, 2))
@@ -727,11 +735,10 @@ def build_audio(path):
         if w_.getnchannels() == 2: x_ = x_.reshape(-1, 2).mean(1)
         if w_.getframerate() != SR: x_ = np.interp(np.arange(int(len(x_) * SR / w_.getframerate())) * w_.getframerate() / SR, np.arange(len(x_)), x_)
         return x_ / (np.abs(x_).max() + 1e-9)
-    KEYS = [load(os.path.join(SRC, "keys", f"k{i:03d}.wav")) for i in range(1, 9)]; TICK = load(os.path.join(SRC, "tick.wav"))
-    FX = {k: load(os.path.join(SRC, "sfx_ref", k + ".wav")) for k in ("click", "bloom", "clock", "flutter", "squish")}
-    def typing(hd, t0, g_=0.3):
-        for j in range(sum(len(q) for q, _ in hd.rows)): put(KEYS[j % 8], t0 + j * hd.stag, g_ * 0.8)
-    SFX_HOOK(put, typing, TICK, FX)
+    pack = load(os.path.join(SRC, "sounds.wav")); U = {}
+    for k_, (a_, b_) in SOUNDS.items():
+        x_ = pack[int(a_ * SR):int(b_ * SR)].copy(); f_ = int(0.01 * SR); x_[:f_] *= np.linspace(0, 1, f_); x_[-f_:] *= np.linspace(1, 0, f_); U[k_] = x_ / (np.abs(x_).max() + 1e-9)
+    SFX_HOOK(put, U)
     sfx[:n] *= 1 - 0.55 * np.clip(dd, 0, 1)
     tt = np.arange(n) / SR; fade = np.clip((DUR - tt) / 2.5, 0, 1) ** 1.5 * np.clip(tt / 1.0, 0, 1)
     mus = track(n) * ((G_GAP - (G_GAP - G_VO) * np.clip(dd, 0, 1)) * fade)[:, None]
@@ -748,8 +755,9 @@ COVERS = [(["ПЕРВЫЕ ДНИ И ГОД ПОСЛЕ", "УВЕЛИЧЕНИЯ Г
 def make_cover(path, k=0):
     fr = np.zeros((H, W, 3), np.float32) + NAVY
     for j, (n, lab) in enumerate(zip(("5847", "6060", "2272"), ("ДО", "ДНИ", "ГОД"))):
-        fr[150:1110, j * 360:(j + 1) * 360] = framed(n, 280, 330, 180, 360, 960); chip(fr, lab, j * 360 + 20, 172)
+        fr[150:1110, j * 360:(j + 1) * 360] = framed(n, 300, CUT * 300, 180, 360, 960); chip(fr, lab, j * 360 + 20, 172)
     fr[150:1110, 359:361] = PINK; fr[150:1110, 719:721] = PINK
+    g_ = np.clip((np.arange(H, dtype=np.float32) - 760) / 180, 0, 1)[:, None, None]; fr[:] = fr * (1 - g_) + NAVY * g_   # all three end on one line
     lines, sub = COVERS[k]; hd = Drop(lines, 92 if len(lines) == 2 else 80, 70, 1180, maxw=940); hd.draw(fr, 99, 0)
     ty = Track([sub], 32, 72, 0, 300); ty.y = 1180 + hd.h + 44 + ty.top; ty.draw(fr, 99, 0)
     blend(fr, logo_alpha(220), 540 - 110, max(1500, ty.y + 60), WHITE, 0.9)
