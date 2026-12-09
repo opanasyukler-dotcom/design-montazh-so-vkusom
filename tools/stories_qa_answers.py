@@ -1,6 +1,6 @@
 """Stories 9:16 «Ответы на вопросы»: cover + 3 answers, each with the real question-sticker screenshot from the folder.
 
-Backgrounds: C0585 (cover video), C0595 (Q1 video, ping-pong to ~15 s), DSC00923 (Q2 photo), DSC00899 (Q3 photo).
+Backgrounds: C0585 (cover video; also Q2, zoomed, ping-pong ~16 s), C0595 (Q1 video, ping-pong ~15 s), DSC00899 (Q3 photo).
 Text is static, sits on a soft DEEP gradient at the bottom (cover: at the top, above the surgeon's cap),
 never over the surgeon's face. Photos are rendered both as JPG and as a 15 s mp4 with a slow zoom.
 
@@ -107,9 +107,10 @@ def cover_overlay():
     return sl.im.resize((W, H), Image.LANCZOS)
 
 
-def video(src, ov, out, pingpong=0):
+def video(src, ov, out, pingpong=0, zoom=1.0, dy=0):
     ovp = out + ".ov.png"; ov.save(ovp)
-    base = "[0:v]scale=1080:1920,setsar=1,fps=25"
+    zw, zh = round(W * zoom / 2) * 2, round(H * zoom / 2) * 2
+    base = f"[0:v]scale={zw}:{zh},crop={W}:{H}:{(zw - W) // 2}:{dy},setsar=1,fps=25"
     if pingpong:
         f = f"{base},split[a][b];[b]reverse[r];[a][r]concat=n=2:v=1:a=0,loop={pingpong - 1}:size=1000:start=0[v0];"
     else:
@@ -143,5 +144,7 @@ def photo(src, ov, out_base, secs=15, zoom=0.06):
 
 video(os.path.join(SRC, "C0585.MP4"), cover_overlay(), os.path.join(OUT, "Story_QA_1_cover.mp4"))
 video(os.path.join(SRC, "C0595.MP4"), answer_overlay(1, *QA[0]), os.path.join(OUT, "Story_QA_2_implants.mp4"), pingpong=2)
-photo(os.path.join(SRC, "DSC00923.JPG"), answer_overlay(2, *QA[1]), os.path.join(OUT, "Story_QA_3_fat_volume"))
+# Q2: same OR video as the cover, zoomed a little and lifted so the answer block sits below her mask
+video(os.path.join(SRC, "C0585.MP4"), answer_overlay(2, *QA[1]), os.path.join(OUT, "Story_QA_3_fat_volume.mp4"),
+      pingpong=1, zoom=1.15, dy=240)
 photo(os.path.join(SRC, "DSC00899.JPG"), answer_overlay(3, *QA[2]), os.path.join(OUT, "Story_QA_4_weight_gain"))
