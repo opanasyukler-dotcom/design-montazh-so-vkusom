@@ -102,8 +102,10 @@ def cover_overlay():
     y = 190
     for r in ["ОТВЕЧАЮ", "НА ВАШИ ВОПРОСЫ"]:
         sl.text((X, y), r, mont(64, 700), WHITE); y += 64 * 1.08
-    sl.text((X, y + 18), "Импланты и липофилинг: 3 частых вопроса", mont(30, 300), WHITE)
-    print("cover text ends at", int(y + 18 + 36))
+    ay = y + 40                                   # «далее» arrow under the headline
+    sl.poly([(X, ay), (X + 150, ay)], POWDER, w=3)
+    sl.head([(X, ay), (X + 150, ay)], POWDER, w=3, size=20)
+    print("cover text ends at", int(ay + 12))
     return sl.im.resize((W, H), Image.LANCZOS)
 
 
