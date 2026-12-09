@@ -571,6 +571,30 @@ def fit(n, w=W, h=H):
         _FR[k_] = (fr * m + NAVY * (1 - m)).astype(np.float32)
     return _FR[k_]
 def full_photo(n, cx=None): return fit(n, W, H)
+# shoulder line y and shoulder-to-elbow length (900-px photo): every photo of a collage on one shoulder line, at one body scale
+LM = {"5847": (88, 252), "6060": (103, 345), "2272": (165, 287), "5850": (70, 260), "2284": (60, 260),
+      "5854": (95, 270), "6065": (115, 340), "2282": (50, 235)}
+SH = 0.06                                             # the shoulder line sits this many spans under the card's top edge (the cut: below the chin)
+def aligned(n, s, w, h, yb):
+    """shoulder line at SH*s, body scale s px per shoulder-to-elbow, the chest centred and never cut; the foot fades out at yb"""
+    k_ = ("al", n, int(s), w, h, int(yb))
+    if k_ not in _FR:
+        im = photo(n); by, bs = LM[n]; _, _, x0, x1 = FIT[n]; k = im.shape[0] / 900; iw = im.shape[1] / k; g = s / bs
+        xl = w / 2 - g * (x0 + x1) / 2
+        if iw * g >= w: xl = min(0, max(w - iw * g, xl))
+        xl = max(xl, 12 - g * x0); xl = min(xl, w - 12 - g * x1)
+        xr = xl + iw * g; y0 = SH * s - g * by; ye = min(yb, y0 + g * 900)
+        G = g / k; fr = cv2.warpAffine(im, np.float32([[G, 0, xl], [0, G, y0]]), (w, h), flags=cv2.INTER_AREA, borderMode=cv2.BORDER_CONSTANT)
+        xs, ys = np.arange(w, dtype=np.float32), np.arange(h, dtype=np.float32)
+        mx = np.clip((xs - xl) / 40, 0, 1) * np.clip((xr - xs) / 40, 0, 1) if (xl > 0 or xr < w) else np.ones(w, np.float32)
+        my = np.clip((ye - ys) / 180, 0, 1) if ye < h + 1 else np.ones(h, np.float32)
+        m = (my[:, None] * mx[None, :])[..., None]; _FR[k_] = (fr * m + NAVY * (1 - m)).astype(np.float32)
+    return _FR[k_]
+def layout(names, cw, chmax):
+    """one body scale for the whole collage: as large as the narrowest chest allows; all cards end on one line"""
+    s = min((cw - 24) * LM[n][1] / (FIT[n][3] - FIT[n][2]) for n in names)
+    s = min(s, min(chmax / (SH + (900 - LM[n][0]) / LM[n][1]) for n in names))
+    return s, int(min(chmax, min(SH * s + (900 - LM[n][0]) * s / LM[n][1] for n in names)))
 
 # ---------------- the clips (1080x1920): the face blurred above the neck
 V = {k: Src(os.path.join(WORK, f"{k}.mp4")) for k in ("IMG_5863", "IMG_5871", "IMG_6071", "IMG_2289")}
@@ -583,7 +607,7 @@ def clip(k, st, z=1.0, cx=540, cy=960):
 # ---------------- timeline
 T_S, T_D, T_Y = 4.0, 9.0, 14.5
 Y0, Y1 = 15.6, 22.9                                  # the one-year clip, source seconds: «Потрогаем?» … «Нет, боюсь…» (cut before «А вы в бюстгальтере?»)
-T_C = T_Y + (Y1 - Y0); CD = 2.2; T_F = T_C + 3 * CD; DUR = T_F + 3.3
+T_C = T_Y + (Y1 - Y0); CD = 2.2; T_F = T_C + 3 * CD; T_E = T_F + 3.3; ED = 2.2; DUR = T_E + 3 * ED + 0.2
 def Ry(src): return T_Y + src - Y0
 
 # ---------------- the hook: three stages, a cut on every beat, then all three side by side
@@ -595,19 +619,16 @@ def stage_dots(fr, k, op=1.0):
         r = 11 if j == k else 7; dot(fr, LX + 16 + j * 34, 345, r, PINK if j <= k else WHITE, op if j <= k else 0.5 * op)
 CY0 = 190                                                                      # collage cards: the photos on a navy page, never stretched past their edge
 FADE = np.clip((np.arange(1100, dtype=np.float32)[:, None, None] - 900) / 200, 0, 1)
-def card_img(n, span, top, cw, ch):
-    im = fit(n, cw, ch); f = FADE[1100 - ch:] if ch <= 1100 else 0
-    return im * (1 - f) + NAVY * f                                               # the card's foot melts into the page
-def collage(names, labels, t, t0, stag=0.12):
+def collage(names, labels, t, t0, stag=0.12, cy0=CY0, chmax=1100):
     fr = np.zeros((H, W, 3), np.float32) + NAVY; n_ = len(names); cw = W // n_
-    ch, span, top = (1040, 330, 0) if n_ == 3 else (1100, 380, 0)
+    s, ch = layout(names, cw, chmax)
     for j, (n, lab) in enumerate(zip(names, labels)):
         p = eo(0.25 + 0.75 * (t - t0 - j * stag) / 0.35) if t >= t0 + j * stag else 0
         if p <= 0: continue
-        im = card_img(n, span, top, cw, ch); dy = int(90 * (1 - p)); y0 = CY0 + dy
+        im = aligned(n, s, cw, ch, ch); dy = int(90 * (1 - p)); y0 = cy0 + dy
         reg = fr[y0:y0 + ch, j * cw:(j + 1) * cw]; reg[:] = reg * (1 - p) + im[:reg.shape[0]] * p
-        chip(fr, lab, j * cw + 20, CY0 + 20, p)
-    for j in range(1, n_): fr[CY0:CY0 + ch, j * cw - 1:j * cw + 1] = PINK
+        chip(fr, lab, j * cw + 20, cy0 + 20, p)
+    for j in range(1, n_): fr[cy0:cy0 + ch - 60, j * cw - 1:j * cw + 1] = PINK
     return fr
 def three_cols(n3, labels, t, t0): return collage(n3, labels, t, t0)
 def s_h(t):
@@ -664,7 +685,7 @@ PAIRS = [(("5847", "2272"), ("ДО", "ЧЕРЕЗ ГОД"), "АНФАС"), (("585
          (("5854", "6065", "2282"), ("ДО", "ПЕРВЫЕ ДНИ", "ЧЕРЕЗ ГОД"), "ПРОФИЛЬ")]
 def s_c(t):
     u = t - T_C; k = min(2, int(u / CD)); v = u - k * CD; names, labs, ang = PAIRS[k]
-    fr = collage(names, labs, t, T_C + k * CD + 0.05, 0.12 if len(names) == 3 else 0.35)
+    fr = collage(names, labs, t, T_C + k * CD, 0.12 if len(names) == 3 else 0.35)
     title_plate(fr, HC, t, T_C + 0.1); HC.draw(fr, t, T_C + 0.2)
     return fr
 
@@ -675,8 +696,26 @@ def s_f(t):
     u = t - T_F; fr = dark(zoomc(full_photo("2284", 430), 1.0 + 0.05 * eo(u / 3.3), 540, 800)); chip(fr, "ЧЕРЕЗ ГОД", LX, 262)
     HF.draw(fr, t, T_F + 0.15); TF.draw(fr, t, T_F + 1.0); return fr
 
-SCENES = [(0, s_h), (T_S, s_s), (T_D, s_d), (T_Y, s_y), (T_C, s_c), (T_F, s_f)]
-TRANS = {T_S: ("zoom", 0.4), T_D: ("diag", 0.5), T_Y: ("iris", 0.6), T_C: ("diag", 0.5), T_F: ("iris", 0.6)}
+# ---------------- the very end: ДО / ПОСЛЕ, one year — after on top, before below, on one shoulder line and one scale
+HE = center_drop(Drop(["РЕЗУЛЬТАТ", "*ЧЕРЕЗ 1 ГОД*"], 72, LX, 0, maxw=920))
+STACK = [("2272", "5847"), ("2284", "5850"), ("2282", "5854")]
+R0, RH, RG = 120, 800, 20
+def stack_s(a, b): return max(W * LM[n][1] / (900 * photo(n).shape[1] / photo(n).shape[0]) for n in (a, b))   # wide enough to fill the row edge to edge
+def s_e(t):
+    u = t - T_E; k = min(2, int(u / ED)); t0 = T_E + k * ED; a, b = STACK[k]; s = stack_s(a, b)
+    fr = np.zeros((H, W, 3), np.float32) + NAVY
+    for j, (n, lab) in enumerate(((a, "ПОСЛЕ · 1 ГОД"), (b, "ДО"))):
+        p = eo(0.25 + 0.75 * (t - t0 - j * 0.2) / 0.35) if t >= t0 + j * 0.2 else 0
+        if p <= 0: continue
+        y0 = R0 + j * (RH + RG); im = aligned(n, s, W, RH, RH + 1); dx = int((1 - p) * (-120 if j == 0 else 120))
+        reg = fr[y0:y0 + RH]; sh_ = np.roll(im, dx, 1) if dx else im; reg[:] = reg * (1 - p) + sh_ * p
+        chip(fr, lab, LX, max(y0 + 24, 250), p)
+    fr[R0 + RH:R0 + RH + RG] = NAVY; fr[R0 + RH + RG // 2 - 1:R0 + RH + RG // 2 + 1, 60:W - 60] = PINK
+    HE.y = int(R0 + RH + RG / 2 - HE.h / 2); title_plate(fr, HE, t, T_E + 0.15); HE.draw(fr, t, T_E + 0.25)
+    return fr
+
+SCENES = [(0, s_h), (T_S, s_s), (T_D, s_d), (T_Y, s_y), (T_C, s_c), (T_F, s_f), (T_E, s_e)]
+TRANS = {T_S: ("zoom", 0.4), T_D: ("diag", 0.5), T_Y: ("iris", 0.6), T_C: ("diag", 0.5), T_F: ("iris", 0.6), T_E: ("diag", 0.5)}
 def base(t):
     k = max(i for i, (s0, _) in enumerate(SCENES) if t >= s0); s0, fn = SCENES[k]; kind, d = TRANS.get(s0, ("none", 0))
     if kind != "none" and t < s0 + d:
@@ -687,7 +726,7 @@ def base(t):
 LOGO_W = logo_alpha(200)
 def render(t):
     fr = np.asarray(base(t), np.float32).copy()
-    if not (T_C <= t < T_F): blend(fr, LOGO_W, W // 2 - LOGO_W.shape[1] // 2, 1545, WHITE, 0.8)
+    if not (T_C <= t < T_F or t >= T_E): blend(fr, LOGO_W, W // 2 - LOGO_W.shape[1] // 2, 1545, WHITE, 0.8)
     return fr
 
 # ---------------- sound: music, the live exchange, a sound for every element
@@ -704,6 +743,7 @@ def SFX_HOOK(put, U):
     put(U["ratchet"], T_Y - 1.0, 0.45); put(U["whoosh"], T_Y - 0.1, 0.4)          # the year wound forward
     for k in range(3): s0 = T_C + k * CD; put(U["whoosh" if k == 0 else "card"], s0 - 0.08, 0.4); put(U["roll"], s0 + 0.05, 0.4)
     put(U["whoosh"], T_F - 0.1, 0.4); put(U["snap"], T_F + 1.0, 0.4)
+    for k in range(3): s0 = T_E + k * ED; put(U["whoosh" if k == 0 else "card"], s0 - 0.08, 0.4); put(U["snap"], s0 + 0.3, 0.35)
 MUSIC = os.path.join(SRC, "music.wav"); M0 = 0.5; G_VO, G_GAP = 0.022, 0.075
 USE_MUSIC = False                                     # the client asked: no music, the sound pack only
 def track(n):
@@ -755,10 +795,7 @@ COVERS = [(["ПЕРВЫЕ ДНИ И ГОД ПОСЛЕ", "УВЕЛИЧЕНИЯ Г
           (["250 И 270 МЛ.", "*ПОКАЗЫВАЮ РЕЗУЛЬТАТ ЧЕРЕЗ ГОД*"], "коррекция асимметрии")]
 def make_cover(path, k=0):
     fr = np.zeros((H, W, 3), np.float32) + NAVY
-    for j, (n, lab) in enumerate(zip(("5847", "6060", "2272"), ("ДО", "ДНИ", "ГОД"))):
-        fr[150:1110, j * 360:(j + 1) * 360] = fit(n, 360, 960); chip(fr, lab, j * 360 + 20, 172)
-    fr[150:1110, 359:361] = PINK; fr[150:1110, 719:721] = PINK
-    g_ = np.clip((np.arange(H, dtype=np.float32) - 760) / 180, 0, 1)[:, None, None]; fr[:] = fr * (1 - g_) + NAVY * g_   # all three end on one line
+    fr[:] = collage(("5847", "6060", "2272"), ("ДО", "ДНИ", "ГОД"), 99, 0, 0, 150, 960)
     lines, sub = COVERS[k]; hd = Drop(lines, 92 if len(lines) == 2 else 80, 70, 1180, maxw=940); hd.draw(fr, 99, 0)
     ty = Track([sub], 32, 72, 0, 300); ty.y = 1180 + hd.h + 44 + ty.top; ty.draw(fr, 99, 0)
     blend(fr, logo_alpha(220), 540 - 110, max(1500, ty.y + 60), WHITE, 0.9)
