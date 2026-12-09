@@ -610,14 +610,13 @@ def body_row(n):
 
 # ---------------- the voice: whole phrases from the interview (3322) and the surgeon (3327), placed on the timeline
 #  block, source, source parts, timeline start
-VO = [("A", "3322", [(62.02, 68.78)], 0.15),                          # «…я ещё толком не открыла глаза… одну грудь отняли, скажем так»
-      ("B", "3322", [(9.14, 11.88)], 7.75),                           # «кожа вроде бы не пострадала, но сильно пострадала в груди»
-      ("C", "3327", [(28.02, 31.56)], 12.55),                         # «А нам пришлось удалить имплант, к сожалению, его взяли на операционный стол»
-      ("D", "3322", [(52.42, 57.0)], 16.55),                          # «Мне это решение далось очень тяжело»
-      ("E", "3322", [(87.04, 89.2)], 21.5),                           # «Я проходила с одной грудью»
-      ("F", "3327", [(31.6, 33.72), (35.76, 39.46)], 24.1),           # «но через четыре или пять месяцев… мы поставили его опять, получили замечательную грудь»
-      ("G", "3322", [(111.9, 113.94)], 35.3),                         # «Да, я довольна результатом»
-      ("H", "3322", [(166.3, 173.02)], 37.75)]                        # «и вот сегодня я сижу в таком платье… и я кайфую»
+VO = [("A", "3322", [(62.02, 68.78)], 0.15),                          # «…я ещё толком не открыла глаза, но я начала себя ощупывать и поняла, что одну грудь отняли, скажем так»
+      ("B", "3322", [(12.30, 15.66)], 7.6),                           # «Она висла, и, конечно, она меня не устраивала много лет»
+      ("C", "3322", [(44.38, 47.0), (47.9, 52.48)], 11.5),            # «У меня пошла серома в правой груди, и Анна Романовна приняла решение, что, наверное, надо вытащить имплант»
+      ("E", "3322", [(74.22, 80.42)], 19.35),                         # «Анна Романовна меня успокоила, объяснила, что сейчас тканям надо дать время прийти в себя, успокоиться»
+      ("E2", "3322", [(87.06, 89.16)], 25.85),                        # «Я проходила с одной грудью»
+      ("F", "3327", [(28.02, 33.70), (35.78, 39.42)], 28.4),          # «А нам пришлось удалить имплант, к сожалению, его взяли на операционный стол, но через четыре или пять месяцев… мы поставили его опять, получили замечательную грудь»
+      ("H", "3322", [(166.3, 173.02)], 42.75)]                        # «и вот сегодня я сижу в таком платье… и я кайфую»
 def vdur(b): return sum(o - a for a, o in next(x for x in VO if x[0] == b)[2]) + 0.25 * (len(next(x for x in VO if x[0] == b)[2]) - 1)
 def vstart(b): return next(x for x in VO if x[0] == b)[3]
 def vend(b): return vstart(b) + vdur(b)
@@ -628,8 +627,10 @@ def src_at(b, t):
         if u < o - a + 0.25: return a + min(u, o - a)
         u -= o - a + 0.25
     return parts[-1][1]
-T_B, T_C, T_D, T_E, T_F, T_F2 = 7.2, 12.4, 16.4, 21.35, 23.9, 26.3
-T_K = 30.2; KD = 1.6; T_G = T_K + 3 * KD; T_H = 37.55; DUR = 44.7
+T_B, T_C, T_E, T_E2, T_F = 7.2, 11.3, 19.2, 25.6, 28.2
+T_TURN = vstart("F") + (31.64 - 28.02)                                 # «но через четыре или пять месяцев…» — the turn of the story
+T_F2 = vstart("F") + (33.70 - 28.02) + 0.25 + (35.82 - 35.78)          # «мы поставили его опять» — the after photo
+T_K = 38.3; KD = 1.45; T_H = T_K + 3 * KD; DUR = vend("H") + 0.45
 
 # ---------------- captions: the spoken words, two-three at a time, the word being said in pink (on a navy pill)
 def load_words():
@@ -640,7 +641,7 @@ def load_words():
             if "@" not in ln: continue                                          # the word lines (segment lines have none)
             for tok in ln.split():
                 if "@" not in tok: continue
-                w_, tt = tok.rsplit("@", 1); a, o = map(float, tt.split("-")); ws.append((w_, a, o))
+                w_, tt = tok.rsplit("@", 1); a, o = map(float, tt.split("-")); ws.append((FIX.get(w_, w_), a, o))
         u0 = t0
         for a, o in parts:
             for w_, wa, wo in ws:
@@ -652,96 +653,111 @@ def load_words():
         if res and x[2].startswith("-"): p = res[-1]; res[-1] = (p[0], p[1], p[2] + x[2], p[3], x[4])
         else: res.append(x)
     return res
+FIX = {"сирома": "серома", "тканем": "тканям"}                            # the recogniser's spelling
 WORDS = load_words()
-FIX = {"груди.": "груди.", "отняли,": "отняли,"}
 def chunks():
     out, cur = [], []
     for x in WORDS:
+        if cur and cur[-1][0] != x[0]: out.append(cur); cur = []
         cur.append(x); txt = " ".join(w[2] for w in cur)
-        if len(cur) >= 3 or len(txt) > 16 or x[2][-1] in ",.?!" : out.append(cur); cur = []
+        if len(cur) >= 3 or len(txt) > 18 or x[2][-1] in ",.?!" : out.append(cur); cur = []
     if cur: out.append(cur)
     return out
 CHUNKS = chunks()
 CAP_Y = {"3322": 1195, "3327": int(H - (H - 1140) * H / (H - 250))}    # over the painted-out subtitle band (3327: after its top cut)
+CAP_F = 38; CAP_W = 400                                                # smaller, thin Montserrat
 def captions(fr, t):
     for i, ch in enumerate(CHUNKS):
         a = ch[0][3] - 0.06; o = min(ch[-1][4] + 0.25, CHUNKS[i + 1][0][3] - 0.06 if i + 1 < len(CHUNKS) and CHUNKS[i + 1][0][0] == ch[0][0] else ch[-1][4] + 0.25)
         if not (a <= t < o): continue
-        f = mont(46, 700); cy = CAP_Y[ch[0][1]]
-        imgs = [alpha_img(w[2].upper().strip(",.?!"), f) for w in ch]; sp = 24; tw = sum(m.shape[1] for m in imgs) + sp * (len(imgs) - 1)
-        p = eback((t - a) / 0.22); sc = 0.7 + 0.3 * p
-        hw, hh = (tw / 2 + 30) * sc, 46 * sc
-        blend(fr, rrect(W / 2 - hw, cy - hh, W / 2 + hw, cy + hh, 22 * sc), 0, 0, NAVY, 0.88 * min(1, p * 2))
+        f = mont(CAP_F, CAP_W); cy = CAP_Y.get(ch[0][1], 1195) if not (T_K <= t < T_H) else 1195
+        if ch[0][1] == "3327" and t >= T_F2: cy = 1195                    # on the after photo
+        imgs = [alpha_img(w[2].upper().strip(",.?!"), f) for w in ch]; sp = 14; tw = sum(m.shape[1] for m in imgs) + sp * (len(imgs) - 1)
+        p = eback((t - a) / 0.22); sc = 0.8 + 0.2 * p
+        hw, hh = (tw / 2 + 26) * sc, 34 * sc
+        blend(fr, rrect(W / 2 - hw, cy - hh, W / 2 + hw, cy + hh, 18 * sc), 0, 0, NAVY, 0.85 * min(1, p * 2))
         x = W / 2 - tw * sc / 2
         for m, w in zip(imgs, ch):
             on = w[3] - 0.03 <= t < w[4] + 0.05
-            g_ = scaled(m, sc * (1.08 if on else 1.0)); blend(fr, g_, x + (m.shape[1] * sc - g_.shape[1]) / 2, cy - g_.shape[0] / 2, PINK if on else WHITE, min(1, p * 2))
+            g_ = scaled(m, sc * (1.05 if on else 1.0)); blend(fr, g_, x + (m.shape[1] * sc - g_.shape[1]) / 2, cy - g_.shape[0] / 2, PINK if on else WHITE, min(1, p * 2))
             x += (m.shape[1] + sp) * sc
 
-# ---------------- scenes
+# ---------------- scenes (no labels on the photos)
 def punch(t, t0, a=0.07, d=0.35): return 1 + bump(t, t0, a, d)           # the zoom kick on every cut
 HL_B = 1468
 def lowtxt(lines, size=84, bottom=HL_B): return low(Drop(lines, size, LX, 0, maxw=920), bottom)
 HA = lowtxt(["ПОСЛЕ УВЕЛИЧЕНИЯ ГРУДИ", "*МНЕ ПРИШЛОСЬ*", "*УДАЛИТЬ ОДИН ИМПЛАНТ*"], 74)
+A1, A2 = 1.7, 4.6
 def s_a(t):
-    if t < 2.3:                                                        # the in-between stage: one implant out — a fast push in
-        z = lerp(1.0, 1.22, eio(t / 2.2)); fr = zoomc(fit("2159"), z, 540, 760); fr = shake(fr, t, 0.0, 14, 0.4)
-        chip(fr, "ПРОМЕЖУТОЧНЫЙ ЭТАП", LX, 262, eo(t / 0.25))
-    elif t < 4.4: fr = flash(clip("3327", 21.0 + t - 2.3, punch(t, 2.3), 700), t - 2.3); chip(fr, "ХИРУРГ АННА ТВАУРИ", LX, 262, eo((t - 2.3) / 0.25))
-    else: fr = flash(zoomc(fit("2160"), lerp(1.04, 1.14, eo((t - 4.4) / 2.8)), 540, 760), t - 4.4); chip(fr, "ОДИН ИМПЛАНТ УДАЛЁН", LX, 262, eo((t - 4.4) / 0.25))
+    if t < A1:                                                         # the in-between stage: one implant out — a fast push in
+        z = lerp(1.0, 1.2, eio(t / 1.7)); fr = zoomc(fit("2159"), z, 540, 760); fr = shake(fr, t, 0.0, 14, 0.4)
+    elif t < A2:                                                       # she tells it: «я начала себя ощупывать…»
+        fr = flash(clip("3322", src_at("A", t), punch(t, A1) * lerp(1.0, 1.06, eo((t - A1) / 2.9)), 1100), t - A1); chip(fr, "ПАЦИЕНТКА", LX, 262, eo((t - A1) / 0.25))
+    else: fr = flash(zoomc(fit("2160"), lerp(1.04, 1.14, eo((t - A2) / 2.8)), 540, 760), t - A2)
     fr = dark(fr); HA.draw(fr, t, 0.2); return fr
 HB = lowtxt(["ПОСЛЕ ДВУХ РОДОВ", "*И ПОХУДЕНИЯ НА 30 КГ*"], 88)
 TB = Track(["Много лет хотела восстановить форму груди."], 30, LX + 4, HL_B + 38)
 def s_b(t):
     u = t - T_B
-    if u < 2.0: fr = clip("2333", 14.2 + u, punch(t, T_B), 1000); chip(fr, "ДО", LX, 262, eo(u / 0.25))
-    elif u < 3.6: fr = flash(zoomc(fit("2155"), punch(t, T_B + 2.0), 540, 800), u - 2.0); chip(fr, "ДО · АНФАС", LX, 262)
-    else: fr = flash(zoomc(fit("2157"), punch(t, T_B + 3.6), 540, 800), u - 3.6); chip(fr, "ДО · ТРИ ЧЕТВЕРТИ", LX, 262)
-    fr = dark(fr); HB.draw(fr, t, T_B + 0.15); TB.draw(fr, t, T_B + 1.0); return fr
-HC = lowtxt(["ВОЗНИКЛО ОСЛОЖНЕНИЕ.", "*ОДИН ИМПЛАНТ*", "*ПРИШЛОСЬ УДАЛИТЬ*"], 74)
-TC = Track(["Пациентка рассказала о сероме после операции."], 30, LX + 4, HL_B + 38)
+    if u < 1.4: fr = clip("2333", 14.2 + u, punch(t, T_B), 1000)
+    elif u < 2.75: fr = flash(zoomc(fit("2155"), punch(t, T_B + 1.4), 540, 800), u - 1.4)
+    else: fr = flash(zoomc(fit("2157"), punch(t, T_B + 2.75), 540, 800), u - 2.75)
+    fr = dark(fr); HB.draw(fr, t, T_B + 0.15); TB.draw(fr, t, T_B + 0.9); return fr
+HC = lowtxt(["ВОЗНИКЛО ОСЛОЖНЕНИЕ.", "*ИМПЛАНТ РЕШИЛИ*", "*ВРЕМЕННО УДАЛИТЬ*"], 74)
+TC = Track(["Серома в правой груди после операции."], 30, LX + 4, HL_B + 38)
+C1 = 5.9
 def s_c(t):
-    u = t - T_C; s_ = src_at("C", max(t, vstart("C")))
-    if 1.6 <= u < 2.6: fr = flash(zoomc(fit("2160"), punch(t, T_C + 1.6, 0.1), 540, 760), u - 1.6); chip(fr, "ПРОМЕЖУТОЧНЫЙ ЭТАП", LX, 262)
-    else: fr = flash(clip("3327", s_, punch(t, T_C if u < 1.6 else T_C + 2.6), 700), u if u < 1.6 else u - 2.6); chip(fr, "ХИРУРГ", LX, 262, eo(u / 0.25))
+    u = t - T_C
+    if u < C1: fr = clip("3322", src_at("C", max(t, vstart("C"))), lerp(1.0, 1.08, eo(u / C1)), 1100); chip(fr, "ПАЦИЕНТКА", LX, 262, eo(u / 0.25))
+    else: fr = flash(zoomc(fit("2160"), punch(t, T_C + C1, 0.1) * lerp(1.0, 1.06, eo((u - C1) / 2)), 540, 760), u - C1)
     fr = dark(fr); HC.draw(fr, t, T_C + 0.15); TC.draw(fr, t, T_C + 1.2); return fr
+HE = lowtxt(["ТКАНЯМ НУЖНО БЫЛО", "*ВРЕМЯ, ЧТОБЫ*", "*ВОССТАНОВИТЬСЯ*"], 74)
 HD = lowtxt(["ОКОЛО 5 МЕСЯЦЕВ", "*ОНА ЖДАЛА*", "*ПОВТОРНОЙ ОПЕРАЦИИ*"], 74)
-def s_d(t):
-    u = t - T_D
-    if t < T_E: fr = clip("3322", src_at("D", max(t, vstart("D"))), lerp(1.0, 1.08, eo(u / 4.9)), 1100); chip(fr, "ПАЦИЕНТКА", LX, 262, eo(u / 0.25))
+def s_e(t):
+    u = t - T_E
+    if t < T_E2:
+        fr = clip("3322", src_at("E", max(t, vstart("E"))), lerp(1.0, 1.08, eo(u / 6.4)) * punch(t, T_E + 3.2, 0.05), 1100); chip(fr, "ПАЦИЕНТКА", LX, 262, eo(u / 0.25))
+        fr = dark(fr); HE.draw(fr, t, T_E + 0.2)
     else:
-        v = t - T_E; fr = flash(zoomc(fit("2159"), lerp(1.0, 1.06, eo(v / 2.5)), 540, 760), v); chip(fr, "С ОДНОЙ ГРУДЬЮ", LX, 262)
-        counter_card(fr, t, T_E + 0.15, 790, 560, "МЕСЯЦЕВ", ["1", "2", "3", "4", "5"], 0.34)
-    fr = dark(fr); HD.draw(fr, t, T_D + 0.2); return fr
+        v = t - T_E2; fr = flash(zoomc(fit("2159"), lerp(1.0, 1.06, eo(v / 2.5)), 540, 760), v)
+        counter_card(fr, t, T_E2 + 0.15, 790, 560, "МЕСЯЦЕВ", ["1", "2", "3", "4", "5"], 0.34)
+        fr = dark(fr); HD.draw(fr, t, T_E2 + 0.1)
+    return fr
+HF0 = lowtxt(["ХИРУРГ О ТОМ,", "*ЧТО БЫЛО ДАЛЬШЕ*"], 84)
 HF = lowtxt(["СПУСТЯ НЕСКОЛЬКО МЕСЯЦЕВ", "*ИМПЛАНТ УСТАНОВИЛИ*", "*ПОВТОРНО*"], 74)
 def s_f(t):
     u = t - T_F
-    if t < T_F2: fr = clip("3327", src_at("F", max(t, vstart("F"))), punch(t, T_F, 0.1), 700); chip(fr, "ХИРУРГ", LX, 262, eo(u / 0.25))
+    if t < T_F2:
+        z = punch(t, T_F, 0.1) * punch(t, T_TURN, 0.08) * lerp(1.0, 1.06, eo((t - T_TURN) / 2.5) if t >= T_TURN else 0)
+        fr = clip("3327", src_at("F", max(t, vstart("F"))), z, 700); chip(fr, "ХИРУРГ АННА ТВАУРИ", LX, 262, eo(u / 0.25))
+        if t >= T_TURN: fr = flash(fr, t - T_TURN)
     else:
-        v = t - T_F2; fr = zoomc(fit("2158"), lerp(1.12, 1.0, eo(v / 1.2)), 540, 760); chip(fr, "ПОСЛЕ ПОВТОРНОЙ ОПЕРАЦИИ", LX, 262, eo(v / 0.3))
-    fr = dark(fr); HF.draw(fr, t, T_F + 0.15); return fr
+        v = t - T_F2; fr = zoomc(fit("2158"), lerp(1.12, 1.0, eo(v / 1.2)), 540, 760)
+    fr = dark(fr)
+    if t < T_TURN: HF0.draw(fr, t, T_F + 0.15)
+    else: HF.draw(fr, t, T_TURN + 0.05)
+    return fr
 CAPK = Track(["А вот наш результат", "после всех этапов"], 44, W // 2, 0, 500, WHITE, center=True)
+COLL = ("2147", "2148", "2149")                                         # her own before/after collages: after on top, before below
 def s_k(t):
-    u = t - T_K; k = min(2, int(u / KD)); t0 = T_K + k * KD; a, b = STACK[k]
-    fr = np.zeros((H, W, 3), np.float32)
-    for j, (n, lab, cy) in enumerate(((a, "ПОСЛЕ", 420), (b, "ДО", 1070))):
-        p = eo(0.3 + 0.7 * (t - t0 - j * 0.15) / 0.3) if t >= t0 + j * 0.15 else 0
-        if p <= 0: continue
-        im = body_row(n); dx = int((1 - p) * (-140 if j == 0 else 140))
-        reg = fr[j * RH:(j + 1) * RH]; reg[:] = reg * (1 - p) + (np.roll(im, dx, 1) if dx else im) * p
-        chip(fr, lab, 40, cy, p)
-    CAPK.y = 935; CAPK.draw(fr, t, T_K + 0.2); return fr
-HG = lowtxt(["А ВОТ НАШ РЕЗУЛЬТАТ", "*ПОСЛЕ ВСЕХ ЭТАПОВ*"], 84)
-def s_g(t):
-    u = t - T_G; fr = dark(clip("2327", 1.0 + u, lerp(1.0, 1.06, eo(u / 2.6)), 900)); chip(fr, "РЕЗУЛЬТАТ", LX, 262, eo(u / 0.3))
-    HG.draw(fr, t, T_G + 0.1); return fr
+    u = t - T_K; k = min(2, int(u / KD)); v = u - k * KD
+    fr = zoomc(photo(COLL[k]), lerp(1.0, 1.04, eo(v / KD)) * punch(t, T_K + k * KD, 0.05), 540, 960)
+    if k > 0 and v < 0.35:                                             # slide the next one in
+        old = zoomc(photo(COLL[k - 1]), 1.04, 540, 960); dx = int(W * eio(v / 0.35)); fr = np.concatenate([old[:, dx:], fr[:, :dx]], 1) if dx < W else fr
+    fr = np.array(fr, np.float32); CAPK.y = 900; CAPK.draw(fr, t, T_K + 0.2); return fr
 HH = lowtxt(["РАНЬШЕ Я БЫ НИ ЗА ЧТО", "*НЕ НАДЕЛА ТАКОЕ ПЛАТЬЕ*"], 84)
+H1 = 2.3
 def s_h(t):
-    u = t - T_H; fr = dark(clip("2355", 12.6 + u, lerp(1.0, 1.05, eo(u / 7.0)), 900)); HH.draw(fr, t, T_H + 0.4); return fr
+    u = t - T_H
+    if u < H1: fr = clip("2327", 1.0 + u, lerp(1.0, 1.06, eo(u / H1)), 900)
+    else: fr = flash(clip("2355", 12.6 + u, lerp(1.0, 1.05, eo((u - H1) / 5.0)), 900), u - H1)
+    fr = dark(fr); HH.draw(fr, t, T_H + 0.3); return fr
 
-SCENES = [(0, s_a), (T_B, s_b), (T_C, s_c), (T_D, s_d), (T_F, s_f), (T_K, s_k), (T_G, s_g), (T_H, s_h)]
-TRANS = {T_B: ("zoom", 0.35), T_C: ("diag", 0.4), T_D: ("zoom", 0.35), T_F: ("iris", 0.6), T_K: ("diag", 0.45), T_G: ("zoom", 0.4), T_H: ("iris", 0.6)}
+SCENES = [(0, s_a), (T_B, s_b), (T_C, s_c), (T_E, s_e), (T_F, s_f), (T_K, s_k), (T_H, s_h)]
+TRANS = {T_B: ("zoom", 0.35), T_C: ("diag", 0.4), T_E: ("zoom", 0.35), T_F: ("diag", 0.45), T_K: ("zoom", 0.45), T_H: ("iris", 0.6)}
 def base(t):
+    if T_F2 <= t < T_F2 + 0.6:                                         # the turn: the after photo opens through an iris
+        return iris(s_f(T_F2 - 0.001), s_f(t), (t - T_F2) / 0.6, 540, 760)
     k = max(i for i, (s0, _) in enumerate(SCENES) if t >= s0); s0, fn = SCENES[k]; kind, d = TRANS.get(s0, ("none", 0))
     if kind != "none" and t < s0 + d:
         p = (t - s0) / d; old = np.asarray(SCENES[k - 1][1](t), np.float32); new = np.asarray(fn(t), np.float32)
@@ -751,7 +767,7 @@ def base(t):
 LOGO_W = logo_alpha(200)
 def render(t):
     fr = np.asarray(base(t), np.float32).copy(); captions(fr, t)
-    if not (T_K <= t < T_G): blend(fr, LOGO_W, W // 2 - LOGO_W.shape[1] // 2, 1578, WHITE, 0.8)
+    if not (T_K <= t < T_H): blend(fr, LOGO_W, W // 2 - LOGO_W.shape[1] // 2, 1578, WHITE, 0.8)
     return fr
 
 # ---------------- sound: the voices, music under them (quieter in the hardest part), the client's sound pack
@@ -759,16 +775,16 @@ SOUNDS = {"whoosh": (0.0, 0.36), "snap": (0.58, 0.72), "clock": (1.30, 3.05), "t
           "card": (3.15, 3.58), "roll": (3.98, 4.56), "ratchet": (5.15, 6.47)}
 def SFX_HOOK(put, U):
     put(U["whoosh"], 0.0, 0.35); put(U["snap"], 0.25, 0.4)
-    for t0 in (2.3, 4.4): put(U["card"], t0 - 0.05, 0.4); put(U["snap"], t0 + 0.05, 0.3)
-    for t0 in (T_B, T_C, T_D, T_K, T_G): put(U["whoosh"], t0 - 0.12, 0.38)
-    for t0 in (T_B + 2.0, T_B + 3.6, T_C + 1.6, T_C + 2.6, T_E): put(U["card"], t0 - 0.05, 0.35)
-    put(U["clock"], T_E + 0.1, 0.45)                                   # the months ticking
-    put(U["ratchet"], T_F - 0.9, 0.45); put(U["whoosh"], T_F - 0.1, 0.45)   # the turn of the story
-    put(U["snap"], T_F2, 0.4); put(U["whoosh"], T_F2 - 0.1, 0.3)
+    for t0 in (A1, A2): put(U["card"], t0 - 0.05, 0.4); put(U["snap"], t0 + 0.05, 0.3)
+    for t0 in (T_B, T_C, T_E, T_F, T_K): put(U["whoosh"], t0 - 0.12, 0.38)
+    for t0 in (T_B + 1.4, T_B + 2.75, T_C + C1, T_E2): put(U["card"], t0 - 0.05, 0.35)
+    put(U["clock"], T_E2 + 0.1, 0.45)                                  # the months ticking
+    put(U["ratchet"], T_TURN - 1.0, 0.4); put(U["snap"], T_TURN, 0.35)  # the turn of the story
+    put(U["whoosh"], T_F2 - 0.1, 0.45); put(U["snap"], T_F2 + 0.05, 0.4)
     for k in range(3): put(U["roll"], T_K + k * KD + 0.02, 0.4)
-    put(U["whoosh"], T_H - 0.1, 0.4)
+    put(U["whoosh"], T_H - 0.1, 0.4); put(U["card"], T_H + H1 - 0.05, 0.3)
 MUSIC = os.path.join(SRC, "music.wav"); M0 = 0.5; G_VO, G_GAP = 0.03, 0.08
-HUSH = (T_D - 0.2, T_F - 0.3, 0.45)                                    # the pause in the story: the music drops further
+HUSH = (T_C + 0.2, T_TURN - 0.3, 0.45)                                    # the pause in the story: the music drops further
 def track(n):
     if not os.path.exists(MUSIC): return np.zeros((n, 2))
     w = wave.open(MUSIC); x = np.frombuffer(w.readframes(w.getnframes()), np.int16).astype(np.float64).reshape(-1, w.getnchannels()) / 32768
@@ -783,7 +799,7 @@ def build_audio(path):
             X[s_] = hp(x_, 90)
         segs = []
         for a, o in parts:
-            sg = X[s_][int(a * SR):int(o * SR)].copy(); fi, fo = int(0.015 * SR), int(0.06 * SR)
+            sg = X[s_][int(a * SR):int(o * SR)].copy(); fi, fo = int(0.015 * SR), int(0.09 * SR)
             sg[:fi] *= np.sin(np.linspace(0, np.pi / 2, fi)) ** 2; sg[-fo:] *= np.cos(np.linspace(0, np.pi / 2, fo)) ** 2; segs += [sg, np.zeros(int(0.25 * SR))]
         sg = np.concatenate(segs[:-1]); rr = np.sqrt(np.mean(sg[:len(sg) // 960 * 960].reshape(-1, 960) ** 2, 1)); g = 1 / (np.sqrt(np.mean(np.sort(rr)[-max(1, len(rr) * 2 // 5):] ** 2)) + 1e-6)
         i = int(t0 * SR); vo[i:i + len(sg)] += (sg * g)[:n - i]; act[max(0, i - int(0.25 * SR)):i + len(sg) + int(0.1 * SR)] = 1
@@ -813,7 +829,7 @@ COVERS = [(["5 МЕСЯЦЕВ Я ХОДИЛА", "*С ОДНОЙ ГРУДЬЮ*"],
 def make_cover(path, k=0):
     fr = np.zeros((H, W, 3), np.float32) + NAVY
     for j, (n, lab) in enumerate(zip(("2155", "2159", "2158"), ("ДО", "ОДНА ГРУДЬ", "ПОСЛЕ"))):
-        fr[150:1110, j * 360:(j + 1) * 360] = fit(n, 360, 960); chip(fr, lab, j * 360 + 16, 172)
+        fr[150:1110, j * 360:(j + 1) * 360] = fit(n, 360, 960)
     fr[150:1110, 359:361] = PINK; fr[150:1110, 719:721] = PINK
     g_ = np.clip((np.arange(H, dtype=np.float32) - 900) / 210, 0, 1)[:, None, None]; fr[:] = fr * (1 - g_) + NAVY * g_
     lines, sub = COVERS[k]; hd = Drop(lines, 92, 70, 1180, maxw=940); hd.draw(fr, 99, 0)
