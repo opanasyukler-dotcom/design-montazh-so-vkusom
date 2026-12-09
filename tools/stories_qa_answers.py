@@ -81,7 +81,6 @@ def answer_overlay(n, q, lead, rest):
     g = grad(False, top - 330, top + 40, 0.86).resize((W * S, H * S))
     sl.im.alpha_composite(g); sl.d = __import__("PIL.ImageDraw", fromlist=["x"]).Draw(sl.im)
     dots(sl, top)
-    sl.text((X + 84, top - 15), f"ВОПРОС {n} / 3", mont(22, 600), POWDER)
     y = top + 40
     box = (X, y, W - X, y + card_h)
     sl.shadow(box, 30, blur=22, a=80)
