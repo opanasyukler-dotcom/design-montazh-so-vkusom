@@ -1,4 +1,4 @@
-"""Stories 9:16 «Ответы на вопросы»: cover + 3 answers, each with the question as a «Ваш вопрос» card.
+"""Stories 9:16 «Ответы на вопросы»: cover + 3 answers, each with the real question-sticker screenshot from the folder.
 
 Backgrounds: C0585 (cover video), C0595 (Q1 video, ping-pong to ~15 s), DSC00923 (Q2 photo), DSC00899 (Q3 photo).
 Text is static, sits on a soft DEEP gradient at the bottom (cover: at the top, above the surgeon's cap),
@@ -18,15 +18,15 @@ from surgeon_style import Slide, mont, POWDER, DEEP, NAVY, INK, WHITE, S  # noqa
 
 W, H, X = 1080, 1920, 78
 QA = [
-    ("Что будет с имплантами, если поставить их до 30 лет и больше не менять?",
+    ("D1F50A74-1416-46EA-A752-C3EEA2C68A40.png",
      "Если с имплантами всё хорошо, нет жалоб и осложнений, менять их только потому, что прошло 10–15 лет, не нужно.",
      "Но импланты не считаются пожизненными. Со временем может потребоваться замена, поэтому важно регулярно "
      "проходить осмотры и рекомендованные обследования."),
-    ("Почему нельзя за раз перенести столько жира, сколько хочется?",
+    ("3ED4DDDC-1B58-4D86-AFB4-64363418A7E2.png",
      "Потому что пересаженному жиру нужно прижиться и получить кровоснабжение.",
      "Если ввести слишком большой объём, часть ткани может не прижиться, повышается риск жирового некроза "
      "и образования уплотнений. Поэтому объём я подбираю индивидуально."),
-    ("Если специально набрать вес перед липофилингом, получится сделать грудь больше?",
+    ("7D5D701B-A4FE-4046-ADEA-5877A29B2B28.png",
      "Необязательно! Даже если жировой ткани станет больше, грудь не сможет принять любой объём за одну операцию.",
      "Кроме того, если после липофилинга вы похудеете, часть полученного объёма может уйти вместе с весом. "
      "Поэтому специально набирать килограммы без рекомендации хирурга я не советую."),
@@ -55,11 +55,26 @@ def dots(sl, y):
         cx = X + 6 + i * 24; sl.d.ellipse(((cx - 6) * S, (y - 6) * S, (cx + 6) * S, (y + 6) * S), fill=POWDER + (255,))
 
 
+def sticker(path):
+    """Real «Задайте мне вопрос» screenshot: cut the card out of the ragged cut-out and give it clean round corners."""
+    im = Image.open(path).convert("RGBA"); a = np.asarray(im)[..., 3] > 200
+    ys = np.where(a.mean(1) > 0.3)[0]; y0, y1 = ys[0], ys[-1]
+    mid = np.where(a[(y0 + y1) // 2])[0]
+    runs = np.split(mid, np.where(np.diff(mid) > 1)[0] + 1); run = max(runs, key=len)
+    x0, x1 = run[0] + 4, run[-1] - 4; y0, y1 = y0 + 2, y1 - 2
+    card = im.crop((x0, y0, x1 + 1, y1 + 1))
+    w = W - 2 * X; h = round(card.height * w / card.width)
+    card = card.resize((w * S, h * S), Image.LANCZOS)
+    m = Image.new("L", card.size, 0)
+    __import__("PIL.ImageDraw", fromlist=["x"]).Draw(m).rounded_rectangle((0, 0, card.width - 1, card.height - 1), 30 * S, fill=255)
+    card.putalpha(m)
+    return card, h
+
+
 def answer_overlay(n, q, lead, rest):
-    fq, fl, fr = mont(36, 650), mont(33, 600), mont(30, 300)
-    qrows = wrap(q, fq, W - 2 * X - 80)
+    fl, fr = mont(33, 600), mont(30, 300)
+    card, card_h = sticker(os.path.join(SRC, q))
     lrows, rrows = wrap(lead, fl, W - 2 * X), wrap(rest, fr, W - 2 * X)
-    card_h = 74 + 28 + len(qrows) * 36 * 1.22 + 30
     ans_h = len(lrows) * 33 * 1.28 + 16 + len(rrows) * 30 * 1.32
     top = 1840 - (40 + card_h + 44 + ans_h)
     sl = Slide(W, H, Image.new("RGBA", (W * S, H * S), (0, 0, 0, 0)))
@@ -69,14 +84,8 @@ def answer_overlay(n, q, lead, rest):
     sl.text((X + 84, top - 15), f"ВОПРОС {n} / 3", mont(22, 600), POWDER)
     y = top + 40
     box = (X, y, W - X, y + card_h)
-    sl.shadow(box, 34, blur=22, a=80)
-    sl.rrect(box, 34, WHITE, a=250)
-    sl.rrect((X, y, W - X, y + 74), 34, NAVY)
-    sl.d.rectangle((X * S, (y + 40) * S, (W - X) * S, (y + 74) * S), fill=NAVY + (255,))
-    sl.text((W / 2, y + 37), "ВАШ ВОПРОС", mont(24, 700), POWDER, anchor="mm", spacing=4)
-    yy = y + 74 + 28
-    for r in qrows:
-        sl.text((W / 2, yy), r, fq, INK, anchor="ma"); yy += 36 * 1.22
+    sl.shadow(box, 30, blur=22, a=80)
+    sl.im.alpha_composite(card, (X * S, int(y * S)))
     y = y + card_h + 44
     for r in lrows: sl.text((X, y), r, fl, WHITE); y += 33 * 1.28
     y += 16
