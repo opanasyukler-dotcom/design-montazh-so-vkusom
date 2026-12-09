@@ -705,8 +705,9 @@ def SFX_HOOK(put, U):
     for k in range(3): s0 = T_C + k * CD; put(U["whoosh" if k == 0 else "card"], s0 - 0.08, 0.4); put(U["roll"], s0 + 0.05, 0.4)
     put(U["whoosh"], T_F - 0.1, 0.4); put(U["snap"], T_F + 1.0, 0.4)
 MUSIC = os.path.join(SRC, "music.wav"); M0 = 0.5; G_VO, G_GAP = 0.022, 0.075
+USE_MUSIC = False                                     # the client asked: no music, the sound pack only
 def track(n):
-    if not os.path.exists(MUSIC): return np.zeros((n, 2))
+    if not USE_MUSIC or not os.path.exists(MUSIC): return np.zeros((n, 2))
     w = wave.open(MUSIC); x = np.frombuffer(w.readframes(w.getnframes()), np.int16).astype(np.float64).reshape(-1, w.getnchannels()) / 32768
     if x.shape[1] == 1: x = np.repeat(x, 2, 1)
     if w.getframerate() != SR: x = np.stack([np.interp(np.arange(int(len(x) * SR / w.getframerate())) * w.getframerate() / SR, np.arange(len(x)), x[:, c]) for c in range(2)], 1)
