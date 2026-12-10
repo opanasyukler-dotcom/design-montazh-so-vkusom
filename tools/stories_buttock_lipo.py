@@ -251,13 +251,21 @@ NOTCH = {"IMG_0732": (1200, 940), "IMG_3133": (1100, 730)}
 
 def prepared(name, cut=True):
     from anonymize_clip import blur_head, put_sticker
-    bgr = photo(name)[..., ::-1].copy()
-    if name in HEADS: blur_head(bgr, *HEADS[name])
+    orig = photo(name)
+    bgr = orig[..., ::-1].copy()
+    if name in HEADS:
+        for _ in range(2): blur_head(bgr, *HEADS[name])      # photos are sharp: two passes
     for cx, cy, d in NIPPLES.get(name, []): put_sticker(bgr, cx, cy, d, {}, STICKER)
     img = bgr[..., ::-1].copy()
     if cut:
-        a = cv2.GaussianBlur(body_mask(img).astype(np.float32), (0, 0), 2)[..., None]
-        img = (img * a).astype(np.uint8)
+        m = body_mask(orig).astype(np.float32)          # mask from the un-blurred photo, so the head is kept
+        a = cv2.GaussianBlur(m, (0, 0), 2)
+        if name in HEADS:                                # head outline smeared too
+            cx, cy, rx, ry = HEADS[name]
+            w = np.zeros(m.shape, np.float32); cv2.ellipse(w, (cx, cy), (rx, ry), 0, 0, 360, 1, -1)
+            w = cv2.GaussianBlur(w, (0, 0), rx * 0.15)
+            a = a * (1 - w) + cv2.GaussianBlur(m, (0, 0), 28) * w
+        img = (img * a[..., None]).astype(np.uint8)
     return img
 
 
@@ -291,7 +299,7 @@ def zone_marks(sl, M, ox, oy, items):
         tw = f.getlength(lab) / S
         lx = a0[0] + ux * 14 - (tw if dx < 0 else 0) if dx else a0[0] - tw / 2
         ly = a0[1] + uy * 14
-        lx = min(max(lx, 14), W - 14 - tw)
+        lx = min(max(lx, X), W - X - tw)
         if dx:                           # label pushed back from the screen edge: keep a 14 px gap, arrow at least 44 px
             gx = lx - 14 if dx > 0 else lx + tw + 14
             if (gx - a0[0]) * dx < 0:
@@ -325,7 +333,7 @@ def before_slide(n, name, neck_y, title, texts, neck_fade=0):
     M = np.float32([[k, 0, W / 2 - k * nx], [0, k, neck_y - k * ny]])
     im = place(prepared(name), M, W, H).convert("RGBA")
     th = sum(para_h(t, 30, THIN) + 14 for t in texts)
-    im.alpha_composite(veil(0, H - th - 220, 0, 0.75, H - th - 30))
+    im.alpha_composite(veil(330 if title else 0, H - th - 220, 0.7, 0.75, H - th - 30))
     if neck_fade:                      # soft black fade over the cut-out neck
         ys = np.arange(H, dtype=np.float32)
         a = np.clip((neck_y + neck_fade - ys) / neck_fade, 0, 1) ** 1.3
@@ -341,7 +349,7 @@ def before_slide(n, name, neck_y, title, texts, neck_fade=0):
 
 
 def st2():
-    before_slide(2, "IMG_0716", 300, "А ВОТ НАШЕ ДО", neck_fade=150, texts=
+    before_slide(2, "IMG_0716", 300, "А ВОТ НАШЕ ДО", texts=
                  ["У моей пациентки были выраженные впадины в области ягодиц, не хватало округлости и объёма в отдельных зонах."])
 
 
@@ -378,14 +386,19 @@ def collage_img(top_im, bot_im):
 
 def collage_story(n, im, title, text):
     """text sits on the seam between ПОСЛЕ and ДО (as in the reference), centred, soft shadow, no plate"""
-    sl = Slide(W, H, im.convert("RGBA").resize((W * S, H * S), Image.LANCZOS))
-    fh, fp = mont(50, BOLD), mont(32, THIN)
-    rows = ([(r, fh, 50) for r in wrap(title, fh, W - 2 * X)] if title else []) + [(r, fp, 32) for r in wrap(text, fp, W - 2 * X)]
+    fh, fp = mont(50, BOLD), mont(32, THIN); tw = W - 2 * 110
+    rows = ([(r, fh, 50) for r in wrap(title, fh, tw)] if title else []) + [(r, fp, 32) for r in wrap(text, fp, tw)]
     hgt = sum(sz * 1.3 for _, _, sz in rows) + (14 if title else 0)
+    # light dark band under the text on the seam, soft edges
+    ys = np.arange(H, dtype=np.float32); half = hgt / 2 + 40
+    a = np.clip(1 - (np.abs(ys - HALF) - half) / 110, 0, 1) ** 1.3 * 0.6
+    v = np.zeros((H, W, 4), np.uint8); v[..., :3] = DEEP; v[..., 3] = (a * 255)[:, None]
+    im = im.convert("RGBA"); im.alpha_composite(Image.fromarray(v, "RGBA"))
+    sl = Slide(W, H, im.resize((W * S, H * S), Image.LANCZOS))
     y = HALF - hgt / 2
     for i, (r, f, sz) in enumerate(rows):
         glow_text(sl, (W / 2, y + sz * 0.65), r, f, anchor="mm", blur=14, a=230)
-        y += sz * 1.3 + (14 if title and i == len(wrap(title, fh, W - 2 * X)) - 1 else 0)
+        y += sz * 1.3 + (14 if title and i == len(wrap(title, fh, tw)) - 1 else 0)
     static_story(n, done(sl))
 
 
