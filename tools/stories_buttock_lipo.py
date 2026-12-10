@@ -52,6 +52,11 @@ def cleaned(key):
     a, b, objs = CLEAN[key]
     out = os.path.join(TMP, f"clean_{key}.mp4")
     if os.path.exists(out): return out
+    anon = os.path.join(SRC, "px", "IMG_0900_anon.mp4")     # made by full_videos_buttock.py --anon (flow-tracked stickers)
+    if os.path.exists(anon):
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", f"{a}", "-i", anon, "-t", f"{b - a}", "-c:v", "libx264", "-crf", "14",
+                        "-preset", "fast", "-c:a", "aac", "-b:a", "192k", out], check=True)
+        return out
     o = []
     for kind, keys in objs:
         if not keys: continue
