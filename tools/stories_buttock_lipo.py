@@ -3,7 +3,7 @@
 1, 6, 7 — the first-dressing video IMG_0900 (surgeon's and patient's own voices kept, cut in pauses, subtitles);
 2, 3 — ДО front / back with short arrows on the problem zones; 4, 5 — ДО/ПОСЛЕ collages (back, profile), one per slide.
 Patient's whole head blurred down to the neck (strong, feathered), bare nipples covered with the brand sticker (nipple + areola).
-Look of the earlier stories: three powder dots, Montserrat bold/light, static text, light DEEP gradients.
+Look of the earlier stories: three powder dots, Montserrat bold/light, static text, light black gradients.
 
 usage: python3 stories_buttock_lipo.py SRC_DIR OUT_DIR [story numbers: 1 2 3 4(=4+5) 6 7]
 SRC_DIR holds px/IMG_0900.mp4 (1080x1920 30 fps proxy of IMG_0900.mov) and jpg/IMG_xxxx.jpg (HEIC converted).
@@ -114,7 +114,7 @@ def veil(top_end, bot_start, top_a=0.8, bot_a=0.85, bot_full=None):
     bf = bot_full or (bot_start + 300)
     bot = np.clip((ys - bot_start) / (bf - bot_start), 0, 1) ** 1.1 * bot_a
     a = np.maximum(top, bot)
-    v = np.zeros((H, W, 4), np.uint8); v[..., :3] = DEEP; v[..., 3] = (a * 255)[:, None]
+    v = np.zeros((H, W, 4), np.uint8); v[..., :3] = 0; v[..., 3] = (a * 255)[:, None]
     return Image.fromarray(v, "RGBA")
 
 
@@ -308,7 +308,7 @@ def zone_marks(sl, M, ox, oy, items):
         # soft shadow under the thin letters, no outline
         sh = Image.new("L", (W * S, H * S), 0); ImageDraw.Draw(sh).text((lx * S, ly * S), lab, font=f, fill=200, anchor="lm")
         sh = sh.filter(__import__("PIL.ImageFilter", fromlist=["x"]).GaussianBlur(10))
-        dark = Image.new("RGBA", sh.size, DEEP + (0,)); dark.putalpha(sh)
+        dark = Image.new("RGBA", sh.size, (0, 0, 0, 0)); dark.putalpha(sh)
         sl.im.alpha_composite(dark); sl.d = ImageDraw.Draw(sl.im)
         sl.text((lx, ly), lab, f, WHITE, anchor="lm")
 
@@ -392,7 +392,7 @@ def collage_story(n, im, title, text):
     # light dark band under the text on the seam, soft edges
     ys = np.arange(H, dtype=np.float32); half = hgt / 2 + 40
     a = np.clip(1 - (np.abs(ys - HALF) - half) / 110, 0, 1) ** 1.3 * 0.6
-    v = np.zeros((H, W, 4), np.uint8); v[..., :3] = DEEP; v[..., 3] = (a * 255)[:, None]
+    v = np.zeros((H, W, 4), np.uint8); v[..., :3] = 0; v[..., 3] = (a * 255)[:, None]
     im = im.convert("RGBA"); im.alpha_composite(Image.fromarray(v, "RGBA"))
     sl = Slide(W, H, im.resize((W * S, H * S), Image.LANCZOS))
     y = HALF - hgt / 2
