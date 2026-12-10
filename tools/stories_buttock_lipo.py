@@ -239,7 +239,7 @@ def photo(name):
 
 # hand-marked (photo px). Heads: centre + radii of the whole head down to the neck; nipples: bare ones only
 HEADS = {"IMG_0716": (1060, 220, 380, 420), "IMG_0732": (1110, 300, 470, 470), "IMG_3133": (930, 260, 450, 400)}
-NIPPLES = {"IMG_0732": [(1640, 1380, 120)], "IMG_3133": [(1480, 1048, 110)]}
+NIPPLES = {}   # the profile photos already have real stickers on
 # back pair: tops of the shoulders from the body mask (first body row at neck-centre ± 0.17 x neck->knee).
 # Studio rule: shoulder line level and at the same height. The scale comes from neck -> knee (narrowest neck row ->
 # knee row), because after liposuction of the arms and back her shoulders are genuinely ~11 % narrower: equal
