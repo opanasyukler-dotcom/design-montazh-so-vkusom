@@ -137,8 +137,12 @@ def subtitle_png(who, text, y_bottom):
 
 
 # ------------------------------------------------------------------ video stories
+NOTEXT = os.environ.get("NOTEXT") == "1"
+
+
 def render_video(n, parts, base_png, subs, sub_bottom):
-    """parts: CLEAN keys (concatenated, 0.06 s audio cross-fade at each joint); subs: (t0, t1, who, text) in story seconds"""
+    """NOTEXT=1: no headline / bottom text, only a light black veil under the subtitles -> NN_notext.mp4
+    parts: CLEAN keys (concatenated, 0.06 s audio cross-fade at each joint); subs: (t0, t1, who, text) in story seconds"""
     clips = [cleaned(k) for k in parts]
     durs = [CLEAN[k][1] - CLEAN[k][0] for k in parts]
     total = sum(durs)
@@ -150,9 +154,12 @@ def render_video(n, parts, base_png, subs, sub_bottom):
     wav = os.path.join(TMP, f"a{n}.m4a")
     subprocess.run(["ffmpeg", "-v", "error", "-y"] + sum((["-i", c] for c in clips), []) + ["-filter_complex", fc, "-map", "[a]",
                     "-c:a", "aac", "-b:a", "192k", wav], check=True)
+    if NOTEXT:
+        base_png = veil(0, 1250, 0, 0.75, 1750); sub_bottom = 1700
     base = np.asarray(base_png).astype(np.float32) / 255
     subimgs = [(a, b, subtitle_png(w, t, sub_bottom)) for a, b, w, t in subs]
-    out = os.path.join(OUT, f"{n:02d}.mp4")
+    sfx = "_notext" if NOTEXT else ""
+    out = os.path.join(OUT, f"{n:02d}{sfx}.mp4")
     p = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
                           "-i", wav, "-map", "0:v", "-map", "1:a", "-c:v", "libx264", "-crf", "17", "-preset", "medium", "-pix_fmt", "yuv420p",
                           "-c:a", "copy", "-shortest", "-movflags", "+faststart", out], stdin=subprocess.PIPE)
@@ -172,7 +179,7 @@ def render_video(n, parts, base_png, subs, sub_bottom):
                     k = min(1.0, (t - a) / 0.15, (b - t) / 0.15)
                     al = im[..., 3:] * k; fr = fr * (1 - al) + im[..., :3] * al
             p.stdin.write((fr * 255).astype(np.uint8).tobytes()); fi += 1
-            if j == nfr // 2 and c == clips[0]: Image.fromarray((fr * 255).astype(np.uint8)).save(os.path.join(OUT, f"{n:02d}_frame.jpg"), quality=92)
+            if j == nfr // 2 and c == clips[0]: Image.fromarray((fr * 255).astype(np.uint8)).save(os.path.join(OUT, f"{n:02d}{sfx}_frame.jpg"), quality=92)
         r.stdout.close(); r.wait()
     p.stdin.close(); p.wait()
     print("done", n, round(total, 2), flush=True)
