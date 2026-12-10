@@ -245,7 +245,6 @@ NIPPLES = {"IMG_0732": [(1640, 1380, 120)], "IMG_3133": [(1480, 1048, 110)]}
 # knee row), because after liposuction of the arms and back her shoulders are genuinely ~11 % narrower: equal
 # shoulder width would blow the ПОСЛЕ body up.
 SHOULDERS = {"IMG_0740": ((639, 703), (1615, 694)), "IMG_3134": ((638, 479), (1556, 445))}
-NECK_KNEE = {"IMG_0740": 500 - 3375, "IMG_3134": 300 - 3000}
 # profile pair: jugular notch (front base of the neck); scale = the back pair's scale of the same session
 NOTCH = {"IMG_0732": (1200, 940), "IMG_3133": (1100, 730)}
 
@@ -289,11 +288,15 @@ def zone_marks(sl, M, ox, oy, items):
         tx, ty = M[0, 0] * x + M[0, 2] + ox, M[1, 1] * y + M[1, 2] + oy
         n = math.hypot(dx, dy * 0.6); ux, uy = dx / n, dy * 0.6 / n
         a0 = (tx + ux * 64, ty + uy * 64); a1 = (tx + ux * 10, ty + uy * 10)      # short arrow, ends just before the zone
-        sl.poly([a0, a1], WHITE, w=2.4); sl.head([a0, a1], WHITE, w=2.4, size=13, filled=True)
         tw = f.getlength(lab) / S
         lx = a0[0] + ux * 14 - (tw if dx < 0 else 0) if dx else a0[0] - tw / 2
         ly = a0[1] + uy * 14
         lx = min(max(lx, 14), W - 14 - tw)
+        if dx:                           # label pushed back from the screen edge: keep a 14 px gap, arrow at least 44 px
+            gx = lx - 14 if dx > 0 else lx + tw + 14
+            if (gx - a0[0]) * dx < 0:
+                a0 = (gx, a0[1]); a1 = (a0[0] - ux * 44, a1[1])
+        sl.poly([a0, a1], WHITE, w=2.4); sl.head([a0, a1], WHITE, w=2.4, size=13, filled=True)
         # soft shadow under the thin letters, no outline
         sh = Image.new("L", (W * S, H * S), 0); ImageDraw.Draw(sh).text((lx * S, ly * S), lab, font=f, fill=200, anchor="lm")
         sh = sh.filter(__import__("PIL.ImageFilter", fromlist=["x"]).GaussianBlur(10))
@@ -302,20 +305,34 @@ def zone_marks(sl, M, ox, oy, items):
         sl.text((lx, ly), lab, f, WHITE, anchor="lm")
 
 
-def before_slide(n, name, cx_src, k, top, y_src, title, texts):
-    ph_h = H - top
-    img = prepared(name, cut=False)
-    M = np.float32([[k, 0, W / 2 - k * cx_src], [0, k, -k * y_src]])
-    ph = np.asarray(place(img, M, W, ph_h)).astype(np.float32)
-    base = np.zeros((H, W, 3), np.float32); base[:] = DEEP; base[top:] = ph
-    ys = np.arange(H, dtype=np.float32)
-    fade_top = np.clip((ys - top) / 120, 0, 1)                      # photo melts into the navy header
-    base = base * fade_top[:, None, None] + np.float32(DEEP) * (1 - fade_top[:, None, None])
-    im = Image.fromarray(base.astype(np.uint8)).convert("RGBA")
+# neck (narrowest row of the body mask) and knee rows, photo px — the body is always shown neck -> knees
+NECK = {"IMG_0716": (1081, 554), "IMG_0740": (1127, 493), "IMG_3134": (1096, 305)}
+KNEE = {"IMG_0716": 3380, "IMG_0740": 3400, "IMG_3134": 3000}
+
+
+def glow_text(sl, xy, text, f, anchor="la", blur=12, a=190):
+    sh = Image.new("L", (W * S, H * S), 0); ImageDraw.Draw(sh).text((xy[0] * S, xy[1] * S), text, font=f, fill=a, anchor=anchor)
+    sh = sh.filter(__import__("PIL.ImageFilter", fromlist=["x"]).GaussianBlur(blur))
+    dark = Image.new("RGBA", sh.size, (0, 0, 0, 0)); dark.putalpha(sh)
+    sl.im.alpha_composite(dark); sl.d = ImageDraw.Draw(sl.im)
+    sl.text(xy, text, f, WHITE, anchor=anchor)
+
+
+def before_slide(n, name, neck_y, title, texts, neck_fade=0):
+    """black background, the body fills the screen from the neck (neck_y) to the knees (y 1880)"""
+    (nx, ny), ky = NECK[name], KNEE[name]
+    k = (1880 - neck_y) / (ky - ny)
+    M = np.float32([[k, 0, W / 2 - k * nx], [0, k, neck_y - k * ny]])
+    im = place(prepared(name), M, W, H).convert("RGBA")
     th = sum(para_h(t, 30, THIN) + 14 for t in texts)
-    im.alpha_composite(veil(0, H - th - 260, 0, 0.9, H - th - 40))
+    im.alpha_composite(veil(0, H - th - 220, 0, 0.75, H - th - 30))
+    if neck_fade:                      # soft black fade over the cut-out neck
+        ys = np.arange(H, dtype=np.float32)
+        a = np.clip((neck_y + neck_fade - ys) / neck_fade, 0, 1) ** 1.3
+        v = np.zeros((H, W, 4), np.uint8); v[..., 3] = (a * 255)[:, None]
+        im.alpha_composite(Image.fromarray(v, "RGBA"))
     sl = Slide(W, H, im.resize((W * S, H * S), Image.LANCZOS))
-    zone_marks(sl, M, 0, top, ZONES[name])
+    zone_marks(sl, M, 0, 0, ZONES[name])
     if title: headline(sl, title, y=130, size=64)
     else: dots(sl, 110)
     y = H - 60 - th
@@ -324,49 +341,51 @@ def before_slide(n, name, cx_src, k, top, y_src, title, texts):
 
 
 def st2():
-    before_slide(2, "IMG_0716", 1134, 0.476, 230, 460, "А ВОТ НАШЕ ДО",
+    before_slide(2, "IMG_0716", 300, "А ВОТ НАШЕ ДО", neck_fade=150, texts=
                  ["У моей пациентки были выраженные впадины в области ягодиц, не хватало округлости и объёма в отдельных зонах."])
 
 
 def st3():
-    before_slide(3, "IMG_0740", 1134, 0.476, 150, 420, None,
+    before_slide(3, "IMG_0740", 190, None,
                  ["Также имелись локальные жировые отложения в области спины, боков, рук и «ушек» на бёдрах.",
                   "Хотелось сделать переход от талии к ягодицам более плавным, а сами ягодицы округлее."])
 
 
 # ---- ДО/ПОСЛЕ collages as always: ПОСЛЕ on top, ДО below, 960 px each, black background, shoulders aligned
-HALF, BODY, SH_Y = 960, 870, 150      # neck -> knee = 870 px in the collage
+HALF, NECK_Y, KNEE_Y = 960, 25, 935      # every half: neck at the top, knees at the bottom
 
 
 def half_back(name):
-    (x1, y1), (x2, y2) = SHOULDERS[name]
-    ang = math.degrees(math.atan2(y2 - y1, x2 - x1)); k = BODY / abs(NECK_KNEE[name])
+    (x1, y1), (x2, y2) = SHOULDERS[name]; (nx, ny), ky = NECK[name], KNEE[name]
+    ang = math.degrees(math.atan2(y2 - y1, x2 - x1)); k = (KNEE_Y - NECK_Y) / (ky - ny)
     cx, cy = (x1 + x2) / 2, (y1 + y2) / 2
-    M = cv2.getRotationMatrix2D((float(cx), float(cy)), float(ang), float(k)); M[0, 2] += W / 2 - cx; M[1, 2] += SH_Y - cy
+    M = cv2.getRotationMatrix2D((float(cx), float(cy)), float(ang), float(k))
+    M[0, 2] += W / 2 - cx
+    M[1, 2] += NECK_Y - (M[1, 0] * nx + M[1, 1] * ny + M[1, 2])        # shoulders level, neck row on top
     return place(prepared(name), M, W, HALF), k
 
 
-def half_profile(name, k, ax=560):
+def half_profile(name, k, ax=560, ay=90):
     x, y = NOTCH[name]
-    M = np.float32([[k, 0, ax - k * x], [0, k, SH_Y + 30 - k * y]])
+    M = np.float32([[k, 0, ax - k * x], [0, k, ay - k * y]])
     return place(prepared(name), M, W, HALF)
 
 
 def collage_img(top_im, bot_im):
     fr = np.concatenate([np.asarray(top_im), np.asarray(bot_im)], 0).astype(np.float32)
-    y = np.arange(H, dtype=np.float32)[:, None, None] % HALF
-    fr *= np.clip(y / 40, 0, 1) * np.clip((HALF - y) / 40, 0, 1)        # soft cut at the chin / at the knees
     return Image.fromarray(np.clip(fr, 0, 255).astype(np.uint8))
 
 
-def collage_story(n, im, title, texts):
-    th = sum(para_h(t, 28, w_) + 10 for t, w_ in texts)
-    v = veil(240 if title else 0, H - th - 200, 0.85 if title else 0, 0.9, H - th - 30)
-    im = im.convert("RGBA"); im.alpha_composite(v)
-    sl = Slide(W, H, im.resize((W * S, H * S), Image.LANCZOS))
-    if title: headline(sl, title, y=100, size=60)
-    y = H - 50 - th
-    for t, w_ in texts: y = para(sl, y, t, 28, w_) + 10
+def collage_story(n, im, title, text):
+    """text sits on the seam between ПОСЛЕ and ДО (as in the reference), centred, soft shadow, no plate"""
+    sl = Slide(W, H, im.convert("RGBA").resize((W * S, H * S), Image.LANCZOS))
+    fh, fp = mont(50, BOLD), mont(32, THIN)
+    rows = ([(r, fh, 50) for r in wrap(title, fh, W - 2 * X)] if title else []) + [(r, fp, 32) for r in wrap(text, fp, W - 2 * X)]
+    hgt = sum(sz * 1.3 for _, _, sz in rows) + (14 if title else 0)
+    y = HALF - hgt / 2
+    for i, (r, f, sz) in enumerate(rows):
+        glow_text(sl, (W / 2, y + sz * 0.65), r, f, anchor="mm", blur=14, a=230)
+        y += sz * 1.3 + (14 if title and i == len(wrap(title, fh, W - 2 * X)) - 1 else 0)
     static_story(n, done(sl))
 
 
@@ -375,9 +394,9 @@ def st_collages():
     back = collage_img(after_b, before_b); back.save(os.path.join(OUT, "collage_back.jpg"), quality=94)
     side = collage_img(half_profile("IMG_3133", k_a), half_profile("IMG_0732", k_b)); side.save(os.path.join(OUT, "collage_profile.jpg"), quality=94)
     collage_story(4, back, "А ВОТ НАШЕ ПОСЛЕ",
-                  [("Выполнили липосакцию спины, боков, рук и области «галифе». Полученную жировую ткань использовали для липофилинга ягодиц.", THIN)])
+                  "Выполнили липосакцию спины, боков, рук и области «галифе». Полученную жировую ткань использовали для липофилинга ягодиц.")
     collage_story(5, side, None,
-                  [("В результате добавили объём в зонах впадин, сформировали более округлый контур ягодиц и подчеркнули переход от талии к бёдрам.", THIN)])
+                  "В результате добавили объём в зонах впадин, сформировали более округлый контур ягодиц и подчеркнули переход от талии к бёдрам.")
 
 
 if __name__ == "__main__":
