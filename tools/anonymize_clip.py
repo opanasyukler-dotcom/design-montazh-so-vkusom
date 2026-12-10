@@ -5,7 +5,7 @@ frame with OpenCV's CSRT tracker; when the tracker loses an object its last box 
 For a seated talking-head shot, kind 'face_auto' uses the Haar face detector on every frame (smoothed).
 
 usage (from python): clean(src, start, end, objects, out, sticker_png)
-objects: list of (kind, cx, cy, w, h) with kind in face | face_auto | face_keys | face_static | nipple | nipple_keys | nipple_blue | blue_all | groin
+objects: list of (kind, cx, cy, w, h) with kind in face | face_auto | face_keys | face_keys_vis | face_static | nipple | nipple_keys | nipple_blue | blue_all | groin
 (nipple_blue follows the dark-blue stickers the patient already wears, found by colour on every frame)
 """
 import subprocess
@@ -50,9 +50,18 @@ def blur_ellipse(fr, cx, cy, rx, ry, k=0.08, pixel=False):
 
 
 def clean(src, a, b, objects, out, sticker):
-    cap = cv2.VideoCapture(src); cap.set(cv2.CAP_PROP_POS_MSEC, a * 1000)
-    fps = cap.get(cv2.CAP_PROP_FPS) or 30
-    ok, fr = cap.read(); h, w = fr.shape[:2]
+    # frame-accurate read through ffmpeg (OpenCV's seek can land a few frames late on long-GOP files)
+    pr = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height,r_frame_rate",
+                         "-of", "csv=p=0", src], capture_output=True, text=True).stdout.strip().split("\n")[0].split(",")
+    w, h = int(pr[0]), int(pr[1]); num, den = pr[2].split("/"); fps = float(num) / float(den)
+    rd = subprocess.Popen(["ffmpeg", "-v", "error", "-ss", f"{a}", "-i", src, "-t", f"{b - a}", "-f", "rawvideo", "-pix_fmt", "bgr24", "-"],
+                          stdout=subprocess.PIPE)
+
+    def read():
+        buf = rd.stdout.read(w * h * 3)
+        if len(buf) < w * h * 3: return False, None
+        return True, np.frombuffer(buf, np.uint8).reshape(h, w, 3).copy()
+    ok, fr = read()
     wr = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{w}x{h}", "-r", f"{fps}",
                            "-i", "-", "-ss", f"{a}", "-t", f"{b - a}", "-i", src, "-map", "0:v", "-map", "1:a?",
                            "-c:v", "libx264", "-crf", "14", "-preset", "fast", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", out],
@@ -70,7 +79,7 @@ def clean(src, a, b, objects, out, sticker):
         return sorted(c, key=lambda v: -v[0])[:3]
     trackers, boxes = [], []
     for kind, cx, cy, bw, bh in objects:
-        if kind == "face_keys":     # cx = hand-marked face centres (t, x, y), bw x bh = face oval size: smooth, no jumps
+        if kind in ("face_keys", "face_keys_vis"):   # cx = hand-marked face centres (t, x, y), bw x bh = oval size; _vis: only within the keys
             boxes.append([0, 0, int(bw), int(bh)]); trackers.append(None); continue
         if kind == "nipple_keys":   # cx = list of (t from clip start, x, y) keyframes marked by hand, bw = sticker size
             boxes.append([0, 0, int(bw), int(bw)]); trackers.append(None); continue
@@ -82,10 +91,11 @@ def clean(src, a, b, objects, out, sticker):
     while ok and n < int((b - a) * fps):
         for i, (kind, *_s) in enumerate(objects):
             if kind == "face_static": continue           # fixed safety zone over the area the head moves in
-            if kind == "face_keys":
+            if kind in ("face_keys", "face_keys_vis"):
                 keys = objects[i][1]; t = n / fps; fw, fh = objects[i][3], objects[i][4]
                 x_ = np.interp(t, [k[0] for k in keys], [k[1] for k in keys]); y_ = np.interp(t, [k[0] for k in keys], [k[2] for k in keys])
                 boxes[i] = [int(x_ - fw / 2), int(y_ - fh / 2), fw, fh]
+                if kind == "face_keys_vis" and not (keys[0][0] - 0.1 <= t <= keys[-1][0] + 0.1): boxes[i] = None
                 continue
             if kind == "nipple_keys":
                 keys = objects[i][1]; t = n / fps
@@ -133,7 +143,7 @@ def clean(src, a, b, objects, out, sticker):
                 continue
             if boxes[i] is None: continue
             x, y, ww, hh = boxes[i]; cx, cy = x + ww / 2, y + hh / 2
-            if kind == "face_keys":
+            if kind in ("face_keys", "face_keys_vis"):
                 blur_ellipse(fr, cx, cy, ww / 2, hh / 2, pixel=True)
             elif kind == "face_static":
                 blur_ellipse(fr, cx, cy, ww / 2, hh / 2, pixel=True)
@@ -144,6 +154,6 @@ def clean(src, a, b, objects, out, sticker):
             elif kind in ("nipple", "nipple_blue", "nipple_keys"):
                 put_sticker(fr, cx, cy, max(ww, hh) * 1.25, cache, sticker)
         wr.stdin.write(fr.tobytes()); n += 1
-        ok, fr = cap.read()
-    wr.stdin.close(); wr.wait()
+        ok, fr = read()
+    wr.stdin.close(); wr.wait(); rd.stdout.close(); rd.wait()
     return lost
