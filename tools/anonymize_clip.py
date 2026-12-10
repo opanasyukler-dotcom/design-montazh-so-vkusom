@@ -5,7 +5,7 @@ frame with OpenCV's CSRT tracker; when the tracker loses an object its last box 
 For a seated talking-head shot, kind 'face_auto' uses the Haar face detector on every frame (smoothed).
 
 usage (from python): clean(src, start, end, objects, out, sticker_png)
-objects: list of (kind, cx, cy, w, h) with kind in face | face_auto | face_keys | face_keys_vis | face_static | nipple | nipple_keys | nipple_blue | blue_all | groin
+objects: list of (kind, cx, cy, w, h) with kind in face | face_auto | face_keys | face_keys_vis | head_keys_vis | face_static | nipple | nipple_keys | nipple_blue | blue_all | groin
 (nipple_blue follows the dark-blue stickers the patient already wears, found by colour on every frame)
 """
 import subprocess
@@ -34,6 +34,17 @@ def put_sticker(fr, cx, cy, d, cache, path):
     a = s[..., 3:]; rgb = s[..., :3][..., ::-1] * 255          # BGR
     roi = fr[y0c:y1c, x0c:x1c].astype(np.float32)
     fr[y0c:y1c, x0c:x1c] = (roi * (1 - a) + rgb * a).astype(np.uint8)
+
+
+def blur_head(fr, cx, cy, rx, ry):
+    """whole head down to the neck: very strong mosaic+blur, wide feathered edge (no visible border)"""
+    h, w = fr.shape[:2]
+    small = cv2.resize(fr, (max(1, w // 45), max(1, h // 45)), interpolation=cv2.INTER_AREA)
+    b = cv2.GaussianBlur(cv2.resize(small, (w, h), interpolation=cv2.INTER_LINEAR), (0, 0), 22)
+    m = np.zeros((h, w), np.float32)
+    cv2.ellipse(m, (int(cx), int(cy)), (int(rx), int(ry)), 0, 0, 360, 1.0, -1)
+    m = np.clip(cv2.GaussianBlur(m, (0, 0), max(10, rx * 0.22)) * 1.7, 0, 1)[..., None]
+    fr[:] = (fr * (1 - m) + b * m).astype(np.uint8)
 
 
 def blur_ellipse(fr, cx, cy, rx, ry, k=0.08, pixel=False):
@@ -79,7 +90,7 @@ def clean(src, a, b, objects, out, sticker):
         return sorted(c, key=lambda v: -v[0])[:3]
     trackers, boxes = [], []
     for kind, cx, cy, bw, bh in objects:
-        if kind in ("face_keys", "face_keys_vis"):   # cx = hand-marked face centres (t, x, y), bw x bh = oval size; _vis: only within the keys
+        if kind in ("face_keys", "face_keys_vis", "head_keys_vis"):   # cx = hand-marked face centres (t, x, y), bw x bh = oval size; _vis: only within the keys
             boxes.append([0, 0, int(bw), int(bh)]); trackers.append(None); continue
         if kind == "nipple_keys":   # cx = list of (t from clip start, x, y) keyframes marked by hand, bw = sticker size
             boxes.append([0, 0, int(bw), int(bw)]); trackers.append(None); continue
@@ -91,11 +102,11 @@ def clean(src, a, b, objects, out, sticker):
     while ok and n < int((b - a) * fps):
         for i, (kind, *_s) in enumerate(objects):
             if kind == "face_static": continue           # fixed safety zone over the area the head moves in
-            if kind in ("face_keys", "face_keys_vis"):
+            if kind in ("face_keys", "face_keys_vis", "head_keys_vis"):
                 keys = objects[i][1]; t = n / fps; fw, fh = objects[i][3], objects[i][4]
                 x_ = np.interp(t, [k[0] for k in keys], [k[1] for k in keys]); y_ = np.interp(t, [k[0] for k in keys], [k[2] for k in keys])
                 boxes[i] = [int(x_ - fw / 2), int(y_ - fh / 2), fw, fh]
-                if kind == "face_keys_vis" and not (keys[0][0] - 0.1 <= t <= keys[-1][0] + 0.1): boxes[i] = None
+                if kind in ("face_keys_vis", "head_keys_vis") and not (keys[0][0] - 0.1 <= t <= keys[-1][0] + 0.1): boxes[i] = None
                 continue
             if kind == "nipple_keys":
                 keys = objects[i][1]; t = n / fps
@@ -143,7 +154,9 @@ def clean(src, a, b, objects, out, sticker):
                 continue
             if boxes[i] is None: continue
             x, y, ww, hh = boxes[i]; cx, cy = x + ww / 2, y + hh / 2
-            if kind in ("face_keys", "face_keys_vis"):
+            if kind == "head_keys_vis":
+                blur_head(fr, cx, cy, ww / 2, hh / 2)
+            elif kind in ("face_keys", "face_keys_vis"):
                 blur_ellipse(fr, cx, cy, ww / 2, hh / 2, pixel=True)
             elif kind == "face_static":
                 blur_ellipse(fr, cx, cy, ww / 2, hh / 2, pixel=True)

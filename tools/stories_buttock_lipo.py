@@ -1,11 +1,11 @@
 """5 stories 9:16 «Новая попа» (liposuction of back/flanks/arms/saddlebags + lipofilling of the buttocks).
 
-1, 4, 5 — the first-dressing video IMG_0900 (surgeon's and patient's own voices kept, cut in pauses, subtitles);
-2 — ДО photos (back + 3/4) with arrows on the problem zones; 3 — ДО/ПОСЛЕ collages (back + profile).
-Patient's face blurred (hand-keyed oval), bare nipples covered with the brand sticker (nipple + areola only).
+1, 6, 7 — the first-dressing video IMG_0900 (surgeon's and patient's own voices kept, cut in pauses, subtitles);
+2, 3 — ДО front / back with short arrows on the problem zones; 4, 5 — ДО/ПОСЛЕ collages (back, profile), one per slide.
+Patient's whole head blurred down to the neck (strong, feathered), bare nipples covered with the brand sticker (nipple + areola).
 Look of the earlier stories: three powder dots, Montserrat bold/light, static text, light DEEP gradients.
 
-usage: python3 stories_buttock_lipo.py SRC_DIR OUT_DIR [story numbers...]
+usage: python3 stories_buttock_lipo.py SRC_DIR OUT_DIR [story numbers: 1 2 3 4(=4+5) 6 7]
 SRC_DIR holds px/IMG_0900.mp4 (1080x1920 30 fps proxy of IMG_0900.mov) and jpg/IMG_xxxx.jpg (HEIC converted).
 """
 import os, sys, subprocess, math
@@ -37,7 +37,8 @@ NIP_1B = [(37.05, 785, 1112), (37.3, 780, 1135), (37.5, 790, 1140), (37.75, 820,
 FACE_4 = [(12.85, 971, 622), (13.25, 980, 622), (13.75, 1013, 633), (14.25, 1027, 600), (14.75, 1058, 589), (15.2, 1085, 580)]
 NIP_4 = [(14.2, 935, 950), (14.4, 943, 960), (14.9, 959, 965), (15.4, 985, 950), (15.9, 1004, 945), (16.4, 991, 950),
          (16.9, 981, 1000), (17.4, 969, 943), (17.9, 977, 921), (18.4, 989, 929), (18.9, 1009, 986), (19.2, 1030, 1000)]
-FACE_WH, NIP_D = (250, 360), 52
+NIP_D = 52
+HEAD = {"1a": (30, -75, 490, 730), "1b": (30, -75, 490, 730), "4": (20, -60, 410, 600)}   # face key -> head oval: dx, dy, w, h
 CLEAN = {
     "1a": (23.97, 27.40, [("face_keys", FACE_1A), ("nipple_keys", NIP_1A)]),
     "1b": (32.15, 38.90, [("face_keys", FACE_1B), ("nipple_keys", NIP_1B)]),
@@ -55,8 +56,9 @@ def cleaned(key):
     for kind, keys in objs:
         if not keys: continue
         k = [(t - a, x, y) for t, x, y in keys]
-        if kind == "face_keys":     # oval visible only while the face is in the shot
-            o.append(("face_keys_vis", k, 0, *FACE_WH))
+        if kind == "face_keys":     # whole head to the neck, only while she is in the shot
+            dx, dy, hw, hh = HEAD[key]
+            o.append(("head_keys_vis", [(t, x + dx, y + dy) for t, x, y in k], 0, hw, hh))
         else:
             o.append(("nipple_keys", k, 0, NIP_D, NIP_D))
     if o: clean(VID, a, b, o, out, STICKER)
@@ -203,7 +205,7 @@ def st4():
     subs = [(14.0 - a, 17.3 - a, "Хирург", "Вот эти «ушки», видите, уже хорошо"),
             (17.3 - a, 20.8 - a, "Хирург", "А бока пока ещё нет"),
             (20.8 - a, 23.28 - a, "Хирург", "Руки будут ещё меньше")]
-    render_video(4, ["4"], done(sl), subs, 1640)
+    render_video(6, ["4"], done(sl), subs, 1640)
 
 
 def st5():
@@ -217,7 +219,7 @@ def st5():
     subs = [(77.65 - a, 81.3 - a, "Хирург", "Могу написать справку для мужа, что вам ничего нельзя"),
             (81.3 - a, 84.0 - a, "Пациентка", "У меня там 17-летняя барышня"),
             (84.0 - a, 85.6 - a, "Хирург", "А, ну барышня тогда поможет")]
-    render_video(5, ["5"], done(sl), subs, 1660)
+    render_video(7, ["5"], done(sl), subs, 1660)
 
 
 # ------------------------------------------------------------------ photo stories
@@ -235,28 +237,25 @@ def photo(name):
     return np.asarray(Image.open(os.path.join(SRC, "jpg", name + ".jpg")).convert("RGB")).copy()
 
 
-def blur_face(img, cx, cy, rx, ry):
-    from anonymize_clip import blur_ellipse
-    bgr = img[..., ::-1].copy(); blur_ellipse(bgr, cx, cy, rx, ry, pixel=True); return bgr[..., ::-1].copy()
-
-
-def sticker_on(img, cx, cy, d):
-    from anonymize_clip import put_sticker
-    bgr = img[..., ::-1].copy(); put_sticker(bgr, cx, cy, d, {}, STICKER); return bgr[..., ::-1].copy()
-
-
-# hand-marked (photo px): shoulder points for the shoulder-to-shoulder alignment, faces and bare nipples
-SHOULDERS = {"IMG_0740": ((472, 1000), (1760, 1000)), "IMG_3134": ((520, 520), (1744, 520))}
-PROFILE_ANCHOR = {"IMG_0732": (1000, 860), "IMG_3133": (892, 600)}     # top of the shoulder (profile)
-FACES = {"IMG_0732": (1330, 380, 190, 260), "IMG_3133": (1140, 260, 180, 250)}
+# hand-marked (photo px). Heads: centre + radii of the whole head down to the neck; nipples: bare ones only
+HEADS = {"IMG_0716": (1060, 220, 380, 420), "IMG_0732": (1110, 300, 470, 470), "IMG_3133": (930, 260, 450, 400)}
 NIPPLES = {"IMG_0732": [(1640, 1380, 120)], "IMG_3133": [(1480, 1048, 110)]}
-K_AFTER = (1760 - 472) / (1744 - 520)   # the after-session photos are shot a little further away
+# back pair: tops of the shoulders from the body mask (first body row at neck-centre ± 0.17 x neck->knee).
+# Studio rule: shoulder line level and at the same height. The scale comes from neck -> knee (narrowest neck row ->
+# knee row), because after liposuction of the arms and back her shoulders are genuinely ~11 % narrower: equal
+# shoulder width would blow the ПОСЛЕ body up.
+SHOULDERS = {"IMG_0740": ((639, 703), (1615, 694)), "IMG_3134": ((638, 479), (1556, 445))}
+NECK_KNEE = {"IMG_0740": 500 - 3375, "IMG_3134": 300 - 3000}
+# profile pair: jugular notch (front base of the neck); scale = the back pair's scale of the same session
+NOTCH = {"IMG_0732": (1200, 940), "IMG_3133": (1100, 730)}
 
 
 def prepared(name, cut=True):
-    img = photo(name)
-    if name in FACES: img = blur_face(img, *FACES[name])
-    for cx, cy, d in NIPPLES.get(name, []): img = sticker_on(img, cx, cy, d)
+    from anonymize_clip import blur_head, put_sticker
+    bgr = photo(name)[..., ::-1].copy()
+    if name in HEADS: blur_head(bgr, *HEADS[name])
+    for cx, cy, d in NIPPLES.get(name, []): put_sticker(bgr, cx, cy, d, {}, STICKER)
+    img = bgr[..., ::-1].copy()
     if cut:
         a = cv2.GaussianBlur(body_mask(img).astype(np.float32), (0, 0), 2)[..., None]
         img = (img * a).astype(np.uint8)
@@ -267,27 +266,6 @@ def place(img, M, w, h):
     return Image.fromarray(cv2.warpAffine(img, M, (w, h), flags=cv2.INTER_AREA, borderValue=(0, 0, 0)))
 
 
-def shoulder_fit(name, img, w, h, sw, sy):
-    """shoulders level, shoulder width = sw, shoulder line at y = sy, centred"""
-    (x1, y1), (x2, y2) = SHOULDERS[name]
-    ang = math.degrees(math.atan2(y2 - y1, x2 - x1)); k = sw / math.hypot(x2 - x1, y2 - y1)
-    cx, cy = (x1 + x2) / 2, (y1 + y2) / 2
-    M = cv2.getRotationMatrix2D((float(cx), float(cy)), float(ang), float(k)); M[0, 2] += w / 2 - cx; M[1, 2] += sy - cy
-    return place(img, M, w, h), M
-
-
-def anchor_fit(name, img, w, h, k, ax, ay):
-    x, y = PROFILE_ANCHOR[name]
-    M = np.float32([[k, 0, ax - k * x], [0, k, ay - k * y]])
-    return place(img, M, w, h), M
-
-
-def pill_b(d, x, y, txt, col, size=46):
-    fnt = ImageFont.truetype(BEBAS, size); tw = fnt.getlength(txt); hh = int(size * 1.1); ww = int(tw + 44)
-    d.rounded_rectangle((x, y, x + ww, y + hh), radius=hh // 2, fill=col)
-    d.text((x + ww / 2, y + hh / 2 + 2), txt, font=fnt, fill=(28, 24, 40), anchor="mm")
-
-
 def static_story(n, im):
     jp = os.path.join(OUT, f"{n:02d}.jpg"); im.convert("RGB").save(jp, quality=95)
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-loop", "1", "-i", jp, "-t", "15", "-r", str(FPS), "-c:v", "libx264", "-crf", "17",
@@ -295,86 +273,114 @@ def static_story(n, im):
     print("done", n, flush=True)
 
 
-# arrows on the ДО photos: (target x, y in photo px, label, side the arrow comes from)
-ARROWS = {
-    "IMG_0740": [(420, 1330, "руки", "l"), (760, 1700, "бока", "l"), (660, 2290, "впадины", "l"), (610, 2600, "«ушки»", "l"),
-                 (1380, 1330, "спина", "r"), (1720, 2290, "впадины", "r")],
-    "IMG_0742": [(1590, 1330, "руки", "r"), (1190, 1760, "бока", "l"), (1430, 2330, "впадины", "r"), (1470, 2640, "«ушки»", "r")],
+# ---- ДО slides: short arrows next to (not out of) the words, thin Montserrat
+# (target x, y in photo px, label, direction of the label from the target: dx, dy)
+ZONES = {
+    "IMG_0716": [(380, 1330, "руки", -1, -1), (1760, 1330, "руки", 1, -1), (610, 1880, "бока", -1, -1), (1640, 1880, "бока", 1, -1),
+                 (590, 2420, "впадины", -1, 0), (1720, 2420, "впадины", 1, 0), (560, 2760, "«ушки»", -1, 1), (1745, 2770, "«ушки»", 1, 1)],
+    "IMG_0740": [(452, 1330, "руки", -1, -1), (1852, 1320, "руки", 1, -1), (1452, 1690, "спина", 1, -1), (700, 1760, "бока", -1, -1),
+                 (640, 2290, "впадины", -1, 0), (1712, 2290, "впадины", 1, 0), (595, 2640, "«ушки»", -1, 1), (1735, 2640, "«ушки»", 1, 1)],
 }
 
 
-def arrows(sl, M, ox, oy, items, cw):
-    f = mont(24, 600)
-    for x, y, lab, side in items:
-        tx, ty = M[0, 0] * x + M[0, 1] * y + M[0, 2] + ox, M[1, 0] * x + M[1, 1] * y + M[1, 2] + oy
-        dx = -1 if side == "l" else 1
-        sx, sy = tx + dx * 74, ty - 34
-        sx = min(max(sx, ox + 10), ox + cw - 10)                # arrow starts inside its photo
-        sl.poly([(sx, sy), (tx - dx * 6, ty - 3)], POWDER, w=3)
-        sl.head([(sx, sy), (tx - dx * 6, ty - 3)], POWDER, w=3, size=14, filled=True)
+def zone_marks(sl, M, ox, oy, items):
+    f = mont(30, THIN)
+    for x, y, lab, dx, dy in items:
+        tx, ty = M[0, 0] * x + M[0, 2] + ox, M[1, 1] * y + M[1, 2] + oy
+        n = math.hypot(dx, dy * 0.6); ux, uy = dx / n, dy * 0.6 / n
+        a0 = (tx + ux * 64, ty + uy * 64); a1 = (tx + ux * 10, ty + uy * 10)      # short arrow, ends just before the zone
+        sl.poly([a0, a1], WHITE, w=2.4); sl.head([a0, a1], WHITE, w=2.4, size=13, filled=True)
         tw = f.getlength(lab) / S
-        lx = sx - tw - 6 if dx < 0 else sx + 6
-        lx = min(max(lx, ox + 12), ox + cw - 12 - tw)          # label stays inside its photo
-        sl.rrect((lx - 8, sy - 30, lx + tw + 8, sy - 2), 12, DEEP, a=170)
-        sl.text((lx, sy - 16), lab, f, WHITE, anchor="lm")
+        lx = a0[0] + ux * 14 - (tw if dx < 0 else 0) if dx else a0[0] - tw / 2
+        ly = a0[1] + uy * 14
+        lx = min(max(lx, 14), W - 14 - tw)
+        # soft shadow under the thin letters, no outline
+        sh = Image.new("L", (W * S, H * S), 0); ImageDraw.Draw(sh).text((lx * S, ly * S), lab, font=f, fill=200, anchor="lm")
+        sh = sh.filter(__import__("PIL.ImageFilter", fromlist=["x"]).GaussianBlur(10))
+        dark = Image.new("RGBA", sh.size, DEEP + (0,)); dark.putalpha(sh)
+        sl.im.alpha_composite(dark); sl.d = ImageDraw.Draw(sl.im)
+        sl.text((lx, ly), lab, f, WHITE, anchor="lm")
+
+
+def before_slide(n, name, cx_src, k, top, y_src, title, texts):
+    ph_h = H - top
+    img = prepared(name, cut=False)
+    M = np.float32([[k, 0, W / 2 - k * cx_src], [0, k, -k * y_src]])
+    ph = np.asarray(place(img, M, W, ph_h)).astype(np.float32)
+    base = np.zeros((H, W, 3), np.float32); base[:] = DEEP; base[top:] = ph
+    ys = np.arange(H, dtype=np.float32)
+    fade_top = np.clip((ys - top) / 120, 0, 1)                      # photo melts into the navy header
+    base = base * fade_top[:, None, None] + np.float32(DEEP) * (1 - fade_top[:, None, None])
+    im = Image.fromarray(base.astype(np.uint8)).convert("RGBA")
+    th = sum(para_h(t, 30, THIN) + 14 for t in texts)
+    im.alpha_composite(veil(0, H - th - 260, 0, 0.9, H - th - 40))
+    sl = Slide(W, H, im.resize((W * S, H * S), Image.LANCZOS))
+    zone_marks(sl, M, 0, top, ZONES[name])
+    if title: headline(sl, title, y=130, size=64)
+    else: dots(sl, 110)
+    y = H - 60 - th
+    for t in texts: y = para(sl, y, t, 30, THIN) + 14
+    static_story(n, done(sl))
 
 
 def st2():
-    cw, ch, gap, top = 492, 900, 16, 250
-    base = Image.new("RGBA", (W, H), DEEP + (255,))
-    xs = [(W - 2 * cw - gap) // 2, (W - 2 * cw - gap) // 2 + cw + gap]
-    k = 0.265
-    Ms = {}
-    for (name, cx_src), x0 in zip([("IMG_0740", 1116), ("IMG_0742", 1330)], xs):
-        img = prepared(name, cut=False)
-        M = np.float32([[k, 0, cw / 2 - k * cx_src], [0, k, 30 - k * 640]])
-        base.paste(place(img, M, cw, ch), (x0, top)); Ms[name] = (M, x0)
-    sl = Slide(W, H, base.resize((W * S, H * S), Image.LANCZOS))
-    for name, (M, x0) in Ms.items(): arrows(sl, M, x0, top, ARROWS[name], cw)
-    d = ImageDraw.Draw(sl.im)
-    headline(sl, "А ВОТ НАШЕ ДО", y=150, size=64)
-    y = top + ch + 56
-    for t in ["У моей пациентки были выраженные впадины в области ягодиц, не хватало округлости и объёма в отдельных зонах.",
-              "Также имелись локальные жировые отложения в области спины, боков, рук и «ушек» на бёдрах.",
-              "Хотелось сделать переход от талии к ягодицам более плавным, а сами ягодицы округлее."]:
-        y = para(sl, y, t, 33, THIN) + 22
-    print("st2 text ends", int(y))
-    static_story(2, done(sl))
+    before_slide(2, "IMG_0716", 1134, 0.476, 230, 460, "А ВОТ НАШЕ ДО",
+                 ["У моей пациентки были выраженные впадины в области ягодиц, не хватало округлости и объёма в отдельных зонах."])
 
 
 def st3():
-    cw, ch, gx, gy, top = 516, 600, 16, 16, 240
-    x0s = [(W - 2 * cw - gx) // 2, (W - 2 * cw - gx) // 2 + cw + gx]
-    sw = 270
-    k_b = sw / math.hypot(1760 - 472, 0)
-    cells = {}
-    # back pair: shoulders level, same width, same height
-    cells[("after", 0)] = shoulder_fit("IMG_3134", prepared("IMG_3134"), cw, ch, sw, 115)[0]
-    cells[("before", 0)] = shoulder_fit("IMG_0740", prepared("IMG_0740"), cw, ch, sw, 115)[0]
-    # profile pair: same scale as the back pair of its session, anchored at the top of the shoulder
-    cells[("before", 1)] = anchor_fit("IMG_0732", prepared("IMG_0732"), cw, ch, k_b, cw * 0.46, 115)[0]
-    cells[("after", 1)] = anchor_fit("IMG_3133", prepared("IMG_3133"), cw, ch, k_b * K_AFTER, cw * 0.46, 115)[0]
-    base = Image.new("RGBA", (W, H), DEEP + (255,))
-    for r, row in enumerate(["after", "before"]):
-        for c in range(2):
-            cell = np.asarray(cells[(row, c)]).astype(np.float32)
-            yy = np.arange(ch, dtype=np.float32)[:, None, None]
-            cell *= np.clip((ch - yy) / 40, 0, 1)            # soft fade at the knees
-            base.paste(Image.fromarray(cell.astype(np.uint8)), (x0s[c], top + r * (ch + gy)))
-    d = ImageDraw.Draw(base)
-    pill_b(d, x0s[0] + 16, top + 16, "ПОСЛЕ", (233, 214, 242)); pill_b(d, x0s[0] + 16, top + ch + gy + 16, "ДО", (232, 212, 206))
-    sl = Slide(W, H, base.resize((W * S, H * S), Image.LANCZOS))
-    headline(sl, "А ВОТ НАШЕ ПОСЛЕ", y=140, size=64)
-    y = top + 2 * ch + gy + 40
-    for t, w_ in [("Выполнили липосакцию спины, боков, рук и области «галифе».", 600),
-                  ("Полученную жировую ткань использовали для липофилинга ягодиц.", 600),
-                  ("В результате добавили объём в зонах впадин, сформировали более округлый контур ягодиц и подчеркнули переход от талии к бёдрам.", THIN)]:
-        y = para(sl, y, t, 28, w_) + 12
-    print("st3 text ends", int(y))
-    static_story(3, done(sl))
+    before_slide(3, "IMG_0740", 1134, 0.476, 150, 420, None,
+                 ["Также имелись локальные жировые отложения в области спины, боков, рук и «ушек» на бёдрах.",
+                  "Хотелось сделать переход от талии к ягодицам более плавным, а сами ягодицы округлее."])
+
+
+# ---- ДО/ПОСЛЕ collages as always: ПОСЛЕ on top, ДО below, 960 px each, black background, shoulders aligned
+HALF, BODY, SH_Y = 960, 870, 150      # neck -> knee = 870 px in the collage
+
+
+def half_back(name):
+    (x1, y1), (x2, y2) = SHOULDERS[name]
+    ang = math.degrees(math.atan2(y2 - y1, x2 - x1)); k = BODY / abs(NECK_KNEE[name])
+    cx, cy = (x1 + x2) / 2, (y1 + y2) / 2
+    M = cv2.getRotationMatrix2D((float(cx), float(cy)), float(ang), float(k)); M[0, 2] += W / 2 - cx; M[1, 2] += SH_Y - cy
+    return place(prepared(name), M, W, HALF), k
+
+
+def half_profile(name, k, ax=560):
+    x, y = NOTCH[name]
+    M = np.float32([[k, 0, ax - k * x], [0, k, SH_Y + 30 - k * y]])
+    return place(prepared(name), M, W, HALF)
+
+
+def collage_img(top_im, bot_im):
+    fr = np.concatenate([np.asarray(top_im), np.asarray(bot_im)], 0).astype(np.float32)
+    y = np.arange(H, dtype=np.float32)[:, None, None] % HALF
+    fr *= np.clip(y / 40, 0, 1) * np.clip((HALF - y) / 40, 0, 1)        # soft cut at the chin / at the knees
+    return Image.fromarray(np.clip(fr, 0, 255).astype(np.uint8))
+
+
+def collage_story(n, im, title, texts):
+    th = sum(para_h(t, 28, w_) + 10 for t, w_ in texts)
+    v = veil(240 if title else 0, H - th - 200, 0.85 if title else 0, 0.9, H - th - 30)
+    im = im.convert("RGBA"); im.alpha_composite(v)
+    sl = Slide(W, H, im.resize((W * S, H * S), Image.LANCZOS))
+    if title: headline(sl, title, y=100, size=60)
+    y = H - 50 - th
+    for t, w_ in texts: y = para(sl, y, t, 28, w_) + 10
+    static_story(n, done(sl))
+
+
+def st_collages():
+    after_b, k_a = half_back("IMG_3134"); before_b, k_b = half_back("IMG_0740")
+    back = collage_img(after_b, before_b); back.save(os.path.join(OUT, "collage_back.jpg"), quality=94)
+    side = collage_img(half_profile("IMG_3133", k_a), half_profile("IMG_0732", k_b)); side.save(os.path.join(OUT, "collage_profile.jpg"), quality=94)
+    collage_story(4, back, "А ВОТ НАШЕ ПОСЛЕ",
+                  [("Выполнили липосакцию спины, боков, рук и области «галифе». Полученную жировую ткань использовали для липофилинга ягодиц.", THIN)])
+    collage_story(5, side, None,
+                  [("В результате добавили объём в зонах впадин, сформировали более округлый контур ягодиц и подчеркнули переход от талии к бёдрам.", THIN)])
 
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    for i, fn in [(1, st1), (2, st2), (3, st3), (4, st4), (5, st5)]:
+    for i, fn in [(1, st1), (2, st2), (3, st3), (4, st_collages), (6, st4), (7, st5)]:
         if not ONLY or i in ONLY: fn()
