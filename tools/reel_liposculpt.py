@@ -547,7 +547,7 @@ def photo(n):
         _PH[n] = cv2.imread(p)[..., ::-1].astype(np.float32) / 255
     return _PH[n]
 # on the photo scaled to 900 px high: the cut (below the chin), the knees, the body from side to side
-FIT = {"0716": (108, 765, 30, 380), "3125": (25, 600, 60, 300), "0728": (150, 800, 80, 330), "3130": (70, 615, 70, 330),
+FIT = {"0716": (108, 765, 30, 380), "3125": (25, 600, 60, 300), "0728": (172, 800, 80, 330), "3130": (70, 615, 70, 330),
        "0740": (100, 765, 30, 380), "3134": (45, 600, 70, 310), "0742": (105, 775, 60, 370), "3136": (30, 600, 0, 350),
        "0716w": (108, 765, 0, 506), "0728w": (172, 800, 0, 506), "0742w": (105, 775, 0, 506)}   # nothing of the body cut off
 _FR = {}
@@ -566,6 +566,32 @@ def fit(n, w=W, h=H, bg=NAVY):
         my = np.clip((yb - ys) / 220, 0, 1) if yb < h else np.ones(h, np.float32)
         m = (my[:, None] * mx[None, :])[..., None]; _FR[k_] = (fr * m + bg * (1 - m)).astype(np.float32)
     return _FR[k_]
+# whole photos with their own background, zoomed out as far as the face allows: the neck at the top edge, the photo's foot at
+# the bottom, the body in the middle and upright (its midline turned vertical). Body midline on the 900-px-high photo:
+# x at the waist and its slope dx/dy (measured on a person mask).
+MID = {"0716": (249.2, 0.031), "3125": (245.5, 0.005), "0728": (232.0, 0.027), "0742": (247.5, 0.058),
+       "3130": (244.5, 0.096), "3134": (253.5, 0.007), "0740": (259.5, 0.013)}
+_WF = {}
+ZOOM_OUT = 1.0                                                          # the photo across the whole frame width: all of it, nothing cut at the sides
+def whole(n, w=W, h=H, match=None):
+    """n's whole photo zoomed out (its own background kept and carried on past its edges — the wall and the floor,
+    smoothed — no navy, no mirror), the neck at the top edge, the body in the middle and upright; with match, at the
+    scale that gives the same neck-to-knee length as that photo"""
+    k_ = (n, w, h, match)
+    if k_ not in _WF:
+        im = photo(n); k = im.shape[0] / 900; iw = im.shape[1] / k; nk, kn = FIT[n][:2]; cx, a = MID[n]
+        g = ZOOM_OUT * w / iw
+        if match: mk, mn = FIT[match][:2]; g = ZOOM_OUT * w / iw * (mn - mk) / (kn - nk)
+        th = np.arctan(a); c, s_ = np.cos(th), np.sin(th); sc = g / k
+        A = np.float32([[c, -s_], [s_, c]]) * sc; p0 = np.float32([cx * k, nk * k])
+        M = np.hstack([A, (np.float32([w / 2, 0]) - A @ p0)[:, None]]).astype(np.float32)
+        fr = cv2.warpAffine(im, M, (w, h), flags=cv2.INTER_AREA, borderMode=cv2.BORDER_REPLICATE).astype(np.float32)
+        ok = cv2.warpAffine(np.ones(im.shape[:2], np.float32), M, (w, h), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT)
+        ok = cv2.erode(ok, np.ones((9, 9), np.uint8))
+        bg = cv2.GaussianBlur(cv2.blur(fr, (121, 1)), (0, 0), 40)                              # the wall and the floor carried on, smoothed
+        m = cv2.GaussianBlur(ok, (0, 0), 10)[..., None]
+        _WF[k_] = (fr * m + bg * (1 - m)).astype(np.float32)
+    return _WF[k_]
 def pairs(before, after, t, t0, chips=True):
     """after on top, before below (as in her collages): each row neck to knees; the rows slide in from the sides"""
     fr = np.zeros((H, W, 3), np.float32) + NAVY
@@ -663,7 +689,7 @@ def slider_x(t):
     return 0.0
 def s_a(t):
     """a before → after slider, front, neck to knees: before on the left of the line, after on the right"""
-    b, a = fit("0716"), fit("3125"); x = slider_x(t); xi = int(round(x))
+    b, a = whole("0716"), whole("3125", match="0716"); x = slider_x(t); xi = int(round(x))
     fr = np.concatenate([b[:, :xi], a[:, xi:]], 1) if 0 < xi < W else (b.copy() if xi >= W else a.copy())
     if 0 < xi < W:
         fr[:, max(0, xi - 3):xi + 3] = WHITE
@@ -672,10 +698,10 @@ def s_a(t):
     fr = dark(fr); HA.draw(fr, t, 0.15); TA.draw(fr, t, 1.6); return fr
 HB = lowtxt(["ЧТО МЫ РЕШИЛИ", "*СКОРРЕКТИРОВАТЬ?*"], 88)
 TB = smalltxt(["Грудь после предыдущей операции, контуры талии,", "объём рук, область галифе и форму ягодиц."])
-REQ = [(0.0, "C1707"), (1.4, "0716w"), (2.8, "0728w"), (4.2, "0742w")]
+REQ = [(0.0, "C1707"), (1.4, "0716"), (2.8, "0728"), (4.2, "0742")]
 def s_b(t):
     u = t - T_B; k = max(i for i, (u0, _) in enumerate(REQ) if u >= u0); u0, n = REQ[k]; v = u - u0
-    fr = clip("C1707", 5.0 + v) if n == "C1707" else fit(n).copy()            # the whole photo, neck to knees, nothing cut off
+    fr = clip("C1707", 5.0 + v) if n == "C1707" else whole(n).copy()            # the whole photo, neck to knees, nothing cut off
     if k: fr = flash(fr, v)
     fr = dark(fr); HB.draw(fr, t, T_B + 0.1); TB.draw(fr, t, T_B + 0.7); return fr
 HC = lowtxt(["РАБОТАЛИ И С ГРУДЬЮ,", "*И С ФИГУРОЙ*"], 84, HL_B - 70)
@@ -774,7 +800,7 @@ COVERS = [(["ПЕРВУЮ ОПЕРАЦИЮ НА ГРУДИ", "*ОНА СДЕЛА
 def make_cover(path, k=0):
     fr = np.zeros((H, W, 3), np.float32) + NAVY
     for j, (n, lab) in enumerate((("0716", "ДО"), ("3125", "ПОСЛЕ"))):
-        fr[150:1110, j * 540:(j + 1) * 540] = fit(n, 540, 960); chip(fr, lab, j * 540 + 20, 174)
+        fr[150:1110, j * 540:(j + 1) * 540] = whole(n, 540, 960, None if n == "0716" else "0716"); chip(fr, lab, j * 540 + 20, 174)
     fr[150:1110, 538:542] = PINK
     g_ = np.clip((np.arange(H, dtype=np.float32) - 900) / 210, 0, 1)[:, None, None]; fr[:] = fr * (1 - g_) + NAVY * g_
     lines, sub = COVERS[k]; hd = Drop(lines, 92, 70, 1180, maxw=940); hd.draw(fr, 99, 0)
