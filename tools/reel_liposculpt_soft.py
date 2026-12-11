@@ -176,6 +176,12 @@ def render(t):
 
 R.CAP_Y = 1470
 DUR = R.DUR
+def sfx(put, U):
+    """no typing (the headline is not typed any more): a soft whoosh on each card flip, the slider ratchet, the inset cards"""
+    put(U["ratchet"], R.T_A + 0.45, 0.18)
+    for tc in CUTS: put(U["whoosh"], tc - 0.2, 0.3)
+    for u0, _ in R.REQ[1:]: put(U["card"], R.T_B + u0 + 0.1, 0.25)
+R.SFX_HOOK = sfx
 if __name__ == "__main__":
     print(f"duration {DUR:.2f}s; cuts", [round(c, 2) for c in CUTS])
     if "--preview" in sys.argv:
