@@ -610,13 +610,14 @@ def body_row(n):
 
 # ---------------- the voice: whole phrases from the interview (3322) and the surgeon (3327), placed on the timeline
 #  block, source, source parts, timeline start
+DT = 11.62                                                             # the sick children part, added into C: everything after it moves on by this
 VO = [("A", "3322", [(62.02, 68.78)], 0.15),                          # «…я ещё толком не открыла глаза, но я начала себя ощупывать и поняла, что одну грудь отняли, скажем так»
       ("B", "3322", [(12.30, 15.66)], 7.6),                           # «Она висла, и, конечно, она меня не устраивала много лет»
-      ("C", "3322", [(44.38, 47.0), (47.9, 52.48)], 11.5),            # «У меня пошла серома в правой груди, и Анна Романовна приняла решение, что, наверное, надо вытащить имплант»
-      ("E", "3322", [(74.22, 80.42)], 19.35),                         # «Анна Романовна меня успокоила, объяснила, что сейчас тканям надо дать время прийти в себя, успокоиться»
-      ("E2", "3322", [(87.06, 89.16)], 25.85),                        # «Я проходила с одной грудью»
-      ("F", "3327", [(28.02, 33.70), (35.78, 39.42)], 28.4),          # «А нам пришлось удалить имплант, к сожалению, его взяли на операционный стол, но через четыре или пять месяцев… мы поставили его опять, получили замечательную грудь»
-      ("H", "3322", [(166.3, 173.02)], 42.75)]                        # «и вот сегодня я сижу в таком платье… и я кайфую»
+      ("C", "3322", [(32.40, 35.48), (36.06, 40.36), (40.64, 47.0), (47.9, 52.48)], 11.5),   # «Сразу в первые дни после того, как я выписалась, я приехала домой, и дома меня ждали заболевшие малыши. Я от них, конечно же, заразилась, и это дало осложнение на грудь. У меня пошла серома в правой груди, и Анна Романовна приняла решение, что, наверное, надо вытащить имплант»
+      ("E", "3322", [(74.22, 80.42)], 19.35 + DT),                         # «Анна Романовна меня успокоила, объяснила, что сейчас тканям надо дать время прийти в себя, успокоиться»
+      ("E2", "3322", [(87.06, 89.16)], 25.85 + DT),                        # «Я проходила с одной грудью»
+      ("F", "3327", [(28.02, 33.70), (35.78, 39.42)], 28.4 + DT),          # «А нам пришлось удалить имплант, к сожалению, его взяли на операционный стол, но через четыре или пять месяцев… мы поставили его опять, получили замечательную грудь»
+      ("H", "3322", [(166.3, 173.02)], 42.75 + DT)]                        # «и вот сегодня я сижу в таком платье… и я кайфую»
 def vdur(b): return sum(o - a for a, o in next(x for x in VO if x[0] == b)[2]) + 0.25 * (len(next(x for x in VO if x[0] == b)[2]) - 1)
 def vstart(b): return next(x for x in VO if x[0] == b)[3]
 def vend(b): return vstart(b) + vdur(b)
@@ -627,10 +628,10 @@ def src_at(b, t):
         if u < o - a + 0.25: return a + min(u, o - a)
         u -= o - a + 0.25
     return parts[-1][1]
-T_B, T_C, T_E, T_E2, T_F = 7.2, 11.3, 19.2, 25.6, 28.2
+T_B, T_C, T_E, T_E2, T_F = 7.2, 11.3, 19.2 + DT, 25.6 + DT, 28.2 + DT
 T_TURN = vstart("F") + (31.64 - 28.02)                                 # «но через четыре или пять месяцев…» — the turn of the story
 T_F2 = vstart("F") + (33.70 - 28.02) + 0.25 + (35.82 - 35.78)          # «мы поставили его опять» — the after photo
-T_K = 38.3; KD = 1.45; T_H = T_K + 3 * KD; DUR = vend("H") + 0.45
+T_K = 38.3 + DT; KD = 1.45; T_H = T_K + 3 * KD; DUR = vend("H") + 0.45
 
 # ---------------- captions: the spoken words, two-three at a time, the word being said in pink (on a navy pill)
 def load_words():
@@ -690,7 +691,7 @@ HA = lowtxt(["ПОСЛЕ УВЕЛИЧЕНИЯ ГРУДИ", "*МНЕ ПРИШЛО
 A1, A2 = 1.7, 4.6
 def s_a(t):
     if t < A1:                                                         # the in-between stage: one implant out — a fast push in
-        z = lerp(1.0, 1.2, eio(t / 1.7)); fr = zoomc(fit("2159"), z, 540, 760); fr = shake(fr, t, 0.0, 14, 0.4)
+        z = lerp(1.0, 1.2, eio(t / 1.7)); fr = zoomc(fit("2159"), z, 540, 760)                     # no shake
     elif t < A2:                                                       # she tells it: «я начала себя ощупывать…»
         fr = flash(clip("3322", src_at("A", t), punch(t, A1) * lerp(1.0, 1.06, eo((t - A1) / 2.9)), 1100), t - A1); chip(fr, "ПАЦИЕНТКА", LX, 262, eo((t - A1) / 0.25))
     else: fr = flash(zoomc(fit("2160"), lerp(1.04, 1.14, eo((t - A2) / 2.8)), 540, 760), t - A2)
@@ -703,14 +704,26 @@ def s_b(t):
     elif u < 2.75: fr = flash(zoomc(fit("2155"), punch(t, T_B + 1.4), 540, 800), u - 1.4)
     else: fr = flash(zoomc(fit("2157"), punch(t, T_B + 2.75), 540, 800), u - 2.75)
     fr = dark(fr); HB.draw(fr, t, T_B + 0.15); TB.draw(fr, t, T_B + 0.9); return fr
+HC0 = lowtxt(["ДОМА ЕЁ ЖДАЛИ", "*ЗАБОЛЕВШИЕ ДЕТИ*"], 88)
+TC0 = Track(["Инфекция дала осложнение на грудь."], 30, LX + 4, HL_B + 38)
 HC = lowtxt(["ВОЗНИКЛО ОСЛОЖНЕНИЕ.", "*ИМПЛАНТ РЕШИЛИ*", "*ВРЕМЕННО УДАЛИТЬ*"], 74)
 TC = Track(["Серома в правой груди после операции."], 30, LX + 4, HL_B + 38)
-C1 = 5.9
+C1 = 5.9 + DT
+def cword(w0): return next(x[3] for x in WORDS if x[0] == "C" and x[2].lower().startswith(w0))
+STEPS = [("ПЕРВЫЕ ДНИ ПОСЛЕ ВЫПИСКИ", "выписалась"), ("ДЕТИ ЗАБОЛЕЛИ", "заболевшие"), ("ИНФЕКЦИЯ", "заразилась"), ("СЕРОМА В ПРАВОЙ ГРУДИ", "серома")]
 def s_c(t):
     u = t - T_C
-    if u < C1: fr = clip("3322", src_at("C", max(t, vstart("C"))), lerp(1.0, 1.08, eo(u / C1)), 1100); chip(fr, "ПАЦИЕНТКА", LX, 262, eo(u / 0.25))
+    ts = cword("серома") - 0.3                                          # the headline turns from the children to the seroma
+    if u < C1:
+        fr = clip("3322", src_at("C", max(t, vstart("C"))), lerp(1.0, 1.08, eo(u / C1)) * punch(t, ts, 0.05), 1100); chip(fr, "ПАЦИЕНТКА", LX, 262, eo(u / 0.25))
+        for k, (txt, w0) in enumerate(STEPS):                           # what happened, step by step, as she says it
+            t0 = cword(w0) - 0.1
+            if t >= t0: pillx(fr, txt, LX, 350 + 84 * k, eback((t - t0) / 0.35), tick_p=eio((t - t0 - 0.3) / 0.3), size=28)
     else: fr = flash(zoomc(fit("2160"), punch(t, T_C + C1, 0.1) * lerp(1.0, 1.06, eo((u - C1) / 2)), 540, 760), u - C1)
-    fr = dark(fr); HC.draw(fr, t, T_C + 0.15); TC.draw(fr, t, T_C + 1.2); return fr
+    fr = dark(fr)
+    if t < ts: HC0.draw(fr, t, T_C + 0.15); TC0.draw(fr, t, T_C + 1.2)
+    else: HC.draw(fr, t, ts + 0.05); TC.draw(fr, t, ts + 1.0)
+    return fr
 HE = lowtxt(["ТКАНЯМ НУЖНО БЫЛО", "*ВРЕМЯ, ЧТОБЫ*", "*ВОССТАНОВИТЬСЯ*"], 74)
 HD = lowtxt(["ОКОЛО 5 МЕСЯЦЕВ", "*ОНА ЖДАЛА*", "*ПОВТОРНОЙ ОПЕРАЦИИ*"], 74)
 def s_e(t):
@@ -778,6 +791,7 @@ def SFX_HOOK(put, U):
     for t0 in (A1, A2): put(U["card"], t0 - 0.05, 0.4); put(U["snap"], t0 + 0.05, 0.3)
     for t0 in (T_B, T_C, T_E, T_F, T_K): put(U["whoosh"], t0 - 0.12, 0.38)
     for t0 in (T_B + 1.4, T_B + 2.75, T_C + C1, T_E2): put(U["card"], t0 - 0.05, 0.35)
+    for _, w0 in STEPS: put(U["snap"], cword(w0) - 0.1, 0.25)              # each step pill
     put(U["clock"], T_E2 + 0.1, 0.45)                                  # the months ticking
     put(U["ratchet"], T_TURN - 1.0, 0.4); put(U["snap"], T_TURN, 0.35)  # the turn of the story
     put(U["whoosh"], T_F2 - 0.1, 0.45); put(U["snap"], T_F2 + 0.05, 0.4)
