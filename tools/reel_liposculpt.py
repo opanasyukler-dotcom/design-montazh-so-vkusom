@@ -572,25 +572,21 @@ def fit(n, w=W, h=H, bg=NAVY):
 MID = {"0716": (249.2, 0.031), "3125": (245.5, 0.005), "0728": (232.0, 0.027), "0742": (247.5, 0.058),
        "3130": (244.5, 0.096), "3134": (253.5, 0.007), "0740": (259.5, 0.013)}
 _WF = {}
-ZOOM_OUT = 1.0                                                          # the photo across the whole frame width: all of it, nothing cut at the sides
+# horizontal centre of the whole figure, arms included (person mask on the 900-px-high photo); 0716's arms reach both photo edges
+CEN = {"0716": 253.0, "3125": 246.0, "0728": 264.5, "0742": 297.0}
 def whole(n, w=W, h=H, match=None):
-    """n's whole photo zoomed out (its own background kept and carried on past its edges — the wall and the floor,
-    smoothed — no navy, no mirror), the neck at the top edge, the body in the middle and upright; with match, at the
-    scale that gives the same neck-to-knee length as that photo"""
+    """n's photo filling the whole frame — its own background, nothing blurred or added: the neck at the top edge, the photo's
+    foot at the bottom, the figure in the middle and upright; with match, at the scale that gives the same neck-to-knee
+    length as that photo (the slider)"""
     k_ = (n, w, h, match)
     if k_ not in _WF:
-        im = photo(n); k = im.shape[0] / 900; iw = im.shape[1] / k; nk, kn = FIT[n][:2]; cx, a = MID[n]
-        g = ZOOM_OUT * w / iw
-        if match: mk, mn = FIT[match][:2]; g = ZOOM_OUT * w / iw * (mn - mk) / (kn - nk)
+        im = photo(n); k = im.shape[0] / 900; nk, kn = FIT[n][:2]; _, a = MID[n]; cx = CEN.get(n, MID[n][0])
+        g = h / (900 - nk) * 1.03                                       # a touch over the height, so the upright turn leaves no empty corner
+        if match: mk, mn = FIT[match][:2]; g = h / (900 - mk) * 1.03 * (mn - mk) / (kn - nk)
         th = np.arctan(a); c, s_ = np.cos(th), np.sin(th); sc = g / k
         A = np.float32([[c, -s_], [s_, c]]) * sc; p0 = np.float32([cx * k, nk * k])
         M = np.hstack([A, (np.float32([w / 2, 0]) - A @ p0)[:, None]]).astype(np.float32)
-        fr = cv2.warpAffine(im, M, (w, h), flags=cv2.INTER_AREA, borderMode=cv2.BORDER_REPLICATE).astype(np.float32)
-        ok = cv2.warpAffine(np.ones(im.shape[:2], np.float32), M, (w, h), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT)
-        ok = cv2.erode(ok, np.ones((9, 9), np.uint8))
-        bg = cv2.GaussianBlur(cv2.blur(fr, (121, 1)), (0, 0), 40)                              # the wall and the floor carried on, smoothed
-        m = cv2.GaussianBlur(ok, (0, 0), 10)[..., None]
-        _WF[k_] = (fr * m + bg * (1 - m)).astype(np.float32)
+        _WF[k_] = cv2.warpAffine(im, M, (w, h), flags=cv2.INTER_AREA, borderMode=cv2.BORDER_REPLICATE).astype(np.float32)
     return _WF[k_]
 def pairs(before, after, t, t0, chips=True):
     """after on top, before below (as in her collages): each row neck to knees; the rows slide in from the sides"""
