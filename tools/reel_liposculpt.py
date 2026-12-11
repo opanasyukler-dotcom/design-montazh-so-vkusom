@@ -817,30 +817,23 @@ def s_g(t):
     HG.draw(fr, t, T_G + 0.1); return fr
 def coll(k):
     po = photo(COLL[k][0]); return cv2.resize(po, (W, H), interpolation=cv2.INTER_AREA) if po.shape[:2] != (H, W) else po
-# what was done, called out on the after photo (top half): (two lines, the point on the body, side "l"/"r", label top y)
-DONE = [[(["Коррекция", "груди"], (600, 225), "r", 250), (["Липосакция", "рук"], (318, 490), "l", 430), (["Липосакция", "галифе"], (715, 760), "r", 700)],
-        [(["Коррекция", "груди"], (705, 215), "r", 250), (["Липосакция", "рук"], (360, 490), "l", 430), (["Липосакция", "боков"], (690, 560), "r", 520)],
-        [(["Липосакция", "спины"], (450, 320), "l", 260), (["Липосакция", "боков"], (752, 470), "r", 420), (["Липофилинг", "ягодиц"], (600, 610), "r", 600), (["Липосакция", "галифе"], (445, 765), "l", 740)],
-        [(["Коррекция", "груди"], (722, 205), "r", 250), (["Липосакция", "живота"], (705, 560), "r", 500), (["Липофилинг", "ягодиц"], (432, 680), "l", 630)]]
-def callout(fr, lines, pt, side, y, p):
-    """a navy label with a pink edge in the black margin, a thin pink line to the zone, a dot on it"""
+# what was done: a plain list in the middle of the collage (over the seam between after and before), the same on every collage
+DONE = ["Коррекция груди", "Липосакция спины, боков,", "живота, рук и галифе", "Липофилинг ягодиц"]
+def done_list(fr, p):
     if p <= 0: return
-    f = mont(25, 500); ims = [alpha_img(l.upper(), f) for l in lines]; tw = max(m.shape[1] for m in ims); w, h = tw + 36, 24 + 36 * len(ims)
-    x0 = 76 if side == "l" else 1004 - w; op = min(1, p * 1.6)
-    blend(fr, rrect(x0, y, x0 + w, y + h, 14), 0, 0, NAVY, 0.9 * op); rrect_line(fr, x0, y, x0 + w, y + h, 14, PINK, 2, op)
-    for j, m in enumerate(ims): blend(fr, m, x0 + 18, y + 12 + 36 * j, PINK if j == 0 else WHITE, op)
-    sx, sy = (x0 + w, y + h / 2) if side == "l" else (x0, y + h / 2)
-    q = eio((p - 0.3) / 0.7)
-    if q > 0:
-        path_draw(fr, [(sx, sy), pt], q, PINK, 3); 
-        if q > 0.95: dot(fr, pt[0], pt[1], 9, PINK); ring(fr, pt[0], pt[1], 16, 0.7, 2)
+    f = mont(32, 500); ims = [alpha_img(l.upper(), f) for l in DONE]; hd = alpha_img("ВЫПОЛНЕНО", mont(26, 600))
+    lh = 40; h = 24 + hd.shape[0] + 10 + lh * len(ims) + 12; w = max(m.shape[1] for m in ims) + 80; y0 = 925 - h / 2; op = min(1, p)
+    blend(fr, rrect(W / 2 - w / 2, y0, W / 2 + w / 2, y0 + h, 22), 0, 0, NAVY, 0.85 * op)
+    blend(fr, hd, W / 2 - hd.shape[1] / 2, y0 + 20 + 8 * (1 - op), PINK, op)
+    for j, m in enumerate(ims):
+        q = cl((p * 1.6 - 0.15 * j))
+        blend(fr, m, W / 2 - m.shape[1] / 2, y0 + 24 + hd.shape[0] + 10 + lh * j + 10 * (1 - q), WHITE, q)
 def s_k(t):
-    """her collages, after on top, before below — held still, no sound; what was done called out on the after photo"""
+    """her collages, after on top, before below — held still, no sound; what was done listed in the middle"""
     k = max(i for i, t0 in enumerate(KT) if t >= t0); fr = coll(k).copy(); v = t - KT[k]
     if k > 0 and v < 0.25: p = eio(v / 0.25); fr = coll(k - 1) * (1 - p) + fr * p
     fr = np.asarray(fr, np.float32).copy()
-    if v >= 0.25 or k == 0:
-        for j, (lines, pt, side, y) in enumerate(DONE[k]): callout(fr, lines, pt, side, y, (v - 0.35 - 0.35 * j) / 0.45)
+    done_list(fr, eio((t - T_K - 0.4) / 0.6))
     return fr
 
 SCENES = [(0, s_s), (T_A, s_a), (T_B, s_b), (T_C, s_c), (T_E, s_e), (T_G, s_g), (T_K, s_k)]
