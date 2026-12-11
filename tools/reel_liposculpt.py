@@ -570,15 +570,15 @@ def fit(n, w=W, h=H, bg=NAVY):
 # the bottom, the body in the middle and upright (its midline turned vertical). Body midline on the 900-px-high photo:
 # x at the waist and its slope dx/dy (measured on a person mask).
 MID = {"0716": (249.2, 0.031), "3125": (245.5, 0.005), "0728": (232.0, 0.027), "0742": (247.5, 0.058),
-       "3130": (244.5, 0.096), "3134": (253.5, 0.007), "0740": (259.5, 0.013)}
+       "3130": (244.5, 0.096), "3134": (253.5, 0.007), "0740": (259.5, 0.013), "3136": (175.0, 0.0)}
 _WF = {}
 # horizontal centre of the whole figure, arms included (person mask on the 900-px-high photo); 0716's arms reach both photo edges
 CEN = {"0716": 253.0, "3125": 246.0, "0728": 264.5, "0742": 297.0}
-def whole(n, w=W, h=H, match=None):
+def whole(n, w=W, h=H, match=None, post=None):
     """n's photo filling the whole frame — its own background, nothing blurred or added: the neck at the top edge, the photo's
     foot at the bottom, the figure in the middle and upright; with match, at the scale that gives the same neck-to-knee
     length as that photo (the slider)"""
-    k_ = (n, w, h, match)
+    k_ = (n, w, h, match, post)
     if k_ not in _WF:
         im = photo(n); k = im.shape[0] / 900; nk, kn = FIT[n][:2]; _, a = MID[n]; cx = CEN.get(n, MID[n][0])
         g = h / (900 - nk) * 1.03                                       # a touch over the height, so the upright turn leaves no empty corner
@@ -586,6 +586,10 @@ def whole(n, w=W, h=H, match=None):
         th = np.arctan(a); c, s_ = np.cos(th), np.sin(th); sc = g / k
         A = np.float32([[c, -s_], [s_, c]]) * sc; p0 = np.float32([cx * k, nk * k])
         M = np.hstack([A, (np.float32([w / 2, 0]) - A @ p0)[:, None]]).astype(np.float32)
+        if post:                                                        # then lay its shoulders on a set line: (shoulder centre x, shoulder y, scale, target y), in frame px
+            cx_, sy_, kk, ty = post; s0 = w / W
+            P = np.float32([[kk, 0, w / 2 - kk * cx_ * s0], [0, kk, (ty - kk * sy_) * s0]])
+            M = np.hstack([P[:, :2] @ M[:, :2], (P[:, :2] @ M[:, 2] + P[:, 2])[:, None]]).astype(np.float32)
         _WF[k_] = cv2.warpAffine(im, M, (w, h), flags=cv2.INTER_AREA, borderMode=cv2.BORDER_REPLICATE).astype(np.float32)
     return _WF[k_]
 def pairs(before, after, t, t0, chips=True):
@@ -606,31 +610,35 @@ def clip(k, src_t, z=1.0, cy=960): return zoomc(V[k].at(max(0, src_t - V0[k])).a
 # ---------------- the voice: whole phrases, placed on the timeline
 #  block, source, source parts, timeline start
 T_A = 3.0                                                              # the surgeon opens, then the slider
-T_B, T_C = T_A + 6.0, 21.65                                         # her story runs on over the slider and the request photos
+GAP = 0.3
+SP = [(1.56, 3.60, 0), (4.07, 5.66, 0), (5.78, 8.85), (8.95, 9.82, 0), (10.12, 10.66, 0), (11.38, 15.50, 0), (15.85, 18.66, 0), (18.86, 22.45)]   # the surgeon's story (see WORDS_S)
+T_B = T_A + 6.0; T_C = round(0.15 + sum(p[1] - p[0] for p in SP) + sum(p[2] if len(p) > 2 else GAP for p in SP[:-1]) + 0.4, 2)   # her story runs on over the slider and the request photos
 T_E, T_G = T_C + 7.5, T_C + 13.6
 GAP = 0.3
-VO = [("S", "K2", [(1.56, 8.85), (8.95, 22.45)], 0.15),             # the surgeon tells the story, whole sentences (see WORDS_S)
+# a part (a, o[, gap]) — gap 0 joins the next part straight on: that is how the drawn-out «эээ» sounds are cut out
+VO = [("S", "K2", SP, 0.15),
       ("D", "IMG_0900", [(12.98, 17.76), (17.84, 19.76)], T_C + 0.2),    # «Ну тут ещё всё отекло, конечно. Вот эти уже уши, видите, хорошо, даже несмотря на то, что отёкшие. Но бока ещё как бы нет.»
       ("E", "IMG_0901", [(9.16, 14.76)], T_C + 7.75),                    # «вмятины вот эти, они же не просто вмятины, там и жир не разрастается, они прям плотные очень»
       ("G", "IMG_0900", [(21.70, 27.12)], T_C + 13.8)]                    # «Руки будут ещё меньше, вот тут это всё будет ещё меньше, но попа очень красивая! Вы видели свою попу?»
-WORDS_S = [("Пациентка", 1.60, 2.38), ("обратилась", 2.38, 3.06), ("к", 3.06, 3.18), ("нам", 3.18, 3.90), ("от", 3.90, 4.14), ("другого", 4.14, 4.50), ("доктора,", 4.50, 5.40),
-           ("и", 5.40, 5.84), ("нужно", 5.84, 6.14), ("отметить,", 6.14, 6.64), ("что", 6.76, 6.82), ("пациентка", 6.82, 7.38), ("перфекционистка.", 7.38, 8.80),
-           ("Понятно,", 9.00, 9.72), ("что", 9.94, 10.32), ("у", 10.32, 10.34), ("неё", 10.34, 10.80), ("более-менее", 10.80, 12.24), ("неплохо", 12.24, 12.74),
-           ("сделана", 12.74, 13.12), ("грудь,", 13.12, 13.98), ("но", 14.14, 14.44), ("у", 14.44, 14.56), ("неё", 14.56, 14.94), ("были", 14.94, 15.96),
-           ("определённые", 15.96, 16.98), ("пожелания,", 16.98, 17.80), ("и", 17.80, 18.22), ("она", 18.22, 19.02), ("была", 19.02, 19.28), ("недовольна", 19.28, 19.84),
+WORDS_S = [("Пациентка", 1.60, 2.38), ("обратилась", 2.38, 3.06), ("к", 3.06, 3.18), ("нам", 3.18, 3.45), ("от", 3.45, 3.58), ("другого", 4.10, 4.50), ("доктора,", 4.50, 5.40),
+           ("и", 5.54, 5.66), ("нужно", 5.78, 6.14), ("отметить,", 6.14, 6.64), ("что", 6.76, 6.82), ("пациентка", 6.82, 7.38), ("перфекционистка.", 7.38, 8.80),
+           ("Понятно,", 9.00, 9.72), ("что", 10.12, 10.32), ("у", 10.32, 10.34), ("неё", 10.34, 10.64), ("более-менее", 11.40, 12.24), ("неплохо", 12.24, 12.74),
+           ("сделана", 12.74, 13.12), ("грудь,", 13.12, 13.98), ("но", 13.96, 14.44), ("у", 14.44, 14.56), ("неё", 14.56, 14.94), ("были", 14.94, 15.45),
+           ("определённые", 15.96, 16.98), ("пожелания,", 16.98, 17.80), ("и", 17.80, 18.22), ("она", 18.22, 18.62), ("была", 19.02, 19.28), ("недовольна", 19.28, 19.84),
            ("тем,", 19.84, 20.04), ("что", 20.14, 20.48), ("у", 20.48, 20.50), ("неё", 20.50, 20.76), ("складки", 20.76, 21.26), ("на", 21.26, 21.46), ("разном", 21.46, 21.80), ("уровне.", 21.80, 22.42)]
 # the recogniser misheard «попа» — the words as spoken, with its timings (source seconds)
 WORDS_G = [("Руки", 21.76, 22.32), ("будут", 22.32, 22.62), ("ещё", 22.62, 23.04), ("меньше,", 23.04, 23.44), ("вот", 23.44, 23.68), ("тут", 23.68, 23.96),
            ("это", 23.96, 24.10), ("всё", 24.10, 24.22), ("будет", 24.22, 24.44), ("ещё", 24.44, 24.78), ("меньше,", 24.78, 24.98), ("но", 25.02, 25.20),
            ("попа", 25.20, 25.34), ("очень", 25.34, 25.64), ("красивая!", 25.64, 26.08), ("Вы", 26.08, 26.16), ("видели", 26.16, 26.44), ("свою", 26.44, 26.70), ("попу?", 26.70, 27.10)]
-def vdur(b): x = next(x for x in VO if x[0] == b); return sum(o - a for a, o in x[2]) + GAP * (len(x[2]) - 1)
+def parts3(ps): return [(p[0], p[1], p[2] if len(p) > 2 else GAP) for p in ps]
+def vdur(b): x = next(x for x in VO if x[0] == b); ps = parts3(x[2]); return sum(o - a for a, o, _ in ps) + sum(g for _, _, g in ps[:-1])
 def vstart(b): return next(x for x in VO if x[0] == b)[3]
 def vend(b): return vstart(b) + vdur(b)
 def src_at(b, t):
     _, _, parts, t0 = next(x for x in VO if x[0] == b); u = t - t0
-    for a, o in parts:
-        if u < o - a + GAP: return a + min(u, o - a)
-        u -= o - a + GAP
+    for a, o, g in parts3(parts):
+        if u < o - a + g: return a + min(u, o - a)
+        u -= o - a + g
     return parts[-1][1]
 T_K = vend("G") + 0.35                                                 # her collages, in silence: front held, then 3/4, back, side
 COLL = [("c_2E6E0D6C-F", 3.2), ("c_148D0955-B", 2.2), ("c_789B7EE9-4", 2.2), ("c_EAB517CB-1", 2.4)]
@@ -651,10 +659,10 @@ def load_words():
                     if "@" not in tok: continue
                     w_, tt = tok.rsplit("@", 1); a, o = map(float, tt.split("-")); ws.append((FIX.get(w_, w_), a, o))
         u0 = t0
-        for a, o in parts:
+        for a, o, g in parts3(parts):
             for w_, wa, wo in ws:
                 if wa >= a - 0.05 and wo <= o + 0.1: out.append((b, s_, w_, u0 + max(0, wa - a), u0 + min(wo, o) - a))
-            u0 += o - a + GAP
+            u0 += o - a + g
     return out
 WORDS = load_words()
 def chunks():
@@ -670,16 +678,63 @@ def captions(fr, t):
     for i, ch in enumerate(CHUNKS):
         a = ch[0][3] - 0.06; o = min(ch[-1][4] + 0.25, CHUNKS[i + 1][0][3] - 0.06 if i + 1 < len(CHUNKS) and CHUNKS[i + 1][0][0] == ch[0][0] else ch[-1][4] + 0.25)
         if not (a <= t < o): continue
-        f = mont(34, 300); cy = CAP_Y
-        imgs = [alpha_img(w[2].upper().strip(",.?!"), f) for w in ch]; sp = 12; tw = sum(m.shape[1] for m in imgs) + sp * (len(imgs) - 1)
+        f = mont(27, 300); cy = CAP_Y
+        imgs = [alpha_img(w[2].upper().strip(",.?!"), f) for w in ch]; sp = 9; tw = sum(m.shape[1] for m in imgs) + sp * (len(imgs) - 1)
         p = eback((t - a) / 0.22); sc = 0.8 + 0.2 * p
-        hw, hh = (tw / 2 + 24) * sc, 31 * sc
-        blend(fr, rrect(W / 2 - hw, cy - hh, W / 2 + hw, cy + hh, 16 * sc), 0, 0, NAVY, 0.85 * min(1, p * 2))
+        hw, hh = (tw / 2 + 19) * sc, 24 * sc
+        blend(fr, rrect(W / 2 - hw, cy - hh, W / 2 + hw, cy + hh, 12 * sc), 0, 0, NAVY, 0.85 * min(1, p * 2))
         x = W / 2 - tw * sc / 2
         for m, w in zip(imgs, ch):
             on = w[3] - 0.03 <= t < w[4] + 0.05
             g_ = scaled(m, sc * (1.05 if on else 1.0)); blend(fr, g_, x + (m.shape[1] * sc - g_.shape[1]) / 2, cy - g_.shape[0] / 2, PINK if on else WHITE, min(1, p * 2))
             x += (m.shape[1] + sp) * sc
+
+# ---------------- medical overlays: zones drawn on the photos, the fold lines, a photo card with its zones, the surgeon's name plate
+def wt(b, w0):
+    """when the word starting with w0 is said in block b (timeline seconds)"""
+    return next(x[3] for x in WORDS if x[0] == b and x[2].lower().startswith(w0))
+def tag(fr, txt, cx, y, p, size=26, anchor="c"):
+    """a small navy pill with a pink edge, centred on cx (or starting at cx: "l", or ending at it: "r")"""
+    if p <= 0: return
+    w = alpha_img(txt, mont(size, 600)).shape[1] + 86; k = {"c": 0.5, "l": 0.0, "r": 1.0}[anchor]; pillx(fr, txt, cx - w * eback(p) * k, y, p, size=size)
+def zone(fr, cx, cy, rx, ry, t, t0, sc=1.0, ox=0, oy=0):
+    """a pink ring drawn round a zone, then a soft pulse going out from it"""
+    if t < t0: return
+    u = t - t0; X, Y, rx, ry = ox + cx * sc, oy + cy * sc, rx * sc, ry * sc
+    pts = lambda k: [(X + k * rx * np.cos(a), Y + k * ry * np.sin(a)) for a in np.linspace(-np.pi / 2, 1.5 * np.pi, 90)]
+    path_draw(fr, pts(1.0), eio(u / 0.55), PINK, max(3, int(6 * sc + 2)))
+    ph = (u % 1.3) / 1.3
+    if u > 0.55: path_draw(fr, pts(1 + 0.18 * ph), 1, PINK, 3, op=0.6 * (1 - ph))
+def card(fr, n, t, t0, x0, y0, w=360, h=640, zones=(), t1=None):
+    """a photo card that pops in at (x0, y0); zones: (cx, cy, rx, ry, t_on) in full-frame photo px"""
+    if t < t0 or (t1 and t >= t1 + 0.3): return
+    p = eback((t - t0) / 0.4) * (1 - eio((t - t1) / 0.3) if t1 and t > t1 else 1); 
+    if p <= 0.01: return
+    im = whole(n, w, h); s_ = max(0.05, p); cw, ch_ = int(w * s_), int(h * s_)
+    sm = cv2.resize(im, (cw, ch_), interpolation=cv2.INTER_AREA); X0, Y0 = int(x0 + (w - cw) / 2), int(y0 + (h - ch_) / 2)
+    m = rrect(X0, Y0, X0 + cw, Y0 + ch_, 22 * s_)[Y0:Y0 + ch_, X0:X0 + cw, None]; op = min(1, p)
+    fr[Y0:Y0 + ch_, X0:X0 + cw] = fr[Y0:Y0 + ch_, X0:X0 + cw] * (1 - m * op) + sm * m * op
+    rrect_line(fr, X0, Y0, X0 + cw, Y0 + ch_, 22 * s_, PINK, 3, op)
+    if p > 0.95:
+        for cx, cy, rx, ry, tz in zones: zone(fr, cx, cy, rx, ry, t, tz, w / W, x0, y0)
+FOLD_L = [(237, 483), (260, 507), (300, 523), (353, 527), (400, 517), (440, 497), (463, 470)]   # 0716, under each breast (frame px)
+FOLD_R = [(560, 437), (587, 477), (627, 510), (673, 523), (727, 523), (773, 507), (800, 470)]
+def nameplate(fr, t, t0=0.35, t1=2.75):
+    """the surgeon's icon and name, top left"""
+    if not (t0 <= t < t1 + 0.35): return
+    p = eback((t - t0) / 0.45) * (1 - eio((t - t1) / 0.35) if t > t1 else 1); q = eio((t - t0 - 0.2) / 0.5) * (1 - eio((t - t1) / 0.35) if t > t1 else 1)
+    x, y, r = 80 + 46, 262 + 46, 46 * p
+    if r > 1:
+        dot(fr, x, y, r, NAVY, 0.92); ring(fr, x, y, r, min(1, p), 4)
+        a_, b_ = 0.42 * r, 0.13 * r                                         # a medical cross
+        fill_poly(fr, [(x - b_, y - a_), (x + b_, y - a_), (x + b_, y + a_), (x - b_, y + a_)], PINK)
+        fill_poly(fr, [(x - a_, y - b_), (x + a_, y - b_), (x + a_, y + b_), (x - a_, y + b_)], PINK)
+    t1_ = alpha_img("ПЛАСТИЧЕСКИЙ ХИРУРГ", mont(24, 600)); t2_ = alpha_img("Тваури Анна Романовна", mont(38, 500))
+    tw = max(t1_.shape[1], t2_.shape[1]) + 40
+    if q > 0:
+        blend(fr, rrect(x + 58, y - 46, x + 58 + tw * q, y + 46, 20), 0, 0, NAVY, 0.85 * q)
+        if q > 0.6:
+            o = cl((q - 0.6) / 0.4); blend(fr, t1_, x + 78 - 12 * (1 - o), y - 36, PINK, o); blend(fr, t2_, x + 78 - 12 * (1 - o), y - 4, WHITE, o)
 
 # ---------------- scenes (no labels on the photos)
 def punch(t, t0, a=0.07, d=0.35): return 1 + bump(t, t0, a, d)
@@ -688,6 +743,7 @@ def lowtxt(lines, size=84, bottom=HL_B): return low(Drop(lines, size, LX, 0, max
 def smalltxt(lines, y=HL_B + 34): return Track(lines, 28, LX + 4, y)
 HA = lowtxt(["ГРУДЬ УЖЕ ОПЕРИРОВАЛИ.", "*НО НА ЭТОМ ЕЁ ИСТОРИЯ*", "*С ПЛАСТИКОЙ НЕ ЗАКОНЧИЛАСЬ*"], 70)
 TA = smalltxt(["Моя пациентка ранее оперировалась у другого хирурга."])
+SH_B, SH_A = (502, 170, 1.02, 90), (537, 78, 1.16, 90)   # the slider pair laid shoulder to shoulder (measured on the upright photos)
 SL = [(0.0, 1.0), (0.45, 1.0), (1.9, 0.2), (3.0, 0.7), (4.4, 0.0), (6.0, 0.0)]  # the slider: (time, where the line is, 1 = right edge)
 def slider_x(t):
     t = t - T_A
@@ -696,41 +752,69 @@ def slider_x(t):
     return 0.0
 def s_a(t):
     """a before → after slider, front, neck to knees: before on the left of the line, after on the right"""
-    b, a = whole("0716"), whole("3125", match="0716"); x = slider_x(t); xi = int(round(x))
+    b, a = whole("0716", post=SH_B), whole("3125", post=SH_A); x = slider_x(t); xi = int(round(x))
     fr = np.concatenate([b[:, :xi], a[:, xi:]], 1) if 0 < xi < W else (b.copy() if xi >= W else a.copy())
     if 0 < xi < W:
         fr[:, max(0, xi - 3):xi + 3] = WHITE
         cy = 760; ring(fr, x, cy, 46, 1.0, 5); dot(fr, x, cy, 40, NAVY, 0.85)
         path_draw(fr, [(x - 10, cy - 14), (x - 24, cy), (x - 10, cy + 14)], 1, WHITE, 5); path_draw(fr, [(x + 10, cy - 14), (x + 24, cy), (x + 10, cy + 14)], 1, WHITE, 5)
-    fr = dark(flash(fr, t - T_A)); HA.draw(fr, t, 0.15); TA.draw(fr, t, 1.6); return fr
+    fr = dark(flash(fr, t - T_A)); o = cl((t - T_A - 0.25) / 0.3)
+    chip(fr, "ДО", 80, 250, o); chip(fr, "ПОСЛЕ", 1004 - alpha_img("ПОСЛЕ", mont(30, 600)).shape[1] - 34, 250, o)   # top corners
+    HA.draw(fr, t, 0.15); TA.draw(fr, t, 1.6); return fr
 def s_s(t):
     """the surgeon opens the story (her own voice)"""
     fr = clip("A900s", 0.3 + t, lerp(1.0, 1.06, cl(t / T_A)))
-    fr = dark(fr); HA.draw(fr, t, 0.15); TA.draw(fr, t, 1.6); return fr
+    fr = dark(fr); nameplate(fr, t); HA.draw(fr, t, 0.15); TA.draw(fr, t, 1.6); return fr
 HB = lowtxt(["ЧТО МЫ РЕШИЛИ", "*СКОРРЕКТИРОВАТЬ?*"], 88)
 TB = smalltxt(["Грудь после предыдущей операции, контуры талии,", "объём рук, область галифе и форму ягодиц."])
-REQ = [(0.0, "C1707"), (2.5, "0716"), (5.0, "0728"), (7.5, "0740"), (10.0, "0742")]
+REQ = [(0.0, "C1707"), (1.3, "0728"), (3.3, "0740"), (5.6, "0716")]
+# what was to be corrected, ringed on her photos: (cx, cy, rx, ry, seconds after the photo comes in), then a tag
+ZONES = {"0728": ([(440, 900, 320, 170, 0.25), (190, 620, 85, 240, 0.7), (850, 820, 60, 200, 0.7)], [("ЖИВОТ И ТАЛИЯ", 0.4, 262), ("РУКИ", 0.85, 342)]),
+         "0740": ([(230, 1210, 80, 120, 0.25), (810, 1210, 80, 120, 0.25), (510, 1120, 300, 190, 0.8)], [("ГАЛИФЕ", 0.4, 262), ("ЯГОДИЦЫ", 0.95, 342)])}
 def s_b(t):
     u = t - T_B; k = max(i for i, (u0, _) in enumerate(REQ) if u >= u0); u0, n = REQ[k]; v = u - u0
     fr = clip("C1707", 5.0 + v) if n == "C1707" else whole(n).copy()            # the whole photo, neck to knees, nothing cut off
+    if n == "0716":                                                     # the breast: the folds traced, then a slow push in
+        tf = wt("S", "складки")
+        path_draw(fr, FOLD_L, eio((t - tf + 0.1) / 0.6), PINK, 6); path_draw(fr, FOLD_R, eio((t - tf - 0.15) / 0.6), PINK, 6)
+        fr = zoomc(fr, lerp(1.0, 1.32, eio((t - T_B - u0 - 0.3) / 2.2)), 540, 500)
     if k: fr = flash(fr, v)
-    fr = dark(fr); HB.draw(fr, t, T_B + 0.1); TB.draw(fr, t, T_B + 0.7); return fr
+    fr = dark(fr)
+    if n in ZONES:
+        zs, tags = ZONES[n]
+        for cx, cy, rx, ry, dt in zs: zone(fr, cx, cy, rx, ry, t, T_B + u0 + dt)
+        for k_, (txt, dt, y) in enumerate(tags): tag(fr, txt, W / 2, y, eback((t - T_B - u0 - dt) / 0.35) if t > T_B + u0 + dt else 0)
+    if n == "0716": tag(fr, "СКЛАДКИ ПОД ГРУДЬЮ", W / 2, 610, (t - wt("S", "складки") - 0.4) / 0.35)
+    HB.draw(fr, t, T_B + 0.1); TB.draw(fr, t, T_B + 0.7); return fr
 HC = lowtxt(["РАБОТАЛИ И С ГРУДЬЮ,", "*И С ФИГУРОЙ*"], 84, HL_B - 70)
 TC = smalltxt(["Выполнили коррекцию груди, липосакцию спины, боков,", "рук и области галифе, а полученную жировую ткань", "использовали для липофилинга ягодиц."], HL_B - 70 + 34)
 def s_c(t):
     u = t - T_C; s_ = src_at("D", max(t, vstart("D"))) if t >= vstart("D") else 12.98 - (vstart("D") - t)
     fr = clip("A900", s_, punch(t, T_C) * lerp(1.0, 1.05, cl(u / 7.5)))
-    fr = dark(fr); HC.draw(fr, t, T_C + 0.1); TC.draw(fr, t, T_C + 0.8); return fr
+    fr = dark(fr)
+    tu, tb = wt("D", "уши"), wt("D", "бока")                            # «уши» = the riding-breeches zone; «бока» = the flanks
+    card(fr, "3134", t, tu - 0.5, 640, 250, zones=[(240, 1090, 75, 120, tu), (845, 1090, 75, 120, tu), (270, 640, 70, 110, tb), (800, 640, 70, 110, tb)], t1=T_E - 0.35)
+    tag(fr, "«УШИ» — ЭТО ГАЛИФЕ", 1004, 910, (t - tu - 0.2) / 0.35 if t < tb - 0.1 else 0, anchor="r")
+    tag(fr, "БОКА — ЕЩЁ ОТЁК", 1004, 910, (t - tb - 0.2) / 0.35 if t < T_E - 0.4 else 0, anchor="r")
+    HC.draw(fr, t, T_C + 0.1); TC.draw(fr, t, T_C + 0.8); return fr
 HE = lowtxt(["А С ЯГОДИЦАМИ БЫЛ", "*ОТДЕЛЬНЫЙ НЮАНС...*"], 84)
 def s_e(t):
     u = t - T_E; s_ = src_at("E", max(t, vstart("E"))) if t >= vstart("E") else 9.16 - (vstart("E") - t)
     fr = clip("B901", s_, lerp(1.0, 1.08, cl(u / 6.1)) * punch(t, T_E), 1000)
-    fr = dark(fr); HE.draw(fr, t, T_E + 0.1); return fr
+    fr = dark(fr); tv = wt("E", "вмятины")
+    card(fr, "0740", t, tv - 0.4, 80, 250, zones=[(330, 1080, 120, 150, tv), (700, 1080, 120, 150, tv + 0.2)], t1=T_G - 0.35)
+    tag(fr, "ПЛОТНЫЕ ВМЯТИНЫ", 80, 910, (t - tv - 0.4) / 0.35 if t < T_G - 0.4 else 0, anchor="l")
+    HE.draw(fr, t, T_E + 0.1); return fr
 HG = lowtxt(["ПОСМОТРИТЕ, КАК ИЗМЕНИЛСЯ", "*ОБЩИЙ СИЛУЭТ*"], 84)
 def s_g(t):
     u = t - T_G; s_ = src_at("G", max(t, vstart("G"))) if t >= vstart("G") else 21.70 - (vstart("G") - t)
     fr = clip("A900", s_, punch(t, T_G) * lerp(1.0, 1.05, cl(u / 5.6)))
-    fr = dark(fr); HG.draw(fr, t, T_G + 0.1); return fr
+    fr = dark(fr); tr_, tp = wt("G", "руки"), wt("G", "попа")
+    card(fr, "3125", t, tr_ - 0.4, 640, 250, zones=[(215, 700, 65, 230, tr_), (865, 700, 65, 230, tr_ + 0.15)], t1=tp - 0.3)
+    card(fr, "3134", t, tp, 640, 250, zones=[(540, 960, 240, 170, tp + 0.4)], t1=T_K - 0.35)
+    tag(fr, "РУКИ — ЕЩЁ МЕНЬШЕ", 1004, 910, (t - tr_ - 0.2) / 0.35 if t < tp - 0.3 else 0, anchor="r")
+    tag(fr, "ЛИПОФИЛИНГ ЯГОДИЦ", 1004, 910, (t - tp - 0.5) / 0.35 if t < T_K - 0.4 else 0, anchor="r")
+    HG.draw(fr, t, T_G + 0.1); return fr
 def coll(k):
     po = photo(COLL[k][0]); return cv2.resize(po, (W, H), interpolation=cv2.INTER_AREA) if po.shape[:2] != (H, W) else po
 def s_k(t):
@@ -748,10 +832,10 @@ def base(t):
         if kind == "iris": return iris(old, new, p, 540, 960)
         return zoom_through(old, new, p) if kind == "zoom" else diag_wipe(old, new, p)
     return fn(t)
-LOGO_W = logo_alpha(200)
+LOGO_W = logo_alpha(180)
 def render(t):
     fr = np.asarray(base(t), np.float32).copy(); captions(fr, t)
-    if t < T_K: blend(fr, LOGO_W, W // 2 - LOGO_W.shape[1] // 2, 1578, WHITE, 0.8)
+    if t < T_K: blend(fr, LOGO_W, W // 2 - LOGO_W.shape[1] // 2, 1566, WHITE, 0.8)
     return fr
 
 # ---------------- sound: the voices and the client's sound pack, no music; the collages in silence
@@ -785,9 +869,10 @@ def build_audio(path):
             w = wave.open(os.path.join(WORK, f"{s_}.wav")); x_ = np.frombuffer(w.readframes(w.getnframes()), np.int16).astype(np.float64).reshape(-1, w.getnchannels()).mean(1) / 32768
             X[s_] = hp(x_, 90)
         segs = []
-        for a, o in parts:
-            sg = X[s_][int(a * SR):int(o * SR)].copy(); fi, fo = int(0.015 * SR), int(0.09 * SR)
-            sg[:fi] *= np.sin(np.linspace(0, np.pi / 2, fi)) ** 2; sg[-fo:] *= np.cos(np.linspace(0, np.pi / 2, fo)) ** 2; segs += [sg, np.zeros(int(GAP * SR))]
+        ps = parts3(parts)
+        for k, (a, o, g) in enumerate(ps):
+            sg = X[s_][int(a * SR):int(o * SR)].copy(); fi = int((0.012 if k and ps[k - 1][2] == 0 else 0.015) * SR); fo = int((0.012 if g == 0 else 0.09) * SR)
+            sg[:fi] *= np.sin(np.linspace(0, np.pi / 2, fi)) ** 2; sg[-fo:] *= np.cos(np.linspace(0, np.pi / 2, fo)) ** 2; segs += [sg, np.zeros(int(g * SR))]
         sg = np.concatenate(segs[:-1]); rr = np.sqrt(np.mean(sg[:len(sg) // 960 * 960].reshape(-1, 960) ** 2, 1)); g = 1 / (np.sqrt(np.mean(np.sort(rr)[-max(1, len(rr) * 2 // 5):] ** 2)) + 1e-6)
         i = int(t0 * SR); vo[i:i + len(sg)] += (sg * g)[:n - i]; act[max(0, i - int(0.25 * SR)):i + len(sg) + int(0.1 * SR)] = 1
     vo = np.tanh(vo * 0.16 * 1.6) / 1.6; dd = np.convolve(act, np.ones(int(0.25 * SR)) / int(0.25 * SR), "same")
@@ -811,7 +896,7 @@ COVERS = [(["ПЕРВУЮ ОПЕРАЦИЮ НА ГРУДИ", "*ОНА СДЕЛА
 def make_cover(path, k=0):
     fr = np.zeros((H, W, 3), np.float32) + NAVY
     for j, (n, lab) in enumerate((("0716", "ДО"), ("3125", "ПОСЛЕ"))):
-        fr[150:1110, j * 540:(j + 1) * 540] = whole(n, 540, 960, None if n == "0716" else "0716"); chip(fr, lab, j * 540 + 20, 174)
+        fr[150:1110, j * 540:(j + 1) * 540] = whole(n, 540, 960, post=SH_B if n == "0716" else SH_A); chip(fr, lab, j * 540 + 20, 174)
     fr[150:1110, 538:542] = PINK
     g_ = np.clip((np.arange(H, dtype=np.float32) - 900) / 210, 0, 1)[:, None, None]; fr[:] = fr * (1 - g_) + NAVY * g_
     lines, sub = COVERS[k]; hd = Drop(lines, 92, 70, 1180, maxw=940); hd.draw(fr, 99, 0)
