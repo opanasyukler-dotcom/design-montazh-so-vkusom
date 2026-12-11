@@ -20,3 +20,5 @@ stories_lipo_results/*.mp4
 stories_navel/*.mp4
 # videos sent directly: the repo LFS budget is full
 anon_patient2/*.mp4
+stories_breast_fitness/*.mp4
+stories_breast_fitness/.tmp/
