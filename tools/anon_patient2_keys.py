@@ -92,7 +92,9 @@ VIDEOS = {
                                                                      "anon_patient2_3972_head.json")))], 175, 240, dy=30, flow=False)]),
     "5172": dict(tracks=[head(H5172, 240, 300, flow=False), blur(T5172, 105, 260, flow=False, oy=70)]),
     "5173": dict(tracks=[head(H5173, 250, 320, flow=False)]),
-    "5174": dict(tracks=[head(C5174, 220, 330, dy=-120, flow=False)] + [blur(k, 95, 225, oy=100) for k in T5174[:2]] + [blur(T5174[2], 85, 150, oy=60, flow=False)]),
+    "5174": dict(tracks=[head(C5174, 220, 330, dy=-120, flow=False),
+                         head([(0, 0, 170), (8.4, 0, 170)], 150, 240, flow=False)]  # + her face at the left edge, 0-8 s
+                + [blur(k, 95, 225, oy=100) for k in T5174[:2]] + [blur(T5174[2], 85, 150, oy=60, flow=False)]),
     "5219": dict(tracks=[head(H5219, 210, 300, flow=False),
                          blur([(2.4, 200, 650), (2.8, 170, 600), (3.6, 150, 450), (4.4, 40, 500), (4.8, 20, 500)], 190, 520, flow=False)]
                 + [sticker(k, 100, snap=90, dx=12, frontal=[(5.9, 7.1), (12.4, 12.6), (15.9, 16.4)]) for k in N5219R]
