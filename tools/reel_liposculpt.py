@@ -641,7 +641,7 @@ def src_at(b, t):
         u -= o - a + g
     return parts[-1][1]
 T_K = vend("G") + 0.35                                                 # her collages, in silence: front held, then 3/4, back, side
-COLL = [("c_2E6E0D6C-F", 3.2), ("c_148D0955-B", 2.2), ("c_789B7EE9-4", 2.2), ("c_EAB517CB-1", 2.4)]
+COLL = [("c_2E6E0D6C-F", 3.6), ("c_148D0955-B", 3.0), ("c_789B7EE9-4", 3.0), ("c_EAB517CB-1", 3.2)]   # held long enough to read what was done
 KT = [T_K + sum(d for _, d in COLL[:k]) for k in range(len(COLL))]; DUR = T_K + sum(d for _, d in COLL)
 
 # ---------------- captions: the spoken words, two-three at a time, the word being said in pink (small thin Montserrat on a navy pill)
@@ -817,11 +817,31 @@ def s_g(t):
     HG.draw(fr, t, T_G + 0.1); return fr
 def coll(k):
     po = photo(COLL[k][0]); return cv2.resize(po, (W, H), interpolation=cv2.INTER_AREA) if po.shape[:2] != (H, W) else po
+# what was done, called out on the after photo (top half): (two lines, the point on the body, side "l"/"r", label top y)
+DONE = [[(["Коррекция", "груди"], (600, 225), "r", 250), (["Липосакция", "рук"], (318, 490), "l", 430), (["Липосакция", "галифе"], (715, 760), "r", 700)],
+        [(["Коррекция", "груди"], (705, 215), "r", 250), (["Липосакция", "рук"], (360, 490), "l", 430), (["Липосакция", "боков"], (690, 560), "r", 520)],
+        [(["Липосакция", "спины"], (450, 320), "l", 260), (["Липосакция", "боков"], (752, 470), "r", 420), (["Липофилинг", "ягодиц"], (600, 610), "r", 600), (["Липосакция", "галифе"], (445, 765), "l", 740)],
+        [(["Коррекция", "груди"], (722, 205), "r", 250), (["Липосакция", "живота"], (705, 560), "r", 500), (["Липофилинг", "ягодиц"], (432, 680), "l", 630)]]
+def callout(fr, lines, pt, side, y, p):
+    """a navy label with a pink edge in the black margin, a thin pink line to the zone, a dot on it"""
+    if p <= 0: return
+    f = mont(25, 500); ims = [alpha_img(l.upper(), f) for l in lines]; tw = max(m.shape[1] for m in ims); w, h = tw + 36, 24 + 36 * len(ims)
+    x0 = 76 if side == "l" else 1004 - w; op = min(1, p * 1.6)
+    blend(fr, rrect(x0, y, x0 + w, y + h, 14), 0, 0, NAVY, 0.9 * op); rrect_line(fr, x0, y, x0 + w, y + h, 14, PINK, 2, op)
+    for j, m in enumerate(ims): blend(fr, m, x0 + 18, y + 12 + 36 * j, PINK if j == 0 else WHITE, op)
+    sx, sy = (x0 + w, y + h / 2) if side == "l" else (x0, y + h / 2)
+    q = eio((p - 0.3) / 0.7)
+    if q > 0:
+        path_draw(fr, [(sx, sy), pt], q, PINK, 3); 
+        if q > 0.95: dot(fr, pt[0], pt[1], 9, PINK); ring(fr, pt[0], pt[1], 16, 0.7, 2)
 def s_k(t):
-    """her collages, after on top, before below — held still, no sound"""
+    """her collages, after on top, before below — held still, no sound; what was done called out on the after photo"""
     k = max(i for i, t0 in enumerate(KT) if t >= t0); fr = coll(k).copy(); v = t - KT[k]
     if k > 0 and v < 0.25: p = eio(v / 0.25); fr = coll(k - 1) * (1 - p) + fr * p
-    return np.asarray(fr, np.float32)
+    fr = np.asarray(fr, np.float32).copy()
+    if v >= 0.25 or k == 0:
+        for j, (lines, pt, side, y) in enumerate(DONE[k]): callout(fr, lines, pt, side, y, (v - 0.35 - 0.35 * j) / 0.45)
+    return fr
 
 SCENES = [(0, s_s), (T_A, s_a), (T_B, s_b), (T_C, s_c), (T_E, s_e), (T_G, s_g), (T_K, s_k)]
 TRANS = {T_B: ("zoom", 0.35), T_C: ("diag", 0.4), T_E: ("zoom", 0.35), T_G: ("diag", 0.4), T_K: ("iris", 0.5)}
