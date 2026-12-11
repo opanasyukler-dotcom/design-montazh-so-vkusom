@@ -605,18 +605,32 @@ def clip(k, st, z=1.0, cx=540, cy=960):
     return zoomc(f, z, cx, cy)
 
 # ---------------- timeline
-T_S, T_D, T_Y = 4.0, 9.0, 14.5
+HK = [0.0, 1.5, 5.5, 11.5]                          # the hook: ДО, несколько дней (signed), через год (signed, held), then all three
+T_S = HK[3] + 1.0; T_D, T_Y = T_S + 5.0, T_S + 10.5
 Y0, Y1 = 15.6, 22.9                                  # the one-year clip, source seconds: «Потрогаем?» … «Нет, боюсь…» (cut before «А вы в бюстгальтере?»)
 T_C = T_Y + (Y1 - Y0); CD = 2.2; T_F = T_C + 3 * CD; T_E = T_F + 3.3; ED = 2.2; DUR = T_E + 3 * ED + 0.2
 def Ry(src): return T_Y + src - Y0
 
 # ---------------- the hook: three stages, a cut on every beat, then all three side by side
-HH = low(Drop(["ОДНА ГРУДЬ. ТРИ ЭТАПА.", "*ПОСМОТРИТЕ, КАК МЕНЯЕТСЯ ФОРМА*"], 84, LX, 0, maxw=920))
+HH = low(Drop(["ПОКАЗЫВАЮ,", "*КАК ВОССТАНАВЛИВАЕТСЯ*", "*ГРУДЬ ПОСЛЕ ОПЕРАЦИИ:*"], 80, LX, 0, maxw=920))   # held over all three first frames
 STAGES = [("5847", "ДО"), ("6060", "НЕСКОЛЬКО ДНЕЙ"), ("2272", "ЧЕРЕЗ ГОД")]
-def stage_dots(fr, k, op=1.0):
+def stage_dots(fr, k, op=1.0, x0=None, y0=380):
     """three dots under the chip: where we are on the way ДО → дни → год"""
     for j in range(3):
-        r = 11 if j == k else 7; dot(fr, LX + 16 + j * 34, 345, r, PINK if j <= k else WHITE, op if j <= k else 0.5 * op)
+        r = 13 if j == k else 9; dot(fr, (LX + 18 if x0 is None else x0) + j * 40, y0, r, PINK if j <= k else WHITE, op if j <= k else 0.5 * op)
+def bigchip(fr, txt, x, y, op=1.0):
+    """the stage label, large: navy box, pink edge"""
+    a = alpha_img(txt, mont(46, 600)); w, h = a.shape[1] + 52, 84
+    box = np.zeros((h + 4, w + 4), np.float32); box[2:h + 2, 2:w + 2] = 1; blend(fr, box, x, y, NAVY, 0.85 * op)
+    ln = np.zeros((h + 4, w + 4), np.uint8); cv2.rectangle(ln, (2, 2), (w + 1, h + 1), 255, 3, cv2.LINE_AA); blend(fr, ln.astype(np.float32) / 255, x, y, PINK, op)
+    blend(fr, a, x + 26, y + 2 + (h - a.shape[0]) / 2 + 2, WHITE, op)
+NOTES = {1: ["Сохраняется отёк", "Ткани напряжены", "Верхний полюс выражен"],
+         2: ["Отёк сошёл", "Ткани адаптировались", "Нижний полюс расправился", "Более плавный контур верхнего полюса", "Естественная каплевидная форма груди"]}
+NOTE_DT = 0.7
+def notes(fr, k, u):
+    for j, txt in enumerate(NOTES.get(k, [])):
+        v = u - 0.4 - j * NOTE_DT
+        if v > 0: pillx(fr, txt, LX, 680 + 78 * j, eback(v / 0.35), eio((v - 0.3) / 0.3), 31)
 CY0 = 190                                                                      # collage cards: the photos on a navy page, never stretched past their edge
 FADE = np.clip((np.arange(1100, dtype=np.float32)[:, None, None] - 900) / 200, 0, 1)
 def collage(names, labels, t, t0, stag=0.12, cy0=CY0, chmax=1100):
@@ -632,11 +646,11 @@ def collage(names, labels, t, t0, stag=0.12, cy0=CY0, chmax=1100):
     return fr
 def three_cols(n3, labels, t, t0): return collage(n3, labels, t, t0)
 def s_h(t):
-    if t < 3.0:
-        k = int(t); u = t - k; n, lab = STAGES[k]
-        fr = flash(zoomc(full_photo(n), 1.06 - 0.06 * eo(u / 0.5), 540, 760), u)
-        chip(fr, lab, LX, 262); stage_dots(fr, k); fr = dark(fr)
-    else: fr = three_cols([s_[0] for s_ in STAGES], ["ДО", "ПЕРВЫЕ ДНИ", "ЧЕРЕЗ ГОД"], t, 3.0)
+    if t < HK[3]:
+        k = max(i for i in range(3) if t >= HK[i]); u = t - HK[k]; n, lab = STAGES[k]
+        fr = flash(zoomc(full_photo(n), (1.06 - 0.06 * eo(u / 0.5)) * (1 + 0.035 * eo(u / (HK[k + 1] - HK[k]))), 540, 760), u)
+        fr = dark(fr); bigchip(fr, lab, LX, 250); stage_dots(fr, k, 1.0, LX + alpha_img(lab, mont(46, 600)).shape[1] + 52 + 40, 293); notes(fr, k, u)
+    else: fr = three_cols([s_[0] for s_ in STAGES], ["ДО", "ПЕРВЫЕ ДНИ", "ЧЕРЕЗ ГОД"], t, HK[3])
     HH.draw(fr, t, 0.15); return fr
 
 # ---------------- where we started: her turn ДО, then the surgeon's marking
@@ -759,9 +773,11 @@ BOOST = {}
 SOUNDS = {"whoosh": (0.0, 0.36), "snap": (0.58, 0.72), "clock": (1.30, 3.05), "ticks": (1.95, 3.05),   # sounds.wav: the sound pack, seconds
           "card": (3.15, 3.58), "roll": (3.98, 4.56), "ratchet": (5.15, 6.47)}
 def SFX_HOOK(put, U):
-    put(U["clock"], 0.0, 0.5); put(U["ticks"], 1.75, 0.5)                          # time running: ДО → дни → год
-    for k in (1, 2): put(U["snap"], k * 1.0, 0.45)
-    put(U["whoosh"], 2.85, 0.4); put(U["card"], 3.0, 0.45)                         # the three side by side
+    put(U["clock"], 0.0, 0.5); put(U["ticks"], HK[2] - 0.6, 0.5)                   # time running: ДО → дни → год
+    for k in (1, 2): put(U["snap"], HK[k], 0.45)
+    for k in (1, 2):
+        for j in range(len(NOTES[k])): put(U["card"], HK[k] + 0.4 + j * NOTE_DT, 0.3)   # each note
+    put(U["whoosh"], HK[3] - 0.15, 0.4); put(U["card"], HK[3], 0.45)               # the three side by side
     put(U["whoosh"], T_S - 0.15, 0.4); put(U["snap"], T_S + 2.3, 0.4); put(U["snap"], T_S + 2.6, 0.4)
     put(U["whoosh"], T_D - 0.15, 0.4); put(U["card"], T_D + 4.45, 0.45)
     put(U["ratchet"], T_Y - 1.0, 0.45); put(U["whoosh"], T_Y - 0.1, 0.4)          # the year wound forward
