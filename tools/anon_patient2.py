@@ -188,7 +188,7 @@ def anonymise(fr, n, cfg, paths, cache, fa, state):
             head_blur(fr, x, y, *tr["r"])
             if tr.get("twice"): head_blur(fr, x, y, *tr["r"])
         elif tr["kind"] == "blur":
-            pix_blur(fr, x, y, *tr["r"])
+            pix_blur(fr, x, y + tr.get("oy", 0), *tr["r"])
         else:
             if i in snapped: x, y = snapped[i]
             t = n / FPS
