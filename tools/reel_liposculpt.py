@@ -734,7 +734,7 @@ def SFX_HOOK(put, U):
     put(U["ratchet"], 0.45, 0.18)                                         # the slider
     for t0 in (T_B, T_C, T_E, T_G): put(U["whoosh"], t0 - 0.12, 0.38)
     for u0, _ in REQ[1:]: put(U["card"], T_B + u0 - 0.04, 0.35)
-MUSIC = None; M0 = 0.5                                                # no music (the client's call); G_VO, G_GAP = 0.03, 0.08
+MUSIC = None; M0 = 0.5; G_VO, G_GAP = 0.03, 0.08                         # no music (the client's call)
 def track(n):
     if not MUSIC or not os.path.exists(MUSIC): return np.zeros((n, 2))
     w = wave.open(MUSIC); x = np.frombuffer(w.readframes(w.getnframes()), np.int16).astype(np.float64).reshape(-1, w.getnchannels()) / 32768
