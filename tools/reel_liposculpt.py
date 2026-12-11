@@ -603,17 +603,20 @@ def pairs(before, after, t, t0, chips=True):
     fr[H // 2 - 2:H // 2 + 2] = PINK; return fr
 
 # ---------------- the clips (1080x1920, 30 fps, already cropped: no face, no bare chest in frame)
-V = {k: Src(os.path.join(WORK, f"{k}.mp4")) for k in ("A900", "B901", "C1707")}
-V0 = {"A900": 12.0, "B901": 8.5, "C1707": 4.0}                        # where each cut-down clip starts in its source
+V = {k: Src(os.path.join(WORK, f"{k}.mp4")) for k in ("A900", "A900s", "B901", "C1707")}
+V0 = {"A900": 12.0, "A900s": 0.0, "B901": 8.5, "C1707": 4.0}                        # where each cut-down clip starts in its source
 def clip(k, src_t, z=1.0, cy=960): return zoomc(V[k].at(max(0, src_t - V0[k])).astype(np.float32) / 255, z, 540, cy)
 
 # ---------------- the voice: whole phrases, placed on the timeline
 #  block, source, source parts, timeline start
-T_B, T_C, T_E, T_G = 4.0, 9.6, 17.1, 23.2
+T_A = 3.0                                                              # the surgeon opens, then the slider
+T_B, T_C, T_E, T_G = T_A + 4.0, T_A + 9.6, T_A + 17.1, T_A + 23.2
 GAP = 0.3
-VO = [("D", "IMG_0900", [(12.98, 17.76), (17.84, 19.76)], 9.8),    # «Ну тут ещё всё отекло, конечно. Вот эти уже уши, видите, хорошо, даже несмотря на то, что отёкшие. Но бока ещё как бы нет.»
-      ("E", "IMG_0901", [(9.16, 14.76)], 17.35),                    # «вмятины вот эти, они же не просто вмятины, там и жир не разрастается, они прям плотные очень»
-      ("G", "IMG_0900", [(21.70, 27.12)], 23.4)]                    # «Руки будут ещё меньше, вот тут это всё будет ещё меньше, но попа очень красивая! Вы видели свою попу?»
+VO = [("S", "K2", [(1.56, 5.20)], 0.15),                            # the surgeon: «Пациентка обратилась к нам от другого доктора»
+      ("D", "IMG_0900", [(12.98, 17.76), (17.84, 19.76)], T_A + 9.8),    # «Ну тут ещё всё отекло, конечно. Вот эти уже уши, видите, хорошо, даже несмотря на то, что отёкшие. Но бока ещё как бы нет.»
+      ("E", "IMG_0901", [(9.16, 14.76)], T_A + 17.35),                    # «вмятины вот эти, они же не просто вмятины, там и жир не разрастается, они прям плотные очень»
+      ("G", "IMG_0900", [(21.70, 27.12)], T_A + 23.4)]                    # «Руки будут ещё меньше, вот тут это всё будет ещё меньше, но попа очень красивая! Вы видели свою попу?»
+WORDS_S = [("Пациентка", 1.60, 2.38), ("обратилась", 2.38, 3.06), ("к", 3.06, 3.18), ("нам", 3.18, 3.90), ("от", 3.90, 4.14), ("другого", 4.14, 4.50), ("доктора.", 4.50, 5.10)]
 # the recogniser misheard «попа» — the words as spoken, with its timings (source seconds)
 WORDS_G = [("Руки", 21.76, 22.32), ("будут", 22.32, 22.62), ("ещё", 22.62, 23.04), ("меньше,", 23.04, 23.44), ("вот", 23.44, 23.68), ("тут", 23.68, 23.96),
            ("это", 23.96, 24.10), ("всё", 24.10, 24.22), ("будет", 24.22, 24.44), ("ещё", 24.44, 24.78), ("меньше,", 24.78, 24.98), ("но", 25.02, 25.20),
@@ -637,6 +640,7 @@ def load_words():
     out = []
     for b, s_, parts, t0 in VO:
         if b == "G": ws = WORDS_G
+        elif b == "S": ws = WORDS_S
         else:
             ws = []
             for ln in open(os.path.join(SRC, f"tr_{s_}.txt"), encoding="utf-8"):
@@ -684,6 +688,7 @@ HA = lowtxt(["ГРУДЬ УЖЕ ОПЕРИРОВАЛИ.", "*НО НА ЭТОМ �
 TA = smalltxt(["Моя пациентка ранее оперировалась у другого хирурга."])
 SL = [(0.0, 1.0), (0.45, 1.0), (1.7, 0.22), (2.3, 0.62), (3.3, 0.0)]  # the slider: (time, where the line is, 1 = right edge)
 def slider_x(t):
+    t = t - T_A
     for (t0, a), (t1, b) in zip(SL, SL[1:]):
         if t < t1: return W * lerp(a, b, eio((t - t0) / (t1 - t0)) if t > t0 else 0)
     return 0.0
@@ -695,6 +700,10 @@ def s_a(t):
         fr[:, max(0, xi - 3):xi + 3] = WHITE
         cy = 760; ring(fr, x, cy, 46, 1.0, 5); dot(fr, x, cy, 40, NAVY, 0.85)
         path_draw(fr, [(x - 10, cy - 14), (x - 24, cy), (x - 10, cy + 14)], 1, WHITE, 5); path_draw(fr, [(x + 10, cy - 14), (x + 24, cy), (x + 10, cy + 14)], 1, WHITE, 5)
+    fr = dark(flash(fr, t - T_A)); HA.draw(fr, t, 0.15); TA.draw(fr, t, 1.6); return fr
+def s_s(t):
+    """the surgeon opens the story (her own voice)"""
+    fr = clip("A900s", 0.3 + t, lerp(1.0, 1.06, cl(t / T_A)))
     fr = dark(fr); HA.draw(fr, t, 0.15); TA.draw(fr, t, 1.6); return fr
 HB = lowtxt(["ЧТО МЫ РЕШИЛИ", "*СКОРРЕКТИРОВАТЬ?*"], 88)
 TB = smalltxt(["Грудь после предыдущей операции, контуры талии,", "объём рук, область галифе и форму ягодиц."])
@@ -728,7 +737,7 @@ def s_k(t):
     if k > 0 and v < 0.25: p = eio(v / 0.25); fr = coll(k - 1) * (1 - p) + fr * p
     return np.asarray(fr, np.float32)
 
-SCENES = [(0, s_a), (T_B, s_b), (T_C, s_c), (T_E, s_e), (T_G, s_g), (T_K, s_k)]
+SCENES = [(0, s_s), (T_A, s_a), (T_B, s_b), (T_C, s_c), (T_E, s_e), (T_G, s_g), (T_K, s_k)]
 TRANS = {T_B: ("zoom", 0.35), T_C: ("diag", 0.4), T_E: ("zoom", 0.35), T_G: ("diag", 0.4), T_K: ("iris", 0.5)}
 def base(t):
     k = max(i for i, (s0, _) in enumerate(SCENES) if t >= s0); s0, fn = SCENES[k]; kind, d = TRANS.get(s0, ("none", 0))
@@ -757,8 +766,8 @@ def SFX_HOOK(put, U):
     if len(KEYS) == 1: kl = int((n_ch * HA.stag + 0.35) * SR); kb = KEYS[0][:kl].copy(); f_ = int(0.2 * SR); kb[-f_:] *= np.linspace(1, 0, f_); put(kb, 0.15, 0.6)
     else:
         for j in range(n_ch): put(KEYS[j % len(KEYS)], 0.15 + j * HA.stag, 0.45)     # typing under the title, letter by letter
-    put(U["ratchet"], 0.45, 0.18)                                         # the slider
-    for t0 in (T_B, T_C, T_E, T_G): put(U["whoosh"], t0 - 0.12, 0.38)
+    put(U["ratchet"], T_A + 0.45, 0.18)                                         # the slider
+    for t0 in (T_A, T_B, T_C, T_E, T_G): put(U["whoosh"], t0 - 0.12, 0.38)
     for u0, _ in REQ[1:]: put(U["card"], T_B + u0 - 0.04, 0.35)
 MUSIC = None; M0 = 0.5; G_VO, G_GAP = 0.03, 0.08                         # no music (the client's call)
 def track(n):
