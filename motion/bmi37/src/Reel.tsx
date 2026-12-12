@@ -251,7 +251,6 @@ export const Reel: React.FC = () => {
         <Full>
           <FullImg src="photo_marked.png" />
           {t >= K.lipo - 0.8 && <div style={{position: 'absolute', inset: 0, opacity: eo(t, K.lipo - 0.8, 0.25)}}><FullVid start={K.lipo - 0.8} src={150} rate={4.2} /></div>}
-          <Zones t={t} />
           <Pill t={t} a={K.gr1} text="1 ЭТАП" x={900} y={P(0, 170)[1]} anchor="r" size={24} />
         </Full>
       </Panel>
@@ -361,15 +360,15 @@ export const Reel: React.FC = () => {
           background: light ? 'rgba(255,255,255,0.92)' : 'linear-gradient(145deg,#f1dcbc,#c9a777)', color: NAVY, fontFamily: BEBAS, fontSize: 50, transform: `scale(${lerp(0.3, 1, s)}) rotate(${(1 - s) * -25}deg)`,
           boxShadow: '0 10px 20px rgba(0,5,20,0.35), inset 0 2px 0 rgba(255,255,255,0.6), inset 0 -4px 0 rgba(0,0,0,0.15)'}}>{n}</div>; };
         return <>
-          <Glass x={80} y={1305} w={780} h={232} op={op} style={{transform: `perspective(1400px) rotateX(${(1 - g) * 18}deg) translateY(${(1 - g) * 60}px)`}}>
+          <Glass x={80} y={1180} w={780} h={232} op={op} style={{transform: `perspective(1400px) rotateX(${(1 - g) * 18}deg) translateY(${(1 - g) * 60}px)`}}>
             <div style={{padding: '18px 28px'}}>
               <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center'}}><Tag text="ПЛАН ОПЕРАЦИИ" /><Tag text="ПРЕДВАРИТЕЛЬНО" color="rgba(255,255,255,0.55)" /></div>
               <div style={{display: 'flex', alignItems: 'center', gap: 20, marginTop: 18}}>{tile('1', S.plan + 0.2)}<div style={{fontFamily: MONT, fontWeight: 500, fontSize: 28, color: WHITE, width: 100}}>этап</div>{chip('грудь', K.gr1 - 0.1)}{chip('живот', K.zh1 - 0.1)}</div>
               <div style={{display: 'flex', alignItems: 'center', gap: 20, marginTop: 16}}>{tile('2', S.plan + 0.35, true)}<div style={{fontFamily: MONT, fontWeight: 500, fontSize: 28, color: WHITE, width: 100}}>этап</div>{chip('липосакция бёдер', K.lipo - 0.05)}</div>
             </div>
           </Glass>
-          <Cursor t={t} op={op} path={[{t: S.plan + 0.4, x: 760, y: 1500}, {t: K.gr1 - 0.1, x: 360, y: 1393, click: true}, {t: K.zh1 - 0.1, x: 500, y: 1393, click: true}, {t: K.lipo - 0.05, x: 420, y: 1473, click: true}, {t: S.final, x: 760, y: 1510}]} />
-          <div style={{position: 'absolute', left: 80, width: 780, top: 1200, padding: '12px 22px', borderRadius: 18, background: 'rgba(0,12,40,0.7)', textAlign: 'left', fontFamily: MONT, fontWeight: 400, fontSize: 20, lineHeight: 1.35, color: 'rgba(255,255,255,0.85)', opacity: win(t, S.plan + 0.8, S.final, 0.5, 0.3)}}>
+          <Cursor t={t} op={op} path={[{t: S.plan + 0.4, x: 760, y: 1380}, {t: K.gr1 - 0.1, x: 360, y: 1268, click: true}, {t: K.zh1 - 0.1, x: 500, y: 1268, click: true}, {t: K.lipo - 0.05, x: 420, y: 1348, click: true}, {t: S.final, x: 760, y: 1390}]} />
+          <div style={{position: 'absolute', left: 80, width: 780, top: 1428, padding: '12px 22px', borderRadius: 18, background: 'rgba(0,12,40,0.7)', textAlign: 'left', fontFamily: MONT, fontWeight: 400, fontSize: 20, lineHeight: 1.35, color: 'rgba(255,255,255,0.85)', opacity: win(t, S.plan + 0.8, S.final, 0.5, 0.3)}}>
             Это предварительно озвученный план. Возможность и объём операции определяются после очного обследования.</div>
         </>;
       })()}
@@ -379,7 +378,7 @@ export const Reel: React.FC = () => {
         <Glass x={80} y={1020} w={920} h={320} op={eo(t, S.final, 0.45)}>
         <div style={{padding: '28px 36px'}}>
           <Words t={t} a={S.final + 0.15} text="А ВЫ ДУМАЛИ, ЧТО ПЕРЕД ПЛАСТИКОЙ" size={62} stagger={0.07} />
-          <Words t={t} a={S.final + 0.6} text="*ОБЯЗАТЕЛЬНО* НУЖНО СТАТЬ *ХУДОЙ?*" size={62} stagger={0.08} />
+          <Words t={t} a={S.final + 0.6} text="*ОБЯЗАТЕЛЬНО* НУЖНО *СНИЗИТЬ* *ВЕС?*" size={62} stagger={0.08} />
           <div style={{height: 6, borderRadius: 3, background: PINK, width: 420 * io(t, S.final + 1.3, 0.5), marginTop: 6}} />
           <div style={{fontFamily: MONT, fontWeight: 400, fontSize: 22, lineHeight: 1.35, color: 'rgba(255,255,255,0.8)', marginTop: 14, opacity: eo(t, S.final + 1.6, 0.5)}}>
             Решение зависит от состояния здоровья, рисков и возможностей безопасной коррекции.</div>
