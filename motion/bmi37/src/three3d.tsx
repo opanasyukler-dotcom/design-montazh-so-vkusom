@@ -26,7 +26,7 @@ export const Studio: React.FC<{bg?: boolean}> = ({bg = true}) => (
     <ambientLight intensity={0.25} />
     <directionalLight position={[3, 5, 6]} intensity={1.6} />
     <directionalLight position={[-4, -2, 3]} intensity={0.5} color={PINK} />
-    <Environment resolution={256}>
+    <Environment resolution={128} frames={1}>
       <Lightformer form="rect" intensity={3.2} position={[0, 4, 4]} scale={[8, 2.2, 1]} />
       <Lightformer form="rect" intensity={1.6} color={PINK} position={[-5, 0, 2]} rotation-y={Math.PI / 2} scale={[4, 6, 1]} />
       <Lightformer form="rect" intensity={1.4} position={[5, 1, 1]} rotation-y={-Math.PI / 2} scale={[3, 6, 1]} />
