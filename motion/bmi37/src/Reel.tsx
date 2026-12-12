@@ -167,13 +167,13 @@ const Zones: React.FC<{t: number}> = ({t}) => {
 };
 
 /** the patient cut out of her room (background removed), whole, on black, at photo scale k (1 = the photo's own size: sharp); the top 60 px (the chin) cut off and faded */
-const PHOTO_CY = 990;
+const PHOTO_CY = 1170;
 const FullPhoto: React.FC<{src: string; z?: number}> = ({src, z = 1}) => <CutPhoto src={src} k={z} cx={530} />;
 
 const CutPhoto: React.FC<{src: string; k: number; cx: number; children?: React.ReactNode}> = ({src, k, cx, children}) => (
   <div style={{position: 'absolute', inset: 0, overflow: 'hidden', background: '#000'}}>
     <div style={{position: 'absolute', left: 540 - cx * k, top: PHOTO_CY - 584 * k, width: 1080, height: 1168, transform: `scale(${k})`, transformOrigin: '0 0',
-      WebkitMaskImage: 'linear-gradient(to bottom, transparent 70px, black 320px, black 1060px, transparent 1168px)', maskImage: 'linear-gradient(to bottom, transparent 70px, black 320px, black 1060px, transparent 1168px)'}}>
+      WebkitMaskImage: 'none', maskImage: 'none'}}>
       <Img src={staticFile(src.replace('.png', '_cut.png'))} style={{position: 'absolute', left: 0, top: 0, width: 1080, height: 1168}} />
       {children}
     </div>
@@ -216,7 +216,7 @@ export const Reel: React.FC = () => {
       <Backdrop t={t} />
 
       {/* --- hook: the photo in glass, the champagne 37, the gauge */}
-      {t < S.surg1 + 0.4 && <AbsoluteFill style={{opacity: 1 - io(t, S.surg1 - 0.1, 0.45)}}><FullPhoto src="photo_clean.png" z={1.1 - 0.1 * eo(t, 0, 2.6)} /></AbsoluteFill>}
+      {t < S.surg1 + 0.4 && <AbsoluteFill style={{opacity: 1 - io(t, S.surg1 - 0.1, 0.45)}}><FullPhoto src="photo_clean.png" z={1.05 - 0.05 * eo(t, 0, 2.6)} /></AbsoluteFill>}
       {t < S.surg1 + 0.1 && (
         <Glass x={80} y={250} w={920} h={290} op={eo(t, 0.1, 0.4) * (1 - io(t, S.surg1 - 0.35, 0.35))}>
           <div style={{padding: '40px 30px 0 300px'}}>
@@ -230,10 +230,10 @@ export const Reel: React.FC = () => {
       {/* --- photo panels */}
       <Panel t={t} a={S.mark_abd} b={S.abd} y={0}><Shot start={S.mark_abd - 0.35} src={100.6 - 0.35 * 3.9} rate={3.9} /></Panel>
       {t >= S.abd - 0.35 && t < S.surg2 + 0.35 && (() => {
-        const k = lerp(1.15, 1.0, io(t, S.abd - 0.3, 2.2)); const m = (x: number, y: number) => [540 + (x - ABD_CX) * k, PHOTO_CY + (y - 584) * k];
+        const k = lerp(1.05, 1.0, io(t, S.abd - 0.3, 2.2)); const m = (x: number, y: number) => [540 + (x - ABD_CX) * k, PHOTO_CY + (y - 584) * k];
         return <Panel t={t} a={S.abd} b={S.surg2} y={0} h={1920}>
           <CutPhoto src="photo_clean.png" k={k} cx={ABD_CX}><AbdScheme t={t} /></CutPhoto>
-          <Pill t={t} a={K.abd + 0.35} text="АБДОМИНОПЛАСТИКА" x={610} y={1290} size={26} />
+          <Pill t={t} a={K.abd + 0.35} text="АБДОМИНОПЛАСТИКА" x={610} y={m(0, 875)[1]} size={26} />
           <Pill t={t} a={K.dia - 0.2} text="ДИАСТАЗ" x={m(572, 0)[0]} y={m(0, 380)[1]} light size={24} />
           <Pill t={t} a={K.dia + 0.9} text="УШИВАНИЕ ДИАСТАЗА" x={m(572, 0)[0]} y={m(0, 300)[1]} size={26} />
           <Pill t={t} a={K.tal + 0.3} text="ТАЛИЯ" x={m(840, 0)[0]} y={m(0, 501)[1] - 60} light size={24} />
@@ -241,7 +241,7 @@ export const Reel: React.FC = () => {
       })()}
       <Panel t={t} a={S.mark_br} b={S.breast} y={752} from="bottom"><Shot start={S.mark_br - 0.35} src={110.2 - 0.35 * 2.5} rate={2.5} /></Panel>
       <Panel t={t} a={S.wide} b={S.close} y={0} h={1920}>
-        <FullPhoto src="photo_clean.png" z={1.1 - 0.1 * eo(t, S.wide - 0.3, 2.2)} />
+        <FullPhoto src="photo_clean.png" z={1.05 - 0.05 * eo(t, S.wide - 0.3, 2.2)} />
       </Panel>
       <Panel t={t} a={S.plan} b={S.final} y={0}>
         <Img src={staticFile('photo_marked.png')} style={{width: 1080, height: 1168}} />
@@ -251,7 +251,7 @@ export const Reel: React.FC = () => {
         <Pill t={t} a={K.lipo} text="2 ЭТАП" x={540} y={P(0, 470)[1]} light />
       </Panel>
       <Panel t={t} a={S.final} b={DUR + 1} y={0} h={1920}>
-        <FullPhoto src="photo_final.png" z={1.06 - 0.06 * eo(t, S.final, 3.5)} />
+        <FullPhoto src="photo_final.png" z={1.04 - 0.04 * eo(t, S.final, 3.5)} />
       </Panel>
 
       {/* --- 3D scenes */}

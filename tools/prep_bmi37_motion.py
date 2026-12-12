@@ -50,7 +50,16 @@ for name, t in (("photo_clean", 10.0), ("photo_marked", 149.0), ("photo_final", 
     if not os.path.exists(cut):
         from rembg import remove, new_session
         from PIL import Image
-        remove(Image.open(out).convert("RGB"), session=new_session("u2net_human_seg"), post_process_mask=True).save(cut)
+        im = remove(Image.open(out).convert("RGB"), session=new_session("u2net_human_seg"), post_process_mask=True)
+        from PIL import ImageDraw                                  # no chin (top centre) and no scrap of the wallpaper (top right) left in
+        m = Image.new("L", im.size, 255); d = ImageDraw.Draw(m)
+        d.ellipse((400, -45, 620, 40), fill=0); d.rectangle((840, 0, 1040, 26), fill=0)
+        px, mp = im.load(), m.load()
+        for y in range(80):                                        # wallpaper pink has blue near green; skin has far less blue
+            for x in range(780, 1080):
+                r, g, b, _ = px[x, y]
+                if b >= g - 12 or r - b < 40: mp[x, y] = 0
+        a = im.getchannel("A"); im.putalpha(Image.composite(a, m, m)); im.save(cut)
 run("cp", os.path.join(B.SRC, "logo.png"), os.path.join(PUB, "logo.png"))
 
 # ---- timeline for the composition
