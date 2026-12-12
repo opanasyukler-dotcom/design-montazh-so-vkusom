@@ -73,12 +73,12 @@ const Surgeon: React.FC<{t: number}> = ({t}) => {
 };
 
 /* ------------------------------------------------------------------ the patient's photo / the tablet recording (face cut off) */
-const Panel: React.FC<{t: number; a: number; b: number; y: number; from?: 'top' | 'bottom'; children: React.ReactNode}> = ({t, a, b, y, from = 'top', children}) => {
+const Panel: React.FC<{t: number; a: number; b: number; y: number; h?: number; from?: 'top' | 'bottom'; children: React.ReactNode}> = ({t, a, b, y, h = 1168, from = 'top', children}) => {
   if (t < a - 0.35 || t >= b + 0.35) return null;
   const pi = io(t, a - 0.3, 0.6), po = io(t, b - 0.3, 0.6);
   const clip = from === 'top' ? `inset(0 0 ${(1 - pi) * 100}% 0 round 0 0 ${40 * pi}px ${40 * pi}px)` : `inset(${(1 - pi) * 100}% 0 0 0 round ${40 * pi}px ${40 * pi}px 0 0)`;
   return (
-    <div style={{position: 'absolute', left: 0, top: y, width: 1080, height: 1168, clipPath: clip, opacity: 1 - po, overflow: 'hidden'}}>
+    <div style={{position: 'absolute', left: 0, top: y, width: 1080, height: h, clipPath: clip, opacity: 1 - po, overflow: 'hidden'}}>
       {children}
     </div>
   );
@@ -89,17 +89,46 @@ const Shot: React.FC<{start: number; src: number; rate: number}> = ({start, src,
   </Sequence>
 );
 
+/** the rectus muscles drawn on the belly: apart (the diastasis, the linea alba widened), then sewn together along the midline */
+const Rectus: React.FC<{t: number}> = ({t}) => {
+  const show = eo(t, K.dia - 0.35, 0.5); if (show <= 0) return null;
+  const join = io(t, K.dia + 0.5, 0.9); const gap = lerp(86, 6, join);
+  const cx = 572, y0 = 412, y1 = 742, w0 = 118, w1 = 64;
+  const muscle = (sg: number) => {
+    const xi = cx + sg * gap / 2, xo = xi + sg * w0, xb = xi + sg * w1;              // inner edge, outer edge at the top, at the bottom
+    const d = `M${xi},${y0 + 18} Q${xi},${y0} ${xi + sg * 30},${y0} L${xo - sg * 24},${y0 + 6} Q${xo},${y0 + 10} ${xo + sg * 4},${y0 + 40}
+      Q${xo + sg * 10},${(y0 + y1) / 2} ${xb},${y1 - 20} Q${xb - sg * 8},${y1} ${xi + sg * 14},${y1} Q${xi},${y1} ${xi},${y1 - 22} Z`;
+    const lines = [0.24, 0.46, 0.68].map((k) => { const y = y0 + (y1 - y0) * k; const xe = lerp(xo, xb, k) - sg * 6;
+      return <path key={k} d={`M${xi + sg * 4},${y + 6} Q${(xi + xe) / 2},${y - 10} ${xe},${y + 4}`} stroke="rgba(255,255,255,0.85)" strokeWidth={4} fill="none" strokeLinecap="round" />; });
+    const fib = Array.from({length: 5}, (_, i) => { const u = (i + 1) / 6; const xt = lerp(xi, xo, u), xbb = lerp(xi, xb, u);
+      return <path key={i} d={`M${xt},${y0 + 14} L${xbb},${y1 - 14}`} stroke="rgba(255,255,255,0.22)" strokeWidth={2.5} />; });
+    return <g key={sg}><path d={d} fill="url(#mus)" stroke={WHITE} strokeWidth={4} />{fib}{lines}</g>;
+  };
+  return (
+    <g opacity={show}>
+      <defs><linearGradient id="mus" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#d4646a" stopOpacity={0.78} /><stop offset="100%" stopColor="#b8474f" stopOpacity={0.7} /></linearGradient></defs>
+      {muscle(-1)}{muscle(1)}
+      {join < 0.15 && <g opacity={1 - join / 0.15}>
+        <line x1={cx - gap / 2 + 8} y1={560} x2={cx + gap / 2 - 8} y2={560} stroke={WHITE} strokeWidth={4} />
+        <polyline points={`${cx - gap / 2 + 22},${548} ${cx - gap / 2 + 8},${560} ${cx - gap / 2 + 22},${572}`} fill="none" stroke={WHITE} strokeWidth={4} />
+        <polyline points={`${cx + gap / 2 - 22},${548} ${cx + gap / 2 - 8},${560} ${cx + gap / 2 - 22},${572}`} fill="none" stroke={WHITE} strokeWidth={4} />
+      </g>}
+      {Array.from({length: 7}, (_, i) => { const p = eo(t, K.dia + 0.7 + i * 0.12, 0.25); const y = y0 + 30 + i * (y1 - y0 - 60) / 6;
+        return <g key={i} opacity={p} stroke={'#f0d9b5'} strokeWidth={5} strokeLinecap="round">
+          <line x1={cx - 16 * p} y1={y - 12 * p} x2={cx + 16 * p} y2={y + 12 * p} /><line x1={cx - 16 * p} y1={y + 12 * p} x2={cx + 16 * p} y2={y - 12 * p} /></g>; })}
+    </g>
+  );
+};
+
 /** the abdominoplasty plan drawn over the photo: the low incision, the diastasis seam, the waist */
 const AbdScheme: React.FC<{t: number}> = ({t}) => {
-  const inc = io(t, K.abd - 0.05, 0.8), seam = io(t, K.dia + 0.5, 0.9), wa = eo(t, K.tal, 0.6);
+  const inc = io(t, K.abd - 0.05, 0.8), wa = eo(t, K.tal, 0.6);
   const [x0, y0] = P(118, 268), [x1, y1] = P(244, 334), [x2, y2] = P(372, 268);
-  const [cx] = P(244, 0), [, sy0] = P(0, 165), [, sy1] = P(0, 300);
-  const zig = Array.from({length: 15}, (_, i) => `${cx + (i % 2 ? 16 : -16)},${sy0 + i * (sy1 - sy0) / 14}`).join(' ');
   return (
     <svg width={1080} height={1168} style={{position: 'absolute', left: 0, top: 0}}>
       <path d={`M${x0},${y0} Q${x1},${y1} ${x2},${y2}`} fill="none" stroke="rgba(255,255,255,0.55)" strokeWidth={22} strokeLinecap="round" pathLength={1} strokeDasharray="1 1" strokeDashoffset={1 - inc} />
       <path d={`M${x0},${y0} Q${x1},${y1} ${x2},${y2}`} fill="none" stroke={PINK} strokeWidth={9} strokeLinecap="round" pathLength={1} strokeDasharray="1 1" strokeDashoffset={1 - inc} />
-      <polyline points={zig} fill="none" stroke={WHITE} strokeWidth={7} strokeLinejoin="round" pathLength={1} strokeDasharray="1 1" strokeDashoffset={1 - seam} />
+      <Rectus t={t} />
       {[-1, 1].map((sg) => {
         const [xo, yy] = P(244 + sg * 165, 205), [xi] = P(244 + sg * 115, 0);
         const xe = lerp(xo, xi, wa);
@@ -135,11 +164,19 @@ const Zones: React.FC<{t: number}> = ({t}) => {
   );
 };
 
+/** the patient's photo on the whole screen: cover, the body (hips at x 225–835) kept whole, cut below the chin; only the spread arms go out of frame */
+const FullPhoto: React.FC<{src: string; z?: number}> = ({src, z = 1}) => {
+  const k = 1.69 * z;
+  return <div style={{position: 'absolute', inset: 0, overflow: 'hidden'}}>
+    <Img src={staticFile(src)} style={{position: 'absolute', width: 1080 * k, height: 1168 * k, left: 540 - 530 * k, top: 960 - (960 / 1.69 + 30) * k}} />
+  </div>;
+};
+
 /* ------------------------------------------------------------------ captions: phrases, word by word; strong words pink and heavier */
 const capY = (t: number): number | null => {
-  if (t < S.surg1) return 1530; if (t < S.mark_abd) return 1440; if (t < S.abd) return 1470; if (t < S.surg2) return 1090;
+  if (t < S.surg1) return 1445; if (t < S.mark_abd) return 1440; if (t < S.abd) return 1440; if (t < S.surg2) return 1090;
   if (t < S.mark_br) return 1440; if (t < S.breast) return 690; if (t < S.wide) return 575; if (t < S.close) return null;
-  if (t < S.decide) return 1500; if (t < S.split) return 1440; if (t < S.plan) return 1520; return null;
+  if (t < S.decide) return 1440; if (t < S.split) return 1440; if (t < S.plan) return 1440; return null;
 };
 const Captions: React.FC<{t: number}> = ({t}) => {
   const i = CHUNKS.findIndex((c, k) => t >= c.t - 0.05 && t < Math.min(c.e + 0.25, k + 1 < CHUNKS.length ? CHUNKS[k + 1].t - 0.05 : 99));
@@ -152,7 +189,7 @@ const Captions: React.FC<{t: number}> = ({t}) => {
         {c.words.map((w, j) => {
           const strong = STRONG.has(bare(w.w)); const on = t >= w.t - 0.03 && t < w.e + 0.05; const said = t >= w.t - 0.03;
           const pop = strong && said ? 1 + 0.1 * (1 - clamp((t - w.t) / 0.25)) : 1;
-          return <span key={j} style={{fontFamily: MONT, fontWeight: strong ? 800 : 600, fontSize: 38, color: strong ? PINK : on ? PINK : WHITE, opacity: said ? 1 : 0.5,
+          return <span key={j} style={{fontFamily: MONT, fontWeight: strong ? 500 : 300, fontSize: 40, color: strong ? PINK : on ? PINK : WHITE, opacity: said ? 1 : 0.5,
             transform: `scale(${pop})`, display: 'inline-block', textTransform: strong ? 'uppercase' : 'none'}}>{w.w.replace(/[,.]$/, '')}</span>;
         })}
       </div>
@@ -171,12 +208,15 @@ export const Reel: React.FC = () => {
       <Backdrop t={t} />
 
       {/* --- hook: the photo in glass, the champagne 37, the gauge */}
+      {t < S.surg1 + 0.4 && <AbsoluteFill style={{opacity: 1 - io(t, S.surg1 - 0.1, 0.45)}}><FullPhoto src="photo_clean.png" z={1.08 - 0.08 * eo(t, 0, 2.6)} /></AbsoluteFill>}
       {t < S.surg1 + 0.4 && <AbsoluteFill style={{opacity: 1 - io(t, S.surg1 - 0.1, 0.45)}}><Hook3D t={t} /></AbsoluteFill>}
       {t < S.surg1 + 0.1 && (
-        <div style={{position: 'absolute', left: 80, top: 236, width: 920, opacity: 1 - io(t, S.surg1 - 0.35, 0.35)}}>
-          <Words t={t} a={0.25} text="Я ВОЗЬМУСЬ ЗА ЭТУ *ОПЕРАЦИЮ?*" size={104} align="center" />
-          <MaskLine t={t} a={0.95} style={{marginTop: 10, textAlign: 'center'}}><span style={{fontFamily: MONT, fontWeight: 500, fontSize: 30, color: PINK, letterSpacing: 2}}>Разбираю запрос пациентки</span></MaskLine>
-        </div>
+        <Glass x={80} y={250} w={920} h={300} op={eo(t, 0.1, 0.4) * (1 - io(t, S.surg1 - 0.35, 0.35))}>
+          <div style={{padding: '24px 30px'}}>
+            <Words t={t} a={0.25} text="Я ВОЗЬМУСЬ ЗА ЭТУ *ОПЕРАЦИЮ?*" size={92} align="center" />
+            <MaskLine t={t} a={0.95} style={{marginTop: 8, textAlign: 'center'}}><span style={{fontFamily: MONT, fontWeight: 400, fontSize: 30, color: PINK, letterSpacing: 2}}>Разбираю запрос пациентки</span></MaskLine>
+          </div>
+        </Glass>
       )}
 
       {/* --- photo panels */}
@@ -185,7 +225,8 @@ export const Reel: React.FC = () => {
         <Img src={staticFile('photo_clean.png')} style={{width: 1080, height: 1168, transform: `scale(${1.04 + 0.03 * io(t, S.abd, 4.5)})`, transformOrigin: '50% 45%'}} />
         <div style={{position: 'absolute', inset: 0, transform: `scale(${1.04 + 0.03 * io(t, S.abd, 4.5)})`, transformOrigin: '50% 45%'}}><AbdScheme t={t} /></div>
         <Pill t={t} a={K.abd + 0.35} text="АБДОМИНОПЛАСТИКА" x={540} y={945} />
-        <Pill t={t} a={K.dia + 0.2} text="УШИВАНИЕ ДИАСТАЗА" x={540} y={330} />
+        <Pill t={t} a={K.dia - 0.2} text="ДИАСТАЗ" x={572} y={372} light />
+        <Pill t={t} a={K.dia + 0.9} text="УШИВАНИЕ ДИАСТАЗА" x={572} y={300} />
         <Pill t={t} a={K.tal + 0.3} text="ТАЛИЯ" x={930} y={430} light anchor="r" />
       </Panel>
       <Panel t={t} a={S.mark_br} b={S.breast} y={752} from="bottom"><Shot start={S.mark_br - 0.35} src={110.2 - 0.35 * 2.5} rate={2.5} /></Panel>
@@ -199,8 +240,8 @@ export const Reel: React.FC = () => {
         <Pill t={t} a={K.gr1} text="1 ЭТАП" x={980} y={P(0, 170)[1]} anchor="r" />
         <Pill t={t} a={K.lipo} text="2 ЭТАП" x={540} y={P(0, 470)[1]} light />
       </Panel>
-      <Panel t={t} a={S.final} b={DUR + 1} y={0}>
-        <Img src={staticFile('photo_final.png')} style={{width: 1080, height: 1168, transform: `scale(${1.06 - 0.06 * eo(t, S.final, 3.5)})`, transformOrigin: '50% 50%'}} />
+      <Panel t={t} a={S.final} b={DUR + 1} y={0} h={1920}>
+        <FullPhoto src="photo_final.png" z={1.06 - 0.06 * eo(t, S.final, 3.5)} />
       </Panel>
 
       {/* --- 3D scenes */}
@@ -316,24 +357,26 @@ export const Reel: React.FC = () => {
             </div>
           </Glass>
           <Cursor t={t} op={op} path={[{t: S.plan + 0.4, x: 700, y: 1580}, {t: K.gr1 - 0.1, x: 470, y: 1340, click: true}, {t: K.zh1 - 0.1, x: 640, y: 1340, click: true}, {t: K.lipo - 0.05, x: 560, y: 1434, click: true}, {t: S.final, x: 760, y: 1560}]} />
-          <div style={{position: 'absolute', left: 100, width: 880, top: 1500, textAlign: 'center', fontFamily: MONT, fontWeight: 500, fontSize: 22, lineHeight: 1.35, color: 'rgba(255,255,255,0.78)', opacity: win(t, S.plan + 0.8, S.final, 0.5, 0.3)}}>
+          <div style={{position: 'absolute', left: 100, width: 880, top: 1440, textAlign: 'center', fontFamily: MONT, fontWeight: 500, fontSize: 22, lineHeight: 1.35, color: 'rgba(255,255,255,0.78)', opacity: win(t, S.plan + 0.8, S.final, 0.5, 0.3)}}>
             Это предварительно озвученный план. Возможность и объём операции определяются после очного обследования.</div>
         </>;
       })()}
 
       {/* --- final question */}
       {t >= S.final - 0.1 && (
-        <div style={{position: 'absolute', left: 80, top: 1188, width: 920}}>
+        <Glass x={60} y={1120} w={960} h={420} op={eo(t, S.final, 0.45)}>
+        <div style={{padding: '26px 36px'}}>
           <Words t={t} a={S.final + 0.15} text="А ВЫ ДУМАЛИ, ЧТО ПЕРЕД ПЛАСТИКОЙ" size={84} stagger={0.07} />
           <Words t={t} a={S.final + 0.6} text="*ОБЯЗАТЕЛЬНО* НУЖНО СТАТЬ *ХУДОЙ?*" size={84} stagger={0.08} />
           <div style={{height: 6, borderRadius: 3, background: PINK, width: 420 * io(t, S.final + 1.3, 0.5), marginTop: 6}} />
           <div style={{fontFamily: MONT, fontWeight: 500, fontSize: 24, lineHeight: 1.35, color: 'rgba(255,255,255,0.8)', marginTop: 16, opacity: eo(t, S.final + 1.6, 0.5)}}>
             Решение зависит от состояния здоровья, рисков и возможностей безопасной коррекции.</div>
         </div>
+        </Glass>
       )}
 
       <Captions t={t} />
-      <Img src={staticFile('logo.png')} style={{position: 'absolute', left: 540 - 80, top: 1556, width: 160, opacity: 0.85, filter: 'brightness(0) invert(1)'}} />
+      <Img src={staticFile('logo.png')} style={{position: 'absolute', left: 364, top: 1540, width: 420, opacity: 0.92, filter: 'brightness(0) invert(1)'}} />
     </AbsoluteFill>
   );
 };

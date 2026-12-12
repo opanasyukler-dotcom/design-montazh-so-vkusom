@@ -2,7 +2,7 @@
 """Assets for the Remotion version of the «ИМТ 37» reel (motion/bmi37): the surgeon's take cut to the voice timeline
 (lip-synced, 1080x1920), the tablet recording cropped below the patient's chin, three stills of her photo, the words
 with their timeline times, and the soundtrack (the voice, a soft sound design: whooshes, glass chimes, UI clicks, soft
-pops and a quiet ambient pad; none of the hard snaps, booms or scratches).
+pops, no music; none of the hard snaps, booms or scratches).
 
 The timing (voice parts, words) comes from tools/reel_bmi37.py.
 
@@ -104,8 +104,8 @@ put(pop(), S["decide"] + 0.35, 0.10)
 put(chime(1568, 1.6), K["dva"] - 0.05, 0.05); put(chime(2093, 1.6), K["dva"] + 0.12, 0.04)
 put(click(), K["gr1"] - 0.1, 0.09); put(click(), K["lipo"] - 0.05, 0.09)
 put(chime(1318, 2.4), S["final"] + 0.5, 0.05)
-amb = pad(n) * 0.022
-mix = vo + fx + amb
+
+mix = vo + fx
 mix /= np.abs(mix).max() * 1.05
 raw = os.path.join(B.WORK, "motion_mix_raw.wav")
 with wave.open(raw, "w") as o:

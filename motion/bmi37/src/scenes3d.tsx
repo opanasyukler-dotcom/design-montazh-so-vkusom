@@ -12,14 +12,11 @@ export const Hook3D: React.FC<{t: number}> = ({t}) => {
   const sIn = spr(t, 0.0, 14), sN = spr(t, 0.22, 11, 1, 100);
   const out = io(t, 2.25, 0.6);                                          // the camera dives into the number
   const ring = io(t, 0.55, 1.2) * 37 / 50;
-  const tex = useTex(staticFile('photo_clean.png'));
   return (
-    <ThreeCanvas width={1080} height={1920} camera={{position: [0, 0, lerp(9, 4.2, out)], fov: 35}} gl={{antialias: true}}>
-      <Studio />
-      <group position={[0, -0.02, 0]} rotation={[0.04 * Math.sin(t * 1.3), lerp(-0.9, 0.08 * Math.sin(t * 0.9), sIn), 0]} scale={lerp(0.85, 1, sIn)}>
-        <PhotoSlab tex={tex} w={2.36} h={2.55} />
-      </group>
-      <group position={[0, lerp(-0.2, -0.82, sN), lerp(-9, 0.9, sN)]} rotation={[lerp(1.4, 0.06 * Math.sin(t * 1.6), sN), lerp(4.2, -0.18 + 0.1 * Math.sin(t * 1.1), sN), lerp(0.6, 0, sN)]}>
+    <ThreeCanvas width={1080} height={1920} camera={{position: [0, 0, lerp(9, 4.2, out)], fov: 35}} gl={{antialias: true, alpha: true}}>
+      <Studio bg={false} />
+      <group scale={0.7} position={[0, lerp(-0.2, -0.72, sN), lerp(-9, 0.6, sN)]} rotation={[lerp(1.4, 0.06 * Math.sin(t * 1.6), sN), lerp(4.2, -0.18 + 0.1 * Math.sin(t * 1.1), sN), lerp(0.6, 0, sN)]}>
+        <mesh position={[0, 0.1, -0.32]} rotation={[Math.PI / 2, 0, 0]}><cylinderGeometry args={[1.08, 1.08, 0.16, 96]} /><meshPhysicalMaterial color="#0a1b44" roughness={0.18} metalness={0.2} clearcoat={1} clearcoatRoughness={0.05} envMapIntensity={1.4} /></mesh>
         <MetalText text="37" size={0.85} depth={0.26} />
         <group position={[0, 0.68, 0]}><MetalText text="ИМТ" size={0.22} depth={0.06} /></group>
         <group position={[0, 0.05, -0.15]}>
@@ -27,7 +24,6 @@ export const Hook3D: React.FC<{t: number}> = ({t}) => {
           <Arc r={0.86} tube={0.05} p={ring} mat={{color: PINK, metalness: 0.6, roughness: 0.25, clearcoat: 1, emissive: PINK, emissiveIntensity: 0.15}} />
         </group>
       </group>
-      <Floor y={-2.4} o={0.35} />
     </ThreeCanvas>
   );
 };
