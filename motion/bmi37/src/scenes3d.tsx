@@ -102,7 +102,7 @@ export const Breast3D: React.FC<{t: number}> = ({t}) => {
   return (
     <ThreeCanvas width={1080} height={1920} camera={{position: [0, 0, 9], fov: 35}} gl={{antialias: true}}>
       <Studio />
-      <group position={[0, lerp(-0.6, 0.1, sIn), 0]} rotation={[-0.42 + 0.03 * Math.sin(t), 0.1 * Math.sin(t * 0.6), 0]} scale={lerp(0.6, 1.08, sIn)}>
+      <group position={[0, lerp(-0.6, 0.1, sIn), 0]} rotation={[-0.42 + 0.03 * Math.sin(t), 0.1 * Math.sin(t * 0.6), 0]} scale={lerp(0.5, 0.72, sIn)}>
         {[-1, 1].map((sg) => (
           <group key={sg} position={[sg * 0.98, lerp(-0.25, 0.22, m), 0]} rotation={[0, sg * 0.28, 0]} scale={[lerp(0.86, 0.68, m), lerp(1.06, 0.68, m), lerp(0.86, 0.72, m)]}>
             <mesh geometry={breastGeo} rotation={[Math.PI / 2, 0, 0]}><meshPhysicalMaterial {...ceramic} /></mesh>
