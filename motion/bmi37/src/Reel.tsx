@@ -171,10 +171,10 @@ const PHOTO_CY = 1365, PK = 0.82;                                     // where t
 const FullPhoto: React.FC<{src: string; z?: number}> = ({src, z = 1}) => <CutPhoto src={src} k={PK * z} cx={530} />;
 
 const CutPhoto: React.FC<{src: string; k: number; cx: number; cy?: number; children?: React.ReactNode}> = ({src, k, cx, cy = PHOTO_CY, children}) => (
-  <div style={{position: 'absolute', inset: 0, overflow: 'hidden', background: '#000'}}>
+  <div style={{position: 'absolute', inset: 0, overflow: 'hidden'}}>
     <div style={{position: 'absolute', left: 540 - cx * k, top: cy - 584 * k, width: 1080, height: 1168, transform: `scale(${k})`, transformOrigin: '0 0',
       WebkitMaskImage: 'none', maskImage: 'none'}}>
-      <Img src={staticFile(src.replace('.png', '_full_cut.png'))} style={{position: 'absolute', left: 0, top: -513, width: 1080, height: 1681}} />   {/* the whole photo, head included: 513 px above the old crop */}
+      <Img src={staticFile(src.replace('.png', '_full.png'))} style={{position: 'absolute', left: 0, top: -513, width: 1080, height: 1681, borderRadius: 34, boxShadow: '0 30px 70px rgba(0,5,20,0.55)'}} />   {/* the whole photo, head included: 513 px above the old crop */}
       {children}
     </div>
   </div>
