@@ -618,6 +618,6 @@ if __name__ == "__main__":
                           "-c:v", "libx264", "-preset", "medium", "-crf", "17", "-pix_fmt", "yuv420p", vid], stdin=subprocess.PIPE)
     for i in range(int(round(DUR * FPS))): p.stdin.write(to8(render(i / FPS)).tobytes())
     p.stdin.close(); p.wait()
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", vid, "-i", os.path.join(WORK, "mix.wav"), "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart",
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", vid, "-i", os.path.join(WORK, "mix.wav"), "-c:v", "copy", "-af", "volume=1.8dB,alimiter=limit=0.89:level=false", "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart",
                     os.path.join(OUT, f"{NAME}.mp4")], check=True)
     cover(os.path.join(OUT, f"{NAME}_cover.jpg")); print("done")
