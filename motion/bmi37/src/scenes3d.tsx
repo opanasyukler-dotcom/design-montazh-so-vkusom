@@ -9,13 +9,12 @@ import {K, S, eo, io, spr, lerp, clamp, PINK} from './lib';
 
 /** 0–2.9 s: the photo in a glass slab, a champagne «37» flying in, a glass gauge filling to 37 */
 export const Hook3D: React.FC<{t: number}> = ({t}) => {
-  const sIn = spr(t, 0.0, 14), sN = spr(t, 0.22, 11, 1, 100);
-  const out = io(t, 2.25, 0.6);                                          // the camera dives into the number
+  const sN = spr(t, 0.22, 11, 1, 100);
   const ring = io(t, 0.55, 1.2) * 37 / 50;
   return (
-    <ThreeCanvas width={1080} height={1920} camera={{position: [0, 0, lerp(9, 4.2, out)], fov: 35}} gl={{antialias: true, alpha: true}}>
+    <ThreeCanvas width={260} height={260} camera={{position: [0, 0, 4.0], fov: 35}} gl={{antialias: true, alpha: true}} style={{position: 'absolute', left: 95, top: 265}}>
       <Studio bg={false} />
-      <group scale={0.7} position={[0, lerp(-0.2, -0.72, sN), lerp(-9, 0.6, sN)]} rotation={[lerp(1.4, 0.06 * Math.sin(t * 1.6), sN), lerp(4.2, -0.18 + 0.1 * Math.sin(t * 1.1), sN), lerp(0.6, 0, sN)]}>
+      <group position={[0, lerp(-0.2, -0.12, sN), lerp(-9, 0, sN)]} rotation={[lerp(1.4, 0.06 * Math.sin(t * 1.6), sN), lerp(4.2, -0.18 + 0.1 * Math.sin(t * 1.1), sN), lerp(0.6, 0, sN)]}>
         <mesh position={[0, 0.1, -0.32]} rotation={[Math.PI / 2, 0, 0]}><cylinderGeometry args={[1.08, 1.08, 0.16, 96]} /><meshPhysicalMaterial color="#0a1b44" roughness={0.18} metalness={0.2} clearcoat={1} clearcoatRoughness={0.05} envMapIntensity={1.4} /></mesh>
         <MetalText text="37" size={0.85} depth={0.26} />
         <group position={[0, 0.68, 0]}><MetalText text="ИМТ" size={0.22} depth={0.06} /></group>
@@ -112,7 +111,7 @@ export const Breast3D: React.FC<{t: number}> = ({t}) => {
           </group>
         ))}
       </group>
-      <group position={[0.25, -1.45, 0.6]} rotation={[0.1, lerp(Math.PI * 1.5, -0.25 + 0.15 * Math.sin(t * 1.4), coin), 0]} scale={coin}>
+      <group position={[0, -0.6, 0.6]} rotation={[0.1, lerp(Math.PI * 1.5, -0.25 + 0.15 * Math.sin(t * 1.4), coin), 0]} scale={coin * 0.6}>
         <mesh rotation={[Math.PI / 2, 0, 0]}><cylinderGeometry args={[0.46, 0.46, 0.14, 64]} /><meshPhysicalMaterial {...glass} thickness={0.3} /></mesh>
         <group position={[0, 0, 0.08]}><MetalText text="2" size={0.5} depth={0.1} /></group>
       </group>
@@ -128,9 +127,9 @@ export const Split3D: React.FC<{t: number}> = ({t}) => {
   return (
     <ThreeCanvas width={1080} height={1920} camera={{position: [0, 0, lerp(12, 10.5, io(t, S.split, 1.6))], fov: 35}} gl={{antialias: true}}>
       <Studio />
-      <group position={[0, lerp(-1.2, 0.1, sIn) + out * -2.2, 0]} rotation={[lerp(0.9, 0.1 + 0.03 * Math.sin(t), sIn), 0.1 * Math.sin(t * 0.8), 0]} scale={(1 - out * 0.4)}>
+      <group position={[0, lerp(-1.2, 0.1, sIn) + out * -2.2, 0]} rotation={[lerp(0.9, 0, sIn), 0, 0]} scale={0.8 * (1 - out * 0.4)}>
         {[-1, 1].map((sg, i) => (
-          <group key={sg} position={[sg * lerp(0.81, 1.15, sp), 0, sp * 0.35]} rotation={[0, sg * -0.32 * sp, sg * 0.04 * sp]}>
+          <group key={sg} position={[sg * lerp(0.81, 1.15, sp), 0, sp * 0.35]}>
             <RoundedBox args={[1.6, 1.9, 0.36]} radius={0.14} smoothness={6}><meshPhysicalMaterial {...glass} /></RoundedBox>
             <group position={[0, 0.12, 0.12]} scale={clamp(sp * 1.2)}><MetalText text={String(i + 1)} size={0.95} depth={0.16} /></group>
             <group position={[0, -0.62, 0.12]} scale={clamp(sp * 1.2)}><MetalText text="ЭТАП" size={0.24} depth={0.05} /></group>

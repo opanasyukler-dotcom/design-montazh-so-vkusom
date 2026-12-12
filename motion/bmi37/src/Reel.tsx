@@ -2,7 +2,7 @@ import React, {useEffect, useState} from 'react';
 import {AbsoluteFill, Audio, Img, OffthreadVideo, Sequence, continueRender, delayRender, staticFile, useCurrentFrame} from 'remotion';
 import {BEBAS, CHUNKS, DUR, FPS, K, MONT, NAVY, NAVY2, P, PINK, S, STRONG, WHITE, bare, clamp, eo, io, lerp, spr, win} from './lib';
 import {Check, Cursor, Glass, MaskLine, Pill, Tag, Toggle, Words} from './ui';
-import {Abd3D, Breast3D, Hook3D, Split3D, Tile3D} from './scenes3d';
+import {Breast3D, Hook3D, Split3D, Tile3D} from './scenes3d';
 
 /* ------------------------------------------------------------------ fonts */
 const Fonts: React.FC = () => {
@@ -36,7 +36,7 @@ const BOTTOM = box(0, 1168, 1080, 752, 0, 0.92, 650, 980);
 const TOP = box(0, 0, 1080, 752, 0, 0.92, 650, 940);
 const CIRCLE = box(76, 1236, 330, 330, 165, 0.5, 690, 880);
 const GONE: Box = {...CIRCLE, x: 241, y: 1401, w: 0, h: 0, r: 0, op: 0};
-const IRIS0: Box = {...FULL, iris: [540, 1180]};                       // hidden: an iris closed on the 37
+const IRIS0: Box = {...FULL, iris: [225, 395]};                        // hidden: an iris closed on the 37
 const IRIS1: Box = {...FULL, iris: [540, 960]};
 const KEYS: [number, Box][] = [[-1, IRIS0], [S.surg1, FULL], [S.mark_abd, BOTTOM], [S.abd, CIRCLE], [S.surg2, FULL], [S.mark_br, TOP], [S.breast, CIRCLE],
   [S.wide, GONE], [S.close, CLOSE], [S.decide, FULL], [S.split, IRIS1], [99, IRIS1]];
@@ -130,7 +130,7 @@ const AbdScheme: React.FC<{t: number}> = ({t}) => {
       <path d={`M${x0},${y0} Q${x1},${y1} ${x2},${y2}`} fill="none" stroke={PINK} strokeWidth={9} strokeLinecap="round" pathLength={1} strokeDasharray="1 1" strokeDashoffset={1 - inc} />
       <Rectus t={t} />
       {[-1, 1].map((sg) => {
-        const [xo, yy] = P(244 + sg * 165, 205), [xi] = P(244 + sg * 115, 0);
+        const [, yy] = P(0, 205), xo = ABD_CX + 12 + sg * 300, xi = ABD_CX + 12 + sg * 232;
         const xe = lerp(xo, xi, wa);
         return <g key={sg} opacity={clamp(wa * 2)}>
           <line x1={xo} y1={yy} x2={xe} y2={yy} stroke={NAVY} strokeWidth={9} strokeLinecap="round" />
@@ -140,6 +140,8 @@ const AbdScheme: React.FC<{t: number}> = ({t}) => {
     </svg>
   );
 };
+
+const ABD_CX = 560;
 
 /** the plan on the photo: the zones of the first stage, then the second */
 const Zones: React.FC<{t: number}> = ({t}) => {
@@ -172,9 +174,20 @@ const FullPhoto: React.FC<{src: string; z?: number}> = ({src, z = 1}) => {
   </div>;
 };
 
+/** the photo on the whole screen but a little further away: the sharp photo at k (centred on cx), a blurred, dimmed copy of it filling the bands above and below; children are drawn in photo px */
+const FitPhoto: React.FC<{src: string; k: number; cx: number; children?: React.ReactNode}> = ({src, k, cx, children}) => (
+  <div style={{position: 'absolute', inset: 0, overflow: 'hidden'}}>
+    <Img src={staticFile(src)} style={{position: 'absolute', width: 2160, height: 2336, left: 540 - cx * 2, top: 960 - 584 * 2, filter: 'blur(36px) brightness(0.5) saturate(0.8)'}} />
+    <div style={{position: 'absolute', left: 540 - cx * k, top: 960 - 584 * k, width: 1080, height: 1168, transform: `scale(${k})`, transformOrigin: '0 0', clipPath: 'inset(30px 0 0 0 round 0 0 24px 24px)'}}>
+      <Img src={staticFile(src)} style={{position: 'absolute', left: 0, top: 0, width: 1080, height: 1168}} />
+      {children}
+    </div>
+  </div>
+);
+
 /* ------------------------------------------------------------------ captions: phrases, word by word; strong words pink and heavier */
 const capY = (t: number): number | null => {
-  if (t < S.surg1) return 1445; if (t < S.mark_abd) return 1440; if (t < S.abd) return 1440; if (t < S.surg2) return 1090;
+  if (t < S.surg1) return 1445; if (t < S.mark_abd) return 1440; if (t < S.abd) return 1440; if (t < S.surg2) return 300;
   if (t < S.mark_br) return 1440; if (t < S.breast) return 690; if (t < S.wide) return 575; if (t < S.close) return null;
   if (t < S.decide) return 1440; if (t < S.split) return 1440; if (t < S.plan) return 1440; return null;
 };
@@ -184,12 +197,12 @@ const Captions: React.FC<{t: number}> = ({t}) => {
   const p = spr(t, c.t - 0.05, 14);
   return (
     <div style={{position: 'absolute', left: 0, width: 1080, top: y, display: 'flex', justifyContent: 'center', transform: `translateY(-50%) scale(${lerp(0.85, 1, p)})`, opacity: clamp(p * 2)}}>
-      <div style={{display: 'flex', gap: 14, padding: '14px 30px', borderRadius: 999, background: 'rgba(0,12,40,0.72)', border: '1.5px solid rgba(233,197,193,0.35)',
+      <div style={{display: 'flex', flexWrap: 'wrap', justifyContent: 'center', maxWidth: 640, gap: 10, padding: '12px 26px', borderRadius: 999, background: 'rgba(0,12,40,0.72)', border: '1.5px solid rgba(233,197,193,0.35)',
         backdropFilter: 'blur(14px)', boxShadow: '0 14px 30px rgba(0,5,20,0.3)'}}>
         {c.words.map((w, j) => {
           const strong = STRONG.has(bare(w.w)); const on = t >= w.t - 0.03 && t < w.e + 0.05; const said = t >= w.t - 0.03;
           const pop = strong && said ? 1 + 0.1 * (1 - clamp((t - w.t) / 0.25)) : 1;
-          return <span key={j} style={{fontFamily: MONT, fontWeight: strong ? 500 : 300, fontSize: 40, color: strong ? PINK : on ? PINK : WHITE, opacity: said ? 1 : 0.5,
+          return <span key={j} style={{fontFamily: MONT, fontWeight: strong ? 500 : 300, fontSize: 34, color: strong ? PINK : on ? PINK : WHITE, opacity: said ? 1 : 0.5,
             transform: `scale(${pop})`, display: 'inline-block', textTransform: strong ? 'uppercase' : 'none'}}>{w.w.replace(/[,.]$/, '')}</span>;
         })}
       </div>
@@ -209,29 +222,31 @@ export const Reel: React.FC = () => {
 
       {/* --- hook: the photo in glass, the champagne 37, the gauge */}
       {t < S.surg1 + 0.4 && <AbsoluteFill style={{opacity: 1 - io(t, S.surg1 - 0.1, 0.45)}}><FullPhoto src="photo_clean.png" z={1.08 - 0.08 * eo(t, 0, 2.6)} /></AbsoluteFill>}
-      {t < S.surg1 + 0.4 && <AbsoluteFill style={{opacity: 1 - io(t, S.surg1 - 0.1, 0.45)}}><Hook3D t={t} /></AbsoluteFill>}
       {t < S.surg1 + 0.1 && (
-        <Glass x={80} y={250} w={920} h={300} op={eo(t, 0.1, 0.4) * (1 - io(t, S.surg1 - 0.35, 0.35))}>
-          <div style={{padding: '24px 30px'}}>
-            <Words t={t} a={0.25} text="Я ВОЗЬМУСЬ ЗА ЭТУ *ОПЕРАЦИЮ?*" size={92} align="center" />
-            <MaskLine t={t} a={0.95} style={{marginTop: 8, textAlign: 'center'}}><span style={{fontFamily: MONT, fontWeight: 400, fontSize: 30, color: PINK, letterSpacing: 2}}>Разбираю запрос пациентки</span></MaskLine>
+        <Glass x={80} y={250} w={920} h={290} op={eo(t, 0.1, 0.4) * (1 - io(t, S.surg1 - 0.35, 0.35))}>
+          <div style={{padding: '40px 30px 0 300px'}}>
+            <Words t={t} a={0.25} text="Я ВОЗЬМУСЬ ЗА ЭТУ *ОПЕРАЦИЮ?*" size={74} />
+            <MaskLine t={t} a={0.95} style={{marginTop: 12}}><span style={{fontFamily: MONT, fontWeight: 400, fontSize: 26, color: PINK, letterSpacing: 1.5}}>Разбираю запрос пациентки</span></MaskLine>
           </div>
         </Glass>
       )}
+      {t < S.surg1 + 0.4 && <AbsoluteFill style={{opacity: 1 - io(t, S.surg1 - 0.1, 0.45)}}><Hook3D t={t} /></AbsoluteFill>}
 
       {/* --- photo panels */}
       <Panel t={t} a={S.mark_abd} b={S.abd} y={0}><Shot start={S.mark_abd - 0.35} src={100.6 - 0.35 * 3.9} rate={3.9} /></Panel>
-      <Panel t={t} a={S.abd} b={S.surg2} y={0}>
-        <Img src={staticFile('photo_clean.png')} style={{width: 1080, height: 1168, transform: `scale(${1.04 + 0.03 * io(t, S.abd, 4.5)})`, transformOrigin: '50% 45%'}} />
-        <div style={{position: 'absolute', inset: 0, transform: `scale(${1.04 + 0.03 * io(t, S.abd, 4.5)})`, transformOrigin: '50% 45%'}}><AbdScheme t={t} /></div>
-        <Pill t={t} a={K.abd + 0.35} text="АБДОМИНОПЛАСТИКА" x={540} y={945} />
-        <Pill t={t} a={K.dia - 0.2} text="ДИАСТАЗ" x={572} y={372} light />
-        <Pill t={t} a={K.dia + 0.9} text="УШИВАНИЕ ДИАСТАЗА" x={572} y={300} />
-        <Pill t={t} a={K.tal + 0.3} text="ТАЛИЯ" x={930} y={430} light anchor="r" />
-      </Panel>
+      {t >= S.abd - 0.35 && t < S.surg2 + 0.35 && (() => {
+        const k = lerp(1.62, 1.4, io(t, S.abd - 0.3, 2.2)); const m = (x: number, y: number) => [540 + (x - ABD_CX) * k, 960 + (y - 584) * k];
+        return <Panel t={t} a={S.abd} b={S.surg2} y={0} h={1920}>
+          <FitPhoto src="photo_clean.png" k={k} cx={ABD_CX}><AbdScheme t={t} /></FitPhoto>
+          <Pill t={t} a={K.abd + 0.35} text="АБДОМИНОПЛАСТИКА" x={610} y={1290} size={26} />
+          <Pill t={t} a={K.dia - 0.2} text="ДИАСТАЗ" x={m(572, 0)[0]} y={m(0, 380)[1]} light size={24} />
+          <Pill t={t} a={K.dia + 0.9} text="УШИВАНИЕ ДИАСТАЗА" x={m(572, 0)[0]} y={m(0, 300)[1]} size={26} />
+          <Pill t={t} a={K.tal + 0.3} text="ТАЛИЯ" x={1000} y={m(0, 501)[1] - 70} light anchor="r" size={24} />
+        </Panel>;
+      })()}
       <Panel t={t} a={S.mark_br} b={S.breast} y={752} from="bottom"><Shot start={S.mark_br - 0.35} src={110.2 - 0.35 * 2.5} rate={2.5} /></Panel>
-      <Panel t={t} a={S.wide} b={S.close} y={0}>
-        <Img src={staticFile('photo_clean.png')} style={{width: 1080, height: 1168, transform: `scale(${1.12 - 0.1 * eo(t, S.wide - 0.3, 2.2)})`, transformOrigin: '50% 40%'}} />
+      <Panel t={t} a={S.wide} b={S.close} y={0} h={1920}>
+        <FullPhoto src="photo_clean.png" z={1.1 - 0.1 * eo(t, S.wide - 0.3, 2.2)} />
       </Panel>
       <Panel t={t} a={S.plan} b={S.final} y={0}>
         <Img src={staticFile('photo_marked.png')} style={{width: 1080, height: 1168}} />
@@ -245,7 +260,6 @@ export const Reel: React.FC = () => {
       </Panel>
 
       {/* --- 3D scenes */}
-      {vis(S.abd, S.surg2, 0.3) && <AbsoluteFill style={{opacity: win(t, S.abd - 0.3, S.surg2 + 0.3, 0.5, 0.5)}}><Abd3D t={t} /></AbsoluteFill>}
       {vis(S.breast, S.wide, 0.3) && <AbsoluteFill style={{opacity: win(t, S.breast - 0.3, S.wide + 0.3, 0.5, 0.5), clipPath: `circle(${lerp(0, 1500, io(t, S.breast - 0.3, 0.7))}px at 540px 960px)`}}><Breast3D t={t} /></AbsoluteFill>}
       {vis(S.split, S.plan, 0.3) && <AbsoluteFill style={{opacity: win(t, S.split - 0.3, S.plan + 0.3, 0.45, 0.45)}}><Split3D t={t} /></AbsoluteFill>}
 
@@ -256,27 +270,23 @@ export const Reel: React.FC = () => {
       <Tile3D t={t} a={K.first - 0.15} b={S.mark_abd + 0.2} text="01" />
       <Tile3D t={t} a={K.second - 0.15} b={S.mark_br + 0.2} text="02" />
       {vis(K.first, S.mark_abd, 0) && (
-        <Glass x={470} y={300} w={540} h={250} op={win(t, K.first, S.mark_abd + 0.1, 0.4, 0.35)}>
+        <Glass x={470} y={300} w={530} h={215} op={win(t, K.first, S.mark_abd + 0.1, 0.4, 0.35)}>
           <div style={{padding: '26px 36px'}}>
             <Tag text="ЗАПРОС 01" />
-            <Words t={t} a={K.first + 0.2} text="ЖИВОТ И *ТАЛИЯ*" size={92} />
+            <Words t={t} a={K.first + 0.2} text="ЖИВОТ И *ТАЛИЯ*" size={72} />
           </div>
         </Glass>
       )}
       {vis(K.second, S.mark_br, 0) && (
-        <Glass x={470} y={300} w={560} h={330} op={win(t, K.second, S.mark_br + 0.1, 0.4, 0.35)}>
+        <Glass x={470} y={300} w={530} h={270} op={win(t, K.second, S.mark_br + 0.1, 0.4, 0.35)}>
           <div style={{padding: '26px 36px'}}>
             <Tag text="ЗАПРОС 02" />
-            <Words t={t} a={K.second + 0.2} text="УМЕНЬШЕНИЕ И ПОДТЯЖКА *ГРУДИ*" size={78} stagger={0.07} />
+            <Words t={t} a={K.second + 0.2} text="УМЕНЬШЕНИЕ И ПОДТЯЖКА *ГРУДИ*" size={62} stagger={0.07} />
           </div>
         </Glass>
       )}
 
       {/* --- abd: the labels of the 3D */}
-      {vis(S.abd, S.surg2, 0) && (<>
-        <Pill t={t} a={S.abd + 0.4} text="ДИАСТАЗ: МЫШЦЫ РАЗОШЛИСЬ" x={1000} y={1240} anchor="r" size={26} />
-        <Pill t={t} a={K.dia + 1.2} text="СШИВАЕМ" x={1000} y={1310} anchor="r" size={26} light />
-      </>)}
 
       {/* --- breast: the plan as a checklist, a cursor ticking it */}
       {vis(S.breast, S.wide, 0) && (() => {
@@ -288,7 +298,7 @@ export const Reel: React.FC = () => {
               {rows.map(([txt, a], i) => (
                 <div key={i} style={{display: 'flex', alignItems: 'center', gap: 20, marginTop: 14, opacity: eo(t, S.breast + 0.35 + i * 0.12, 0.4), transform: `translateX(${(1 - eo(t, S.breast + 0.35 + i * 0.12, 0.5)) * 30}px)`}}>
                   <Check t={t} a={a} s={42} />
-                  <div style={{fontFamily: MONT, fontWeight: 600, fontSize: 34, color: WHITE}}>{txt}</div>
+                  <div style={{fontFamily: MONT, fontWeight: 500, fontSize: 30, color: WHITE}}>{txt}</div>
                 </div>
               ))}
             </div>
@@ -299,44 +309,46 @@ export const Reel: React.FC = () => {
 
       {/* --- wide: «НО ХУДЕТЬ ОНА НЕ ХОЧЕТ!» */}
       {vis(S.wide, S.close, 0) && (
-        <div style={{position: 'absolute', left: 90, top: 1215, width: 900, opacity: win(t, S.wide, S.close + 0.15, 0.2, 0.35)}}>
-          <Words t={t} a={K.hud - 0.55} text="НО ХУДЕТЬ ОНА" size={150} stagger={0.1} />
-          <Words t={t} a={K.hud - 0.2} text="*НЕ* *ХОЧЕТ!*" size={150} stagger={0.12} />
-          <div style={{height: 8, borderRadius: 4, background: PINK, width: 520 * io(t, K.hud + 0.15, 0.45), marginTop: 4}} />
-        </div>
+        <Glass x={90} y={1090} w={900} h={240} op={win(t, K.hud - 0.75, S.close + 0.15, 0.35, 0.35)}>
+          <div style={{padding: '30px 44px'}}>
+            <Words t={t} a={K.hud - 0.55} text="НО ХУДЕТЬ ОНА" size={88} stagger={0.1} />
+            <Words t={t} a={K.hud - 0.2} text="*НЕ* *ХОЧЕТ!*" size={88} stagger={0.12} />
+            <div style={{height: 6, borderRadius: 3, background: PINK, width: 320 * io(t, K.hud + 0.15, 0.45), marginTop: 6}} />
+          </div>
+        </Glass>
       )}
 
       {/* --- close: her wish, as a setting switched on */}
       {vis(S.close, S.decide, 0) && (() => {
         const op = win(t, S.close + 0.2, S.decide + 0.1, 0.4, 0.3); const a = S.close + 1.15; const ex = eo(t, a + 0.3, 0.5);
         return <>
-          <Glass x={110} y={1100} w={860} h={lerp(170, 250, ex)} op={op} style={{transform: `translateY(${(1 - eo(t, S.close + 0.2, 0.6)) * 50}px)`}}>
+          <Glass x={110} y={1060} w={860} h={lerp(160, 230, ex)} op={op} style={{transform: `translateY(${(1 - eo(t, S.close + 0.2, 0.6)) * 50}px)`}}>
             <div style={{padding: '24px 34px'}}>
               <Tag text="ЗАПРОС ПАЦИЕНТКИ" />
               <div style={{display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 16}}>
-                <div style={{fontFamily: MONT, fontWeight: 650, fontSize: 36, color: WHITE}}>Сохранить пышные формы</div>
+                <div style={{fontFamily: MONT, fontWeight: 500, fontSize: 32, color: WHITE}}>Сохранить пышные формы</div>
                 <Toggle t={t} a={a} />
               </div>
-              <div style={{fontFamily: MONT, fontWeight: 500, fontSize: 28, color: PINK, marginTop: 18, opacity: ex}}>Учитываем при планировании</div>
+              <div style={{fontFamily: MONT, fontWeight: 400, fontSize: 26, color: PINK, marginTop: 16, opacity: ex}}>Учитываем при планировании</div>
             </div>
           </Glass>
-          <Cursor t={t} op={op} path={[{t: S.close + 0.3, x: 620, y: 1500}, {t: a, x: 880, y: 1195, click: true}, {t: S.decide, x: 760, y: 1440}]} />
+          <Cursor t={t} op={op} path={[{t: S.close + 0.3, x: 620, y: 1440}, {t: a, x: 880, y: 1150, click: true}, {t: S.decide, x: 760, y: 1400}]} />
         </>;
       })()}
 
       {/* --- decide: «ВСЁ ЗА ОДИН РАЗ ДЕЛАТЬ НЕ БУДЕМ» */}
       {vis(S.decide, S.split, 0) && (
-        <Glass x={90} y={290} w={900} h={300} op={win(t, S.decide + 0.15, S.split + 0.1, 0.4, 0.35)}>
+        <Glass x={90} y={290} w={900} h={250} op={win(t, S.decide + 0.15, S.split + 0.1, 0.4, 0.35)}>
           <div style={{padding: '30px 44px'}}>
             <Tag text="РЕШЕНИЕ ХИРУРГА" />
-            <Words t={t} a={S.decide + 0.35} text="ВСЁ ЗА ОДИН РАЗ" size={104} stagger={0.08} />
-            <Words t={t} a={S.decide + 0.75} text="*ДЕЛАТЬ* *НЕ* *БУДЕМ*" size={104} stagger={0.09} />
+            <Words t={t} a={S.decide + 0.35} text="ВСЁ ЗА ОДИН РАЗ" size={82} stagger={0.08} />
+            <Words t={t} a={S.decide + 0.75} text="*ДЕЛАТЬ* *НЕ* *БУДЕМ*" size={82} stagger={0.09} />
           </div>
         </Glass>
       )}
       {vis(S.split, S.plan, 0) && (
         <div style={{position: 'absolute', left: 0, width: 1080, top: 330, opacity: win(t, S.split + 0.1, S.plan + 0.1, 0.3, 0.3)}}>
-          <Words t={t} a={K.dva - 0.1} text="ДВА *ЭТАПА*" size={130} align="center" />
+          <Words t={t} a={K.dva - 0.1} text="ДВА *ЭТАПА*" size={100} align="center" />
         </div>
       )}
 
@@ -344,32 +356,32 @@ export const Reel: React.FC = () => {
       {vis(S.plan, S.final, 0) && (() => {
         const op = win(t, S.plan, S.final + 0.1, 0.45, 0.35); const g = eo(t, S.plan, 0.7);
         const chip = (txt: string, a: number) => { const s = spr(t, a, 12); return s > 0.01 ? <div style={{transform: `scale(${lerp(0.5, 1, s)})`, opacity: clamp(s * 2), padding: '8px 22px', borderRadius: 999,
-          background: 'rgba(233,197,193,0.95)', color: NAVY, fontFamily: MONT, fontWeight: 700, fontSize: 30}}>{txt}</div> : null; };
-        const tile = (n: string, a: number, light = false) => { const s = spr(t, a, 11); return <div style={{width: 78, height: 78, borderRadius: 20, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center',
-          background: light ? 'rgba(255,255,255,0.92)' : 'linear-gradient(145deg,#f1dcbc,#c9a777)', color: NAVY, fontFamily: BEBAS, fontSize: 62, transform: `scale(${lerp(0.3, 1, s)}) rotate(${(1 - s) * -25}deg)`,
+          background: 'rgba(233,197,193,0.95)', color: NAVY, fontFamily: MONT, fontWeight: 600, fontSize: 25}}>{txt}</div> : null; };
+        const tile = (n: string, a: number, light = false) => { const s = spr(t, a, 11); return <div style={{width: 64, height: 64, borderRadius: 17, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center',
+          background: light ? 'rgba(255,255,255,0.92)' : 'linear-gradient(145deg,#f1dcbc,#c9a777)', color: NAVY, fontFamily: BEBAS, fontSize: 50, transform: `scale(${lerp(0.3, 1, s)}) rotate(${(1 - s) * -25}deg)`,
           boxShadow: '0 10px 20px rgba(0,5,20,0.35), inset 0 2px 0 rgba(255,255,255,0.6), inset 0 -4px 0 rgba(0,0,0,0.15)'}}>{n}</div>; };
         return <>
-          <Glass x={90} y={1185} w={900} h={300} op={op} style={{transform: `perspective(1400px) rotateX(${(1 - g) * 18}deg) translateY(${(1 - g) * 60}px)`}}>
+          <Glass x={90} y={1080} w={900} h={250} op={op} style={{transform: `perspective(1400px) rotateX(${(1 - g) * 18}deg) translateY(${(1 - g) * 60}px)`}}>
             <div style={{padding: '22px 34px'}}>
               <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center'}}><Tag text="ПЛАН ОПЕРАЦИИ" /><Tag text="ПРЕДВАРИТЕЛЬНО" color="rgba(255,255,255,0.55)" /></div>
-              <div style={{display: 'flex', alignItems: 'center', gap: 20, marginTop: 18}}>{tile('1', S.plan + 0.2)}<div style={{fontFamily: MONT, fontWeight: 650, fontSize: 32, color: WHITE, width: 120}}>этап</div>{chip('грудь', K.gr1 - 0.1)}{chip('живот', K.zh1 - 0.1)}</div>
-              <div style={{display: 'flex', alignItems: 'center', gap: 20, marginTop: 16}}>{tile('2', S.plan + 0.35, true)}<div style={{fontFamily: MONT, fontWeight: 650, fontSize: 32, color: WHITE, width: 120}}>этап</div>{chip('липосакция бёдер', K.lipo - 0.05)}</div>
+              <div style={{display: 'flex', alignItems: 'center', gap: 20, marginTop: 18}}>{tile('1', S.plan + 0.2)}<div style={{fontFamily: MONT, fontWeight: 500, fontSize: 28, color: WHITE, width: 100}}>этап</div>{chip('грудь', K.gr1 - 0.1)}{chip('живот', K.zh1 - 0.1)}</div>
+              <div style={{display: 'flex', alignItems: 'center', gap: 20, marginTop: 16}}>{tile('2', S.plan + 0.35, true)}<div style={{fontFamily: MONT, fontWeight: 500, fontSize: 28, color: WHITE, width: 100}}>этап</div>{chip('липосакция бёдер', K.lipo - 0.05)}</div>
             </div>
           </Glass>
-          <Cursor t={t} op={op} path={[{t: S.plan + 0.4, x: 700, y: 1580}, {t: K.gr1 - 0.1, x: 470, y: 1340, click: true}, {t: K.zh1 - 0.1, x: 640, y: 1340, click: true}, {t: K.lipo - 0.05, x: 560, y: 1434, click: true}, {t: S.final, x: 760, y: 1560}]} />
-          <div style={{position: 'absolute', left: 100, width: 880, top: 1440, textAlign: 'center', fontFamily: MONT, fontWeight: 500, fontSize: 22, lineHeight: 1.35, color: 'rgba(255,255,255,0.78)', opacity: win(t, S.plan + 0.8, S.final, 0.5, 0.3)}}>
+          <Cursor t={t} op={op} path={[{t: S.plan + 0.4, x: 700, y: 1480}, {t: K.gr1 - 0.1, x: 420, y: 1220, click: true}, {t: K.zh1 - 0.1, x: 570, y: 1220, click: true}, {t: K.lipo - 0.05, x: 520, y: 1300, click: true}, {t: S.final, x: 760, y: 1480}]} />
+          <div style={{position: 'absolute', left: 100, width: 720, top: 1352, textAlign: 'left', fontFamily: MONT, fontWeight: 400, fontSize: 22, lineHeight: 1.35, color: 'rgba(255,255,255,0.78)', opacity: win(t, S.plan + 0.8, S.final, 0.5, 0.3)}}>
             Это предварительно озвученный план. Возможность и объём операции определяются после очного обследования.</div>
         </>;
       })()}
 
       {/* --- final question */}
       {t >= S.final - 0.1 && (
-        <Glass x={60} y={1120} w={960} h={420} op={eo(t, S.final, 0.45)}>
-        <div style={{padding: '26px 36px'}}>
-          <Words t={t} a={S.final + 0.15} text="А ВЫ ДУМАЛИ, ЧТО ПЕРЕД ПЛАСТИКОЙ" size={84} stagger={0.07} />
-          <Words t={t} a={S.final + 0.6} text="*ОБЯЗАТЕЛЬНО* НУЖНО СТАТЬ *ХУДОЙ?*" size={84} stagger={0.08} />
+        <Glass x={80} y={1000} w={920} h={335} op={eo(t, S.final, 0.45)}>
+        <div style={{padding: '28px 36px'}}>
+          <Words t={t} a={S.final + 0.15} text="А ВЫ ДУМАЛИ, ЧТО ПЕРЕД ПЛАСТИКОЙ" size={62} stagger={0.07} />
+          <Words t={t} a={S.final + 0.6} text="*ОБЯЗАТЕЛЬНО* НУЖНО СТАТЬ *ХУДОЙ?*" size={62} stagger={0.08} />
           <div style={{height: 6, borderRadius: 3, background: PINK, width: 420 * io(t, S.final + 1.3, 0.5), marginTop: 6}} />
-          <div style={{fontFamily: MONT, fontWeight: 500, fontSize: 24, lineHeight: 1.35, color: 'rgba(255,255,255,0.8)', marginTop: 16, opacity: eo(t, S.final + 1.6, 0.5)}}>
+          <div style={{fontFamily: MONT, fontWeight: 400, fontSize: 22, lineHeight: 1.35, color: 'rgba(255,255,255,0.8)', marginTop: 14, opacity: eo(t, S.final + 1.6, 0.5)}}>
             Решение зависит от состояния здоровья, рисков и возможностей безопасной коррекции.</div>
         </div>
         </Glass>
