@@ -46,6 +46,11 @@ if not os.path.exists(out): run("ffmpeg", "-v", "error", "-y", "-i", B.SCREEN, "
 for name, t in (("photo_clean", 10.0), ("photo_marked", 149.0), ("photo_final", 156.5)):
     out = os.path.join(PUB, name + ".png")
     if not os.path.exists(out): run("ffmpeg", "-v", "error", "-y", "-ss", str(t), "-i", B.SCREEN, "-frames:v", "1", "-vf", VF, out)
+    cut = os.path.join(PUB, name + "_cut.png")                     # the patient cut out of her room (rembg, human segmentation), for the black-background shots
+    if not os.path.exists(cut):
+        from rembg import remove, new_session
+        from PIL import Image
+        remove(Image.open(out).convert("RGB"), session=new_session("u2net_human_seg"), post_process_mask=True).save(cut)
 run("cp", os.path.join(B.SRC, "logo.png"), os.path.join(PUB, "logo.png"))
 
 # ---- timeline for the composition

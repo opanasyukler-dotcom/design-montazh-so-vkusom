@@ -130,11 +130,11 @@ const AbdScheme: React.FC<{t: number}> = ({t}) => {
       <path d={`M${x0},${y0} Q${x1},${y1} ${x2},${y2}`} fill="none" stroke={PINK} strokeWidth={9} strokeLinecap="round" pathLength={1} strokeDasharray="1 1" strokeDashoffset={1 - inc} />
       <Rectus t={t} />
       {[-1, 1].map((sg) => {
-        const [, yy] = P(0, 205), xo = ABD_CX + 12 + sg * 300, xi = ABD_CX + 12 + sg * 232;
+        const [, yy] = P(0, 205), xo = 535 + sg * 320, xi = 535 + sg * 225;
         const xe = lerp(xo, xi, wa);
         return <g key={sg} opacity={clamp(wa * 2)}>
-          <line x1={xo} y1={yy} x2={xe} y2={yy} stroke={NAVY} strokeWidth={9} strokeLinecap="round" />
-          <polyline points={`${xe - sg * 26},${yy - 20} ${xe},${yy} ${xe - sg * 26},${yy + 20}`} fill="none" stroke={NAVY} strokeWidth={9} strokeLinecap="round" strokeLinejoin="round" />
+          <line x1={xo} y1={yy} x2={xe} y2={yy} stroke={PINK} strokeWidth={9} strokeLinecap="round" />
+          <polyline points={`${xe - sg * 26},${yy - 20} ${xe},${yy} ${xe - sg * 26},${yy + 20}`} fill="none" stroke={PINK} strokeWidth={9} strokeLinecap="round" strokeLinejoin="round" />
         </g>;
       })}
     </svg>
@@ -166,20 +166,15 @@ const Zones: React.FC<{t: number}> = ({t}) => {
   );
 };
 
-/** the patient's photo on the whole screen: cover, the body (hips at x 225–835) kept whole, cut below the chin; only the spread arms go out of frame */
-const FullPhoto: React.FC<{src: string; z?: number}> = ({src, z = 1}) => {
-  const k = 1.69 * z;
-  return <div style={{position: 'absolute', inset: 0, overflow: 'hidden'}}>
-    <Img src={staticFile(src)} style={{position: 'absolute', width: 1080 * k, height: 1168 * k, left: 540 - 530 * k, top: 960 - (960 / 1.69 + 30) * k}} />
-  </div>;
-};
+/** the patient cut out of her room (background removed), whole, on black, at photo scale k (1 = the photo's own size: sharp); the top 60 px (the chin) cut off and faded */
+const PHOTO_CY = 990;
+const FullPhoto: React.FC<{src: string; z?: number}> = ({src, z = 1}) => <CutPhoto src={src} k={z} cx={530} />;
 
-/** the photo on the whole screen but a little further away: the sharp photo at k (centred on cx), a blurred, dimmed copy of it filling the bands above and below; children are drawn in photo px */
-const FitPhoto: React.FC<{src: string; k: number; cx: number; children?: React.ReactNode}> = ({src, k, cx, children}) => (
-  <div style={{position: 'absolute', inset: 0, overflow: 'hidden'}}>
-    <Img src={staticFile(src)} style={{position: 'absolute', width: 2160, height: 2336, left: 540 - cx * 2, top: 960 - 584 * 2, filter: 'blur(36px) brightness(0.5) saturate(0.8)'}} />
-    <div style={{position: 'absolute', left: 540 - cx * k, top: 960 - 584 * k, width: 1080, height: 1168, transform: `scale(${k})`, transformOrigin: '0 0', clipPath: 'inset(30px 0 0 0 round 0 0 24px 24px)'}}>
-      <Img src={staticFile(src)} style={{position: 'absolute', left: 0, top: 0, width: 1080, height: 1168}} />
+const CutPhoto: React.FC<{src: string; k: number; cx: number; children?: React.ReactNode}> = ({src, k, cx, children}) => (
+  <div style={{position: 'absolute', inset: 0, overflow: 'hidden', background: '#000'}}>
+    <div style={{position: 'absolute', left: 540 - cx * k, top: PHOTO_CY - 584 * k, width: 1080, height: 1168, transform: `scale(${k})`, transformOrigin: '0 0',
+      WebkitMaskImage: 'linear-gradient(to bottom, transparent 70px, black 320px, black 1060px, transparent 1168px)', maskImage: 'linear-gradient(to bottom, transparent 70px, black 320px, black 1060px, transparent 1168px)'}}>
+      <Img src={staticFile(src.replace('.png', '_cut.png'))} style={{position: 'absolute', left: 0, top: 0, width: 1080, height: 1168}} />
       {children}
     </div>
   </div>
@@ -221,7 +216,7 @@ export const Reel: React.FC = () => {
       <Backdrop t={t} />
 
       {/* --- hook: the photo in glass, the champagne 37, the gauge */}
-      {t < S.surg1 + 0.4 && <AbsoluteFill style={{opacity: 1 - io(t, S.surg1 - 0.1, 0.45)}}><FullPhoto src="photo_clean.png" z={1.08 - 0.08 * eo(t, 0, 2.6)} /></AbsoluteFill>}
+      {t < S.surg1 + 0.4 && <AbsoluteFill style={{opacity: 1 - io(t, S.surg1 - 0.1, 0.45)}}><FullPhoto src="photo_clean.png" z={1.1 - 0.1 * eo(t, 0, 2.6)} /></AbsoluteFill>}
       {t < S.surg1 + 0.1 && (
         <Glass x={80} y={250} w={920} h={290} op={eo(t, 0.1, 0.4) * (1 - io(t, S.surg1 - 0.35, 0.35))}>
           <div style={{padding: '40px 30px 0 300px'}}>
@@ -235,13 +230,13 @@ export const Reel: React.FC = () => {
       {/* --- photo panels */}
       <Panel t={t} a={S.mark_abd} b={S.abd} y={0}><Shot start={S.mark_abd - 0.35} src={100.6 - 0.35 * 3.9} rate={3.9} /></Panel>
       {t >= S.abd - 0.35 && t < S.surg2 + 0.35 && (() => {
-        const k = lerp(1.62, 1.4, io(t, S.abd - 0.3, 2.2)); const m = (x: number, y: number) => [540 + (x - ABD_CX) * k, 960 + (y - 584) * k];
+        const k = lerp(1.15, 1.0, io(t, S.abd - 0.3, 2.2)); const m = (x: number, y: number) => [540 + (x - ABD_CX) * k, PHOTO_CY + (y - 584) * k];
         return <Panel t={t} a={S.abd} b={S.surg2} y={0} h={1920}>
-          <FitPhoto src="photo_clean.png" k={k} cx={ABD_CX}><AbdScheme t={t} /></FitPhoto>
+          <CutPhoto src="photo_clean.png" k={k} cx={ABD_CX}><AbdScheme t={t} /></CutPhoto>
           <Pill t={t} a={K.abd + 0.35} text="АБДОМИНОПЛАСТИКА" x={610} y={1290} size={26} />
           <Pill t={t} a={K.dia - 0.2} text="ДИАСТАЗ" x={m(572, 0)[0]} y={m(0, 380)[1]} light size={24} />
           <Pill t={t} a={K.dia + 0.9} text="УШИВАНИЕ ДИАСТАЗА" x={m(572, 0)[0]} y={m(0, 300)[1]} size={26} />
-          <Pill t={t} a={K.tal + 0.3} text="ТАЛИЯ" x={1000} y={m(0, 501)[1] - 70} light anchor="r" size={24} />
+          <Pill t={t} a={K.tal + 0.3} text="ТАЛИЯ" x={m(840, 0)[0]} y={m(0, 501)[1] - 60} light size={24} />
         </Panel>;
       })()}
       <Panel t={t} a={S.mark_br} b={S.breast} y={752} from="bottom"><Shot start={S.mark_br - 0.35} src={110.2 - 0.35 * 2.5} rate={2.5} /></Panel>
@@ -309,7 +304,7 @@ export const Reel: React.FC = () => {
 
       {/* --- wide: «НО ХУДЕТЬ ОНА НЕ ХОЧЕТ!» */}
       {vis(S.wide, S.close, 0) && (
-        <Glass x={90} y={1090} w={900} h={240} op={win(t, K.hud - 0.75, S.close + 0.15, 0.35, 0.35)}>
+        <Glass x={90} y={250} w={900} h={240} op={win(t, K.hud - 0.75, S.close + 0.15, 0.35, 0.35)}>
           <div style={{padding: '30px 44px'}}>
             <Words t={t} a={K.hud - 0.55} text="НО ХУДЕТЬ ОНА" size={88} stagger={0.1} />
             <Words t={t} a={K.hud - 0.2} text="*НЕ* *ХОЧЕТ!*" size={88} stagger={0.12} />
@@ -376,7 +371,7 @@ export const Reel: React.FC = () => {
 
       {/* --- final question */}
       {t >= S.final - 0.1 && (
-        <Glass x={80} y={1000} w={920} h={335} op={eo(t, S.final, 0.45)}>
+        <Glass x={80} y={240} w={920} h={335} op={eo(t, S.final, 0.45)}>
         <div style={{padding: '28px 36px'}}>
           <Words t={t} a={S.final + 0.15} text="А ВЫ ДУМАЛИ, ЧТО ПЕРЕД ПЛАСТИКОЙ" size={62} stagger={0.07} />
           <Words t={t} a={S.final + 0.6} text="*ОБЯЗАТЕЛЬНО* НУЖНО СТАТЬ *ХУДОЙ?*" size={62} stagger={0.08} />
