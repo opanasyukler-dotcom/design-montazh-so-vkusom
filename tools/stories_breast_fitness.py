@@ -56,6 +56,7 @@ def text_block(title, text, bottom=1690, size=52):
     hr, pr = wrap(title, fh, W - 2 * X), wrap(text, fp, W - 2 * X) if text else []
     hgt = 40 + len(hr) * size * 1.12 + (22 + len(pr) * 31 * 1.32 if pr else 0)
     top = bottom - hgt
+    global SUB_Y; SUB_Y = top - 70                            # subtitles sit just above the text block
     ys = np.arange(H, dtype=np.float32)                      # soft gradient: starts well above the text, no edge
     a = np.clip((ys - (top - 330)) / 520, 0, 1) ** 1.6 * 0.62
     v = np.zeros((H, W, 4), np.uint8); v[..., 3] = (a * 255)[:, None]
@@ -69,12 +70,15 @@ def text_block(title, text, bottom=1690, size=52):
     return im.resize((W, H), Image.LANCZOS)
 
 
+SUB_Y = 960
+
+
 def word_png(w, cy=960):
     """one subtitle word, centred, thin Montserrat, soft dark shadow (tight + wide) so the thin strokes stay readable"""
-    f = mont(74, 300)
+    f = mont(54, 300)
     sh = Image.new("L", (W * S, H * S), 0); ImageDraw.Draw(sh).text((W / 2 * S, cy * S), w, font=f, fill=255, anchor="mm")
     sh = Image.fromarray(np.maximum(np.asarray(sh.filter(ImageFilter.GaussianBlur(3 * S))) * 0.8,
-                                    np.asarray(sh.filter(ImageFilter.GaussianBlur(12 * S))) * 0.9).astype(np.uint8))
+                                    np.asarray(sh.filter(ImageFilter.GaussianBlur(10 * S))) * 0.9).astype(np.uint8))
     im = Image.new("RGBA", (W * S, H * S), (0, 0, 0, 0)); im.putalpha(sh)
     ImageDraw.Draw(im).text((W / 2 * S, cy * S), w, font=f, fill=WHITE + (255,), anchor="mm")
     return np.asarray(im.resize((W, H), Image.LANCZOS)).astype(np.float32) / 255
@@ -149,7 +153,7 @@ def render(n, gens, aud, overlay, subs):
             t = fi / FPS
             for a, b, w in subs:
                 if a <= t < b:
-                    if w not in cache: cache[w] = word_png(w)
+                    if w not in cache: cache[w] = word_png(w, SUB_Y)
                     im = cache[w]; k = min(1.0, (t - a) / 0.05 + 0.3)
                     al = im[..., 3:] * k; fr = fr * (1 - al) + im[..., :3] * al
             o = (fr * 255).astype(np.uint8); p.stdin.write(o.tobytes())
