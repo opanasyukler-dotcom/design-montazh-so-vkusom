@@ -70,10 +70,11 @@ def text_block(title, text, bottom=1690, size=52):
 
 
 def word_png(w, cy=960):
-    """one subtitle word, centred, Montserrat semibold, soft dark shadow"""
-    f = mont(70, 650)
-    sh = Image.new("L", (W * S, H * S), 0); ImageDraw.Draw(sh).text((W / 2 * S, cy * S), w, font=f, fill=210, anchor="mm")
-    sh = sh.filter(ImageFilter.GaussianBlur(9 * S))
+    """one subtitle word, centred, thin Montserrat, soft dark shadow (tight + wide) so the thin strokes stay readable"""
+    f = mont(74, 300)
+    sh = Image.new("L", (W * S, H * S), 0); ImageDraw.Draw(sh).text((W / 2 * S, cy * S), w, font=f, fill=255, anchor="mm")
+    sh = Image.fromarray(np.maximum(np.asarray(sh.filter(ImageFilter.GaussianBlur(3 * S))) * 0.8,
+                                    np.asarray(sh.filter(ImageFilter.GaussianBlur(12 * S))) * 0.9).astype(np.uint8))
     im = Image.new("RGBA", (W * S, H * S), (0, 0, 0, 0)); im.putalpha(sh)
     ImageDraw.Draw(im).text((W / 2 * S, cy * S), w, font=f, fill=WHITE + (255,), anchor="mm")
     return np.asarray(im.resize((W, H), Image.LANCZOS)).astype(np.float32) / 255
@@ -96,12 +97,12 @@ def words(key, a, b, at=0.0):
 
 
 # ------------------------------------------------------------------ rendering
-def audio(n, pieces, total):
+def audio(n, pieces, total, fo=0.12):
     """pieces: (video, start, dur, at); short fades, every cut in a pause; padded to `total`"""
     ins, fl = [], []
     for i, (v, a, d, at) in enumerate(pieces):
         ins += ["-ss", f"{a}", "-t", f"{d}", "-i", v]
-        fl.append(f"[{i}:a]asetpts=PTS-STARTPTS,afade=in:d=0.04,afade=out:st={d - 0.12}:d=0.12,adelay={int(at * 1000)}:all=1[a{i}]")
+        fl.append(f"[{i}:a]asetpts=PTS-STARTPTS,afade=in:d=0.04,afade=out:st={d - fo}:d={fo},adelay={int(at * 1000)}:all=1[a{i}]")
     mix = "".join(f"[a{i}]" for i in range(len(pieces))) + \
         f"amix=inputs={len(pieces)}:normalize=0,loudnorm=I=-15:TP=-1.5,apad,atrim=0:{total}[a]"
     out = os.path.join(TMP, f"a{n}.m4a")
@@ -170,12 +171,12 @@ def video_story(n, v, a, b, title, text, key):
 
 
 def st1():
-    video_story(1, 5174, 0.0, CUT1, "ОНА ФИТНЕС-ТРЕНЕР. НО ТРЕНИРОВКАМИ ВЕРНУТЬ ОБЪЁМ ГРУДИ НЕ ПОЛУЧАЛОСЬ",
+    video_story(1, 5174, 0.0, CUT1, "ПАЦИЕНТКА ФИТНЕС-ТРЕНЕР. НО ТРЕНИРОВКАМИ ВЕРНУТЬ ОБЪЁМ ГРУДИ НЕ ПОЛУЧАЛОСЬ",
                 "После кормления грудью пациентка хотела восстановить объём и форму.", K74)
 
 
 def st2():
-    video_story(2, 5174, CUT1, CUT2, "ПОЭТОМУ МЫ ВЫБРАЛИ ВОТ ТАКУЮ КОРРЕКЦИЮ",
+    video_story(2, 5174, CUT1, CUT2, "ПОЭТОМУ МЫ ВЫБРАЛИ АНАТОМИЧЕСКИЕ ИМПЛАНТЫ",
                 "Анатомические импланты и подтяжка вокруг ареолы за одну операцию.", K74)
 
 
@@ -185,9 +186,10 @@ def st3():
 
 
 def st4():
-    d = 16.3
+    # the recording itself stops 0.45 s into a new phrase (15.9-16.36): end in the pause before it, with a soft fade
+    d = 15.75
     subs = [(6.2, 6.62, "Поздравляю"), (6.62, 7.3, "вас!")]
-    render(4, [frames_video(V(5219), 0, d)], audio(4, [(V(5219), 0, d, 0)], d),
+    render(4, [frames_video(V(5219), 0, d)], audio(4, [(V(5219), 0, d, 0)], d, fo=0.8),
            text_block("А ВОТ НАША ПЕРВАЯ ВСТРЕЧА ПОСЛЕ ОПЕРАЦИИ",
                       "Операция позади. Впереди восстановление, адаптация тканей и постепенное изменение формы груди."), subs)
 
@@ -199,7 +201,13 @@ def st5():
     render(5, [frames_stills(ims, each)], audio(5, [(V(3972), va, vb - va, at)], len(ims) * each),
            text_block("А ТЕПЕРЬ ПОСМОТРИТЕ НА РЕЗУЛЬТАТ ЧЕРЕЗ 7 МЕСЯЦЕВ",
                       "Посмотрите, как изменилась наполненность груди, её форма и размер ареол."),
-           words(K72c, va, vb, at))
+           [(a + at - va, b + at - va, w) for a, b, w in P3972])
+
+
+# hand-checked words of IMG_3972 217.2-222.8 (ASR heard «довольны» and dropped «о»)
+P3972 = [(217.28, 217.68, "Я"), (217.68, 218.22, "очень"), (218.22, 218.76, "довольна"), (218.76, 219.3, "результатом."),
+         (219.3, 219.56, "Я"), (219.56, 219.92, "всегда"), (219.92, 220.3, "мечтала"), (220.3, 220.54, "о"),
+         (220.54, 221.70, "такой"), (221.70, 222.34, "красивой"), (222.34, 222.85, "груди")]
 
 
 def st6():
