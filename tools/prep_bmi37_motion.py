@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Assets for the Remotion version of the «ИМТ 37» reel (motion/bmi37): the surgeon's take cut to the voice timeline
 (lip-synced, 1080x1920), the tablet recording cropped below the patient's chin, three stills of her photo, the words
-with their timeline times, and the soundtrack (the voice, a soft sound design: whooshes, glass chimes, UI clicks, soft
+with their timeline times, and the soundtrack (the voice, a soft sound design: glass chimes, UI clicks, soft
 pops, no music; none of the hard snaps, booms or scratches).
 
 The timing (voice parts, words) comes from tools/reel_bmi37.py.
@@ -43,7 +43,10 @@ if not os.path.exists(out):
 VF = "crop=%d:%d:%d:%d,scale=1080:1168:flags=lanczos,unsharp=5:5:0.8" % (B.CROP[2], B.CROP[3], B.CROP[0], B.CROP[1])
 out = os.path.join(PUB, "screen_crop.mp4")
 if not os.path.exists(out): run("ffmpeg", "-v", "error", "-y", "-i", B.SCREEN, "-an", "-vf", VF, "-c:v", "libx264", "-crf", "16", "-pix_fmt", "yuv420p", out)
-FULL_UP = 210                                                       # source px above the usual crop: the head
+FULL_UP = 210
+VF_FULL = "crop=%d:%d:%d:%d,scale=1080:1682:flags=lanczos,unsharp=5:5:0.8" % (B.CROP[2], B.CROP[3] + FULL_UP, B.CROP[0], B.CROP[1] - FULL_UP)
+out = os.path.join(PUB, "screen_full.mp4")                          # the tablet recording head to knees, for the full-screen shots
+if not os.path.exists(out): run("ffmpeg", "-v", "error", "-y", "-i", B.SCREEN, "-an", "-vf", VF_FULL, "-c:v", "libx264", "-crf", "16", "-pix_fmt", "yuv420p", out)                                                       # source px above the usual crop: the head
 for name, t in (("photo_clean", 10.0), ("photo_marked", 149.0), ("photo_final", 156.5)):
     out = os.path.join(PUB, name + ".png")
     if not os.path.exists(out): run("ffmpeg", "-v", "error", "-y", "-ss", str(t), "-i", B.SCREEN, "-frames:v", "1", "-vf", VF, out)
@@ -102,9 +105,7 @@ def put(s, t, g):
     i = int(t * SR)
     if 0 <= i < n: fx[i:i + len(s)] += s[:n - i] * g
 S = SCN
-for k, t in S.items():
-    if t > 0: put(whoosh(0.7), t - 0.35, 0.10)                          # soft air on every scene change
-put(whoosh(0.9), 0.0, 0.12); put(chime(1568, 2.0), 0.95, 0.05)          # the 37 flies in and lands
+put(chime(1568, 2.0), 0.95, 0.05)                                       # the 37 lands (no whooshes on the transitions: the client asked)
 for t in (K["first"], K["second"]): put(chime(2093), t + 0.25, 0.045)
 put(pop(), K["abd"] + 0.3, 0.12)
 for j in range(3): put(click(), K["dia"] + 0.5 + j * 0.18, 0.08)

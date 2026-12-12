@@ -12,7 +12,7 @@ export const Hook3D: React.FC<{t: number}> = ({t}) => {
   const sN = spr(t, 0.22, 11, 1, 100);
   const ring = io(t, 0.55, 1.2) * 37 / 50;
   return (
-    <ThreeCanvas width={260} height={260} camera={{position: [0, 0, 4.0], fov: 35}} gl={{antialias: true, alpha: true}} style={{position: 'absolute', left: 95, top: 265}}>
+    <ThreeCanvas width={260} height={260} camera={{position: [0, 0, 4.0], fov: 35}} gl={{antialias: true, alpha: true}} style={{position: 'absolute', left: 95, top: 1065}}>
       <Studio bg={false} />
       <group position={[0, lerp(-0.2, -0.12, sN), lerp(-9, 0, sN)]} rotation={[lerp(1.4, 0.06 * Math.sin(t * 1.6), sN), lerp(4.2, -0.18 + 0.1 * Math.sin(t * 1.1), sN), lerp(0.6, 0, sN)]}>
         <mesh position={[0, 0.1, -0.32]} rotation={[Math.PI / 2, 0, 0]}><cylinderGeometry args={[1.08, 1.08, 0.16, 96]} /><meshPhysicalMaterial color="#0a1b44" roughness={0.18} metalness={0.2} clearcoat={1} clearcoatRoughness={0.05} envMapIntensity={1.4} /></mesh>

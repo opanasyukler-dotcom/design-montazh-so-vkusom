@@ -35,10 +35,11 @@ const CLOSE = box(0, 0, 1080, 1920, 0, 1.42, 650, 900);
 const BOTTOM = box(0, 1168, 1080, 752, 0, 0.92, 650, 980);
 const TOP = box(0, 0, 1080, 752, 0, 0.92, 650, 940);
 const CIRCLE = box(76, 1236, 330, 330, 165, 0.5, 690, 880);
+const CIRCLE_R = box(740, 560, 260, 260, 130, 0.4, 690, 880);
 const GONE: Box = {...CIRCLE, x: 241, y: 1401, w: 0, h: 0, r: 0, op: 0};
-const IRIS0: Box = {...FULL, iris: [225, 395]};                        // hidden: an iris closed on the 37
+const IRIS0: Box = {...FULL, iris: [225, 1195]};                        // hidden: an iris closed on the 37
 const IRIS1: Box = {...FULL, iris: [540, 960]};
-const KEYS: [number, Box][] = [[-1, IRIS0], [S.surg1, FULL], [S.mark_abd, BOTTOM], [S.abd, CIRCLE], [S.surg2, FULL], [S.mark_br, TOP], [S.breast, CIRCLE],
+const KEYS: [number, Box][] = [[-1, IRIS0], [S.surg1, FULL], [S.mark_abd, CIRCLE_R], [S.abd, CIRCLE_R], [S.surg2, FULL], [S.mark_br, CIRCLE_R], [S.breast, CIRCLE],
   [S.wide, GONE], [S.close, CLOSE], [S.decide, FULL], [S.split, IRIS1], [99, IRIS1]];
 /** the layout at t, and the radius of an iris clip (null: none; 0: closed) */
 const surgeonBox = (t: number): [Box, number | null, [number, number]] => {
@@ -83,6 +84,7 @@ const Panel: React.FC<{t: number; a: number; b: number; y: number; h?: number; f
     </div>
   );
 };
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 const Shot: React.FC<{start: number; src: number; rate: number}> = ({start, src, rate}) => (
   <Sequence from={Math.round(start * FPS)} layout="none">
     <OffthreadVideo src={staticFile('screen_crop.mp4')} muted startFrom={Math.round(src * FPS)} playbackRate={rate} style={{width: 1080, height: 1168}} />
@@ -166,23 +168,25 @@ const Zones: React.FC<{t: number}> = ({t}) => {
   );
 };
 
-/** the patient cut out of her room (background removed), whole, on black, at photo scale k (1 = the photo's own size: sharp); the top 60 px (the chin) cut off and faded */
-const PHOTO_CY = 1365, PK = 0.82;                                     // where the old crop's centre lands; the scale that fits head to knees under the cards
-const FullPhoto: React.FC<{src: string; z?: number}> = ({src, z = 1}) => <CutPhoto src={src} k={PK * z} cx={530} />;
-
-const CutPhoto: React.FC<{src: string; k: number; cx: number; cy?: number; children?: React.ReactNode}> = ({src, k, cx, cy = PHOTO_CY, children}) => (
+/** the patient's whole photo (head to knees, her room behind her) covering the whole screen. Children are drawn in the old crop's px
+ * (the 1080x1168 panel: P(), the schemes); the whole photo starts 513 px above it. FK: the scale that covers 1920 px of height. */
+const FK = 1920 / 1681, FCY = 1253;
+const Full: React.FC<{k?: number; cx?: number; children?: React.ReactNode}> = ({k = FK, cx = 530, children}) => (
   <div style={{position: 'absolute', inset: 0, overflow: 'hidden'}}>
-    <div style={{position: 'absolute', left: 540 - cx * k, top: cy - 584 * k, width: 1080, height: 1168, transform: `scale(${k})`, transformOrigin: '0 0',
-      WebkitMaskImage: 'none', maskImage: 'none'}}>
-      <Img src={staticFile(src.replace('.png', '_full.png'))} style={{position: 'absolute', left: 0, top: -513, width: 1080, height: 1681, borderRadius: 34, boxShadow: '0 30px 70px rgba(0,5,20,0.55)'}} />   {/* the whole photo, head included: 513 px above the old crop */}
-      {children}
-    </div>
+    <div style={{position: 'absolute', left: 540 - cx * k, top: FCY - 584 * k, width: 1080, height: 1168, transform: `scale(${k})`, transformOrigin: '0 0'}}>{children}</div>
   </div>
 );
+const FullImg: React.FC<{src: string}> = ({src}) => <Img src={staticFile(src.replace('.png', '_full.png'))} style={{position: 'absolute', left: 0, top: -513, width: 1080, height: 1681}} />;
+const FullVid: React.FC<{start: number; src: number; rate: number}> = ({start, src, rate}) => (
+  <Sequence from={Math.round(start * FPS)} layout="none">
+    <OffthreadVideo src={staticFile('screen_full.mp4')} muted startFrom={Math.round(src * FPS)} playbackRate={rate} style={{position: 'absolute', left: 0, top: -513, width: 1080, height: 1681}} />
+  </Sequence>
+);
+const FullPhoto: React.FC<{src: string; z?: number}> = ({src, z = 1}) => <Full k={FK * z}><FullImg src={src} /></Full>;
 
 /* ------------------------------------------------------------------ captions: phrases, word by word; strong words pink and heavier */
 const capY = (t: number): number | null => {
-  if (t < S.surg1) return 1445; if (t < S.mark_abd) return 1440; if (t < S.abd) return 1440; if (t < S.surg2) return 300;
+  if (t < S.surg1) return 1445; if (t < S.mark_abd) return 1440; if (t < S.abd) return 1440; if (t < S.surg2) return 430;
   if (t < S.mark_br) return 1440; if (t < S.breast) return 690; if (t < S.wide) return 575; if (t < S.close) return null;
   if (t < S.decide) return 1440; if (t < S.split) return 1440; if (t < S.plan) return 1440; return null;
 };
@@ -218,7 +222,7 @@ export const Reel: React.FC = () => {
       {/* --- hook: the photo in glass, the champagne 37, the gauge */}
       {t < S.surg1 + 0.4 && <AbsoluteFill style={{opacity: 1 - io(t, S.surg1 - 0.1, 0.45)}}><FullPhoto src="photo_clean.png" z={1.05 - 0.05 * eo(t, 0, 2.6)} /></AbsoluteFill>}
       {t < S.surg1 + 0.1 && (
-        <Glass x={80} y={250} w={920} h={290} op={eo(t, 0.1, 0.4) * (1 - io(t, S.surg1 - 0.35, 0.35))}>
+        <Glass x={80} y={1050} w={920} h={290} op={eo(t, 0.1, 0.4) * (1 - io(t, S.surg1 - 0.35, 0.35))}>
           <div style={{padding: '40px 30px 0 300px'}}>
             <Words t={t} a={0.25} text="Я ВОЗЬМУСЬ ЗА ЭТУ *ОПЕРАЦИЮ?*" size={74} />
             <MaskLine t={t} a={0.95} style={{marginTop: 12}}><span style={{fontFamily: MONT, fontWeight: 400, fontSize: 26, color: PINK, letterSpacing: 1.5}}>Разбираю запрос пациентки</span></MaskLine>
@@ -228,27 +232,28 @@ export const Reel: React.FC = () => {
       {t < S.surg1 + 0.4 && <AbsoluteFill style={{opacity: 1 - io(t, S.surg1 - 0.1, 0.45)}}><Hook3D t={t} /></AbsoluteFill>}
 
       {/* --- photo panels */}
-      <Panel t={t} a={S.mark_abd} b={S.abd} y={0}><Shot start={S.mark_abd - 0.35} src={100.6 - 0.35 * 3.9} rate={3.9} /></Panel>
+      <Panel t={t} a={S.mark_abd} b={S.abd} y={0} h={1920}><Full><FullVid start={S.mark_abd - 0.35} src={100.6 - 0.35 * 3.9} rate={3.9} /></Full></Panel>
       {t >= S.abd - 0.35 && t < S.surg2 + 0.35 && (() => {
-        const k = PK * lerp(1.05, 1.0, io(t, S.abd - 0.3, 2.2)); const cy = PHOTO_CY - 150; const m = (x: number, y: number) => [540 + (x - ABD_CX) * k, cy + (y - 584) * k];
+        const k = FK * lerp(1.05, 1.0, io(t, S.abd - 0.3, 2.2)); const m = (x: number, y: number) => [540 + (x - ABD_CX) * k, FCY + (y - 584) * k];
         return <Panel t={t} a={S.abd} b={S.surg2} y={0} h={1920}>
-          <CutPhoto src="photo_clean.png" k={k} cx={ABD_CX} cy={cy}><AbdScheme t={t} /></CutPhoto>
-          <Pill t={t} a={K.abd + 0.35} text="АБДОМИНОПЛАСТИКА" x={610} y={m(0, 875)[1]} size={26} />
+          <Full k={k} cx={ABD_CX}><FullImg src="photo_clean.png" /><AbdScheme t={t} /></Full>
+          <Pill t={t} a={K.abd + 0.35} text="АБДОМИНОПЛАСТИКА" x={610} y={m(0, 800)[1]} size={26} />
           <Pill t={t} a={K.dia - 0.2} text="ДИАСТАЗ" x={m(572, 0)[0]} y={m(0, 380)[1]} light size={24} />
           <Pill t={t} a={K.dia + 0.9} text="УШИВАНИЕ ДИАСТАЗА" x={m(572, 0)[0]} y={m(0, 300)[1]} size={26} />
           <Pill t={t} a={K.tal + 0.3} text="ТАЛИЯ" x={m(840, 0)[0]} y={m(0, 501)[1] - 60} light size={24} />
         </Panel>;
       })()}
-      <Panel t={t} a={S.mark_br} b={S.breast} y={752} from="bottom"><Shot start={S.mark_br - 0.35} src={110.2 - 0.35 * 2.5} rate={2.5} /></Panel>
+      <Panel t={t} a={S.mark_br} b={S.breast} y={0} h={1920}><Full><FullVid start={S.mark_br - 0.35} src={110.2 - 0.35 * 2.5} rate={2.5} /></Full></Panel>
       <Panel t={t} a={S.wide} b={S.close} y={0} h={1920}>
         <FullPhoto src="photo_clean.png" z={1.05 - 0.05 * eo(t, S.wide - 0.3, 2.2)} />
       </Panel>
-      <Panel t={t} a={S.plan} b={S.final} y={0}>
-        <Img src={staticFile('photo_marked.png')} style={{width: 1080, height: 1168}} />
-        {t >= K.lipo - 0.8 && <div style={{position: 'absolute', inset: 0, opacity: eo(t, K.lipo - 0.8, 0.25)}}><Shot start={K.lipo - 0.8} src={150} rate={4.2} /></div>}
-        <Zones t={t} />
-        <Pill t={t} a={K.gr1} text="1 ЭТАП" x={980} y={P(0, 170)[1]} anchor="r" />
-        <Pill t={t} a={K.lipo} text="2 ЭТАП" x={540} y={P(0, 470)[1]} light />
+      <Panel t={t} a={S.plan} b={S.final} y={0} h={1920}>
+        <Full>
+          <FullImg src="photo_marked.png" />
+          {t >= K.lipo - 0.8 && <div style={{position: 'absolute', inset: 0, opacity: eo(t, K.lipo - 0.8, 0.25)}}><FullVid start={K.lipo - 0.8} src={150} rate={4.2} /></div>}
+          <Zones t={t} />
+          <Pill t={t} a={K.gr1} text="1 ЭТАП" x={900} y={P(0, 170)[1]} anchor="r" size={24} />
+        </Full>
       </Panel>
       <Panel t={t} a={S.final} b={DUR + 1} y={0} h={1920}>
         <FullPhoto src="photo_final.png" z={1.04 - 0.04 * eo(t, S.final, 3.5)} />
@@ -304,7 +309,7 @@ export const Reel: React.FC = () => {
 
       {/* --- wide: «НО ХУДЕТЬ ОНА НЕ ХОЧЕТ!» */}
       {vis(S.wide, S.close, 0) && (
-        <Glass x={90} y={250} w={900} h={240} op={win(t, K.hud - 0.75, S.close + 0.15, 0.35, 0.35)}>
+        <Glass x={90} y={1100} w={900} h={240} op={win(t, K.hud - 0.75, S.close + 0.15, 0.35, 0.35)}>
           <div style={{padding: '30px 44px'}}>
             <Words t={t} a={K.hud - 0.55} text="НО ХУДЕТЬ ОНА" size={88} stagger={0.1} />
             <Words t={t} a={K.hud - 0.2} text="*НЕ* *ХОЧЕТ!*" size={88} stagger={0.12} />
@@ -356,22 +361,22 @@ export const Reel: React.FC = () => {
           background: light ? 'rgba(255,255,255,0.92)' : 'linear-gradient(145deg,#f1dcbc,#c9a777)', color: NAVY, fontFamily: BEBAS, fontSize: 50, transform: `scale(${lerp(0.3, 1, s)}) rotate(${(1 - s) * -25}deg)`,
           boxShadow: '0 10px 20px rgba(0,5,20,0.35), inset 0 2px 0 rgba(255,255,255,0.6), inset 0 -4px 0 rgba(0,0,0,0.15)'}}>{n}</div>; };
         return <>
-          <Glass x={90} y={1080} w={900} h={250} op={op} style={{transform: `perspective(1400px) rotateX(${(1 - g) * 18}deg) translateY(${(1 - g) * 60}px)`}}>
-            <div style={{padding: '22px 34px'}}>
+          <Glass x={80} y={1305} w={780} h={232} op={op} style={{transform: `perspective(1400px) rotateX(${(1 - g) * 18}deg) translateY(${(1 - g) * 60}px)`}}>
+            <div style={{padding: '18px 28px'}}>
               <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center'}}><Tag text="ПЛАН ОПЕРАЦИИ" /><Tag text="ПРЕДВАРИТЕЛЬНО" color="rgba(255,255,255,0.55)" /></div>
               <div style={{display: 'flex', alignItems: 'center', gap: 20, marginTop: 18}}>{tile('1', S.plan + 0.2)}<div style={{fontFamily: MONT, fontWeight: 500, fontSize: 28, color: WHITE, width: 100}}>этап</div>{chip('грудь', K.gr1 - 0.1)}{chip('живот', K.zh1 - 0.1)}</div>
               <div style={{display: 'flex', alignItems: 'center', gap: 20, marginTop: 16}}>{tile('2', S.plan + 0.35, true)}<div style={{fontFamily: MONT, fontWeight: 500, fontSize: 28, color: WHITE, width: 100}}>этап</div>{chip('липосакция бёдер', K.lipo - 0.05)}</div>
             </div>
           </Glass>
-          <Cursor t={t} op={op} path={[{t: S.plan + 0.4, x: 700, y: 1480}, {t: K.gr1 - 0.1, x: 420, y: 1220, click: true}, {t: K.zh1 - 0.1, x: 570, y: 1220, click: true}, {t: K.lipo - 0.05, x: 520, y: 1300, click: true}, {t: S.final, x: 760, y: 1480}]} />
-          <div style={{position: 'absolute', left: 100, width: 720, top: 1352, textAlign: 'left', fontFamily: MONT, fontWeight: 400, fontSize: 22, lineHeight: 1.35, color: 'rgba(255,255,255,0.78)', opacity: win(t, S.plan + 0.8, S.final, 0.5, 0.3)}}>
+          <Cursor t={t} op={op} path={[{t: S.plan + 0.4, x: 760, y: 1500}, {t: K.gr1 - 0.1, x: 360, y: 1393, click: true}, {t: K.zh1 - 0.1, x: 500, y: 1393, click: true}, {t: K.lipo - 0.05, x: 420, y: 1473, click: true}, {t: S.final, x: 760, y: 1510}]} />
+          <div style={{position: 'absolute', left: 80, width: 780, top: 1200, padding: '12px 22px', borderRadius: 18, background: 'rgba(0,12,40,0.7)', textAlign: 'left', fontFamily: MONT, fontWeight: 400, fontSize: 20, lineHeight: 1.35, color: 'rgba(255,255,255,0.85)', opacity: win(t, S.plan + 0.8, S.final, 0.5, 0.3)}}>
             Это предварительно озвученный план. Возможность и объём операции определяются после очного обследования.</div>
         </>;
       })()}
 
       {/* --- final question */}
       {t >= S.final - 0.1 && (
-        <Glass x={80} y={240} w={920} h={320} op={eo(t, S.final, 0.45)}>
+        <Glass x={80} y={1020} w={920} h={320} op={eo(t, S.final, 0.45)}>
         <div style={{padding: '28px 36px'}}>
           <Words t={t} a={S.final + 0.15} text="А ВЫ ДУМАЛИ, ЧТО ПЕРЕД ПЛАСТИКОЙ" size={62} stagger={0.07} />
           <Words t={t} a={S.final + 0.6} text="*ОБЯЗАТЕЛЬНО* НУЖНО СТАТЬ *ХУДОЙ?*" size={62} stagger={0.08} />
