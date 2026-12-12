@@ -43,23 +43,20 @@ if not os.path.exists(out):
 VF = "crop=%d:%d:%d:%d,scale=1080:1168:flags=lanczos,unsharp=5:5:0.8" % (B.CROP[2], B.CROP[3], B.CROP[0], B.CROP[1])
 out = os.path.join(PUB, "screen_crop.mp4")
 if not os.path.exists(out): run("ffmpeg", "-v", "error", "-y", "-i", B.SCREEN, "-an", "-vf", VF, "-c:v", "libx264", "-crf", "16", "-pix_fmt", "yuv420p", out)
+FULL_UP = 210                                                       # source px above the usual crop: the head
 for name, t in (("photo_clean", 10.0), ("photo_marked", 149.0), ("photo_final", 156.5)):
     out = os.path.join(PUB, name + ".png")
     if not os.path.exists(out): run("ffmpeg", "-v", "error", "-y", "-ss", str(t), "-i", B.SCREEN, "-frames:v", "1", "-vf", VF, out)
-    cut = os.path.join(PUB, name + "_cut.png")                     # the patient cut out of her room (rembg, human segmentation), for the black-background shots
+    # the whole photo, head to knees (the client asked for the face too): the same columns and scale, 210 px of source higher; the cut-out of it on black
+    full = os.path.join(PUB, name + "_full.png")
+    if not os.path.exists(full):
+        run("ffmpeg", "-v", "error", "-y", "-ss", str(t), "-i", B.SCREEN, "-frames:v", "1", "-vf",
+            "crop=%d:%d:%d:%d,scale=1080:1681:flags=lanczos,unsharp=5:5:0.8" % (B.CROP[2], B.CROP[3] + FULL_UP, B.CROP[0], B.CROP[1] - FULL_UP), full)
+    cut = os.path.join(PUB, name + "_full_cut.png")
     if not os.path.exists(cut):
         from rembg import remove, new_session
         from PIL import Image
-        im = remove(Image.open(out).convert("RGB"), session=new_session("u2net_human_seg"), post_process_mask=True)
-        from PIL import ImageDraw                                  # no chin (top centre) and no scrap of the wallpaper (top right) left in
-        m = Image.new("L", im.size, 255); d = ImageDraw.Draw(m)
-        d.ellipse((400, -45, 620, 40), fill=0); d.rectangle((840, 0, 1040, 26), fill=0)
-        px, mp = im.load(), m.load()
-        for y in range(80):                                        # wallpaper pink has blue near green; skin has far less blue
-            for x in range(780, 1080):
-                r, g, b, _ = px[x, y]
-                if b >= g - 12 or r - b < 40: mp[x, y] = 0
-        a = im.getchannel("A"); im.putalpha(Image.composite(a, m, m)); im.save(cut)
+        remove(Image.open(full).convert("RGB"), session=new_session("u2net_human_seg"), post_process_mask=True).save(cut)
 run("cp", os.path.join(B.SRC, "logo.png"), os.path.join(PUB, "logo.png"))
 
 # ---- timeline for the composition

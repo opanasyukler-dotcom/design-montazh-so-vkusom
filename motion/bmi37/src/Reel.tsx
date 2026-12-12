@@ -167,14 +167,14 @@ const Zones: React.FC<{t: number}> = ({t}) => {
 };
 
 /** the patient cut out of her room (background removed), whole, on black, at photo scale k (1 = the photo's own size: sharp); the top 60 px (the chin) cut off and faded */
-const PHOTO_CY = 1170;
-const FullPhoto: React.FC<{src: string; z?: number}> = ({src, z = 1}) => <CutPhoto src={src} k={z} cx={530} />;
+const PHOTO_CY = 1365, PK = 0.82;                                     // where the old crop's centre lands; the scale that fits head to knees under the cards
+const FullPhoto: React.FC<{src: string; z?: number}> = ({src, z = 1}) => <CutPhoto src={src} k={PK * z} cx={530} />;
 
-const CutPhoto: React.FC<{src: string; k: number; cx: number; children?: React.ReactNode}> = ({src, k, cx, children}) => (
+const CutPhoto: React.FC<{src: string; k: number; cx: number; cy?: number; children?: React.ReactNode}> = ({src, k, cx, cy = PHOTO_CY, children}) => (
   <div style={{position: 'absolute', inset: 0, overflow: 'hidden', background: '#000'}}>
-    <div style={{position: 'absolute', left: 540 - cx * k, top: PHOTO_CY - 584 * k, width: 1080, height: 1168, transform: `scale(${k})`, transformOrigin: '0 0',
+    <div style={{position: 'absolute', left: 540 - cx * k, top: cy - 584 * k, width: 1080, height: 1168, transform: `scale(${k})`, transformOrigin: '0 0',
       WebkitMaskImage: 'none', maskImage: 'none'}}>
-      <Img src={staticFile(src.replace('.png', '_cut.png'))} style={{position: 'absolute', left: 0, top: 0, width: 1080, height: 1168}} />
+      <Img src={staticFile(src.replace('.png', '_full_cut.png'))} style={{position: 'absolute', left: 0, top: -513, width: 1080, height: 1681}} />   {/* the whole photo, head included: 513 px above the old crop */}
       {children}
     </div>
   </div>
@@ -230,9 +230,9 @@ export const Reel: React.FC = () => {
       {/* --- photo panels */}
       <Panel t={t} a={S.mark_abd} b={S.abd} y={0}><Shot start={S.mark_abd - 0.35} src={100.6 - 0.35 * 3.9} rate={3.9} /></Panel>
       {t >= S.abd - 0.35 && t < S.surg2 + 0.35 && (() => {
-        const k = lerp(1.05, 1.0, io(t, S.abd - 0.3, 2.2)); const m = (x: number, y: number) => [540 + (x - ABD_CX) * k, PHOTO_CY + (y - 584) * k];
+        const k = PK * lerp(1.05, 1.0, io(t, S.abd - 0.3, 2.2)); const cy = PHOTO_CY - 150; const m = (x: number, y: number) => [540 + (x - ABD_CX) * k, cy + (y - 584) * k];
         return <Panel t={t} a={S.abd} b={S.surg2} y={0} h={1920}>
-          <CutPhoto src="photo_clean.png" k={k} cx={ABD_CX}><AbdScheme t={t} /></CutPhoto>
+          <CutPhoto src="photo_clean.png" k={k} cx={ABD_CX} cy={cy}><AbdScheme t={t} /></CutPhoto>
           <Pill t={t} a={K.abd + 0.35} text="АБДОМИНОПЛАСТИКА" x={610} y={m(0, 875)[1]} size={26} />
           <Pill t={t} a={K.dia - 0.2} text="ДИАСТАЗ" x={m(572, 0)[0]} y={m(0, 380)[1]} light size={24} />
           <Pill t={t} a={K.dia + 0.9} text="УШИВАНИЕ ДИАСТАЗА" x={m(572, 0)[0]} y={m(0, 300)[1]} size={26} />
@@ -371,7 +371,7 @@ export const Reel: React.FC = () => {
 
       {/* --- final question */}
       {t >= S.final - 0.1 && (
-        <Glass x={80} y={240} w={920} h={335} op={eo(t, S.final, 0.45)}>
+        <Glass x={80} y={240} w={920} h={320} op={eo(t, S.final, 0.45)}>
         <div style={{padding: '28px 36px'}}>
           <Words t={t} a={S.final + 0.15} text="А ВЫ ДУМАЛИ, ЧТО ПЕРЕД ПЛАСТИКОЙ" size={62} stagger={0.07} />
           <Words t={t} a={S.final + 0.6} text="*ОБЯЗАТЕЛЬНО* НУЖНО СТАТЬ *ХУДОЙ?*" size={62} stagger={0.08} />
