@@ -184,14 +184,23 @@ def st2():
                 "Анатомические импланты и подтяжка вокруг ареолы за одну операцию.", K74)
 
 
+def keep_story(n, v, key, keep, title, text):
+    """story from several kept pieces of one clip (every cut in a pause); keep = [(a, b, sub_b)], sub_b limits subtitles"""
+    vids, auds, subs, at = [], [], [], 0.0
+    for a, b, sb in keep:
+        vids.append(frames_video(V(v), a, b - a)); auds.append((V(v), a, b - a, at))
+        for s0, e0, w in words(key, a - 0.5, sb or b):
+            mid = (s0 + e0) / 2 + a - 0.5                       # words() returns times relative to its `a`
+            if a <= mid < (sb or b):
+                subs.append((max(s0 + a - 0.5, a) - a + at, min(e0 + a - 0.5, b) - a + at, w))
+        at += b - a
+    render(n, vids, audio(n, auds, at), text_block(title, text), subs)
+
+
 def st3():
-    # «…скорректируем [все, эээ, ну как вам сказать,] все, как бы…» -> the hesitation 39.10-41.30 is cut out (both cuts in pauses)
-    j1, j2 = 39.10, 41.30
-    d1, d2 = j1 - CUT2, END - j2
-    subs = words(K74, CUT2, 38.9) + [(41.40 - j2 + d1, 41.52 - j2 + d1, "все")] + words(K74, j2, END, d1)
-    render(3, [frames_video(V(5174), CUT2, d1), frames_video(V(5174), j2, d2)],
-           audio(3, [(V(5174), CUT2, d1, 0), (V(5174), j2, d2, d1)], d1 + d2),
-           text_block("ГРУДЬ СТАНЕТ ОКРУГЛОЙ И БОЛЕЕ ВЫСОКОЙ", "Увеличение груди и уменьшение диаметра ареол."), subs)
+    # cut out: «все, эээ, ну как вам сказать,» 39.10-41.30, «а» 43.38-43.66, long «ааа» 44.40-45.60, «амм, таким образом» 47.70-49.01
+    keep = [(CUT2, 39.10, 38.9), (41.30, 43.38, None), (43.66, 44.40, None), (45.60, 47.70, None), (49.01, END, None)]
+    keep_story(3, 5174, K74, keep, "ГРУДЬ СТАНЕТ ОКРУГЛОЙ И БОЛЕЕ ВЫСОКОЙ", "Увеличение груди и уменьшение диаметра ареол.")
 
 
 def st4():
