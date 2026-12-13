@@ -21,6 +21,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import surgeon_style as ss  # noqa: E402
 from surgeon_style import Slide, bebas, mont, logo, vshade, POWDER, NAVY, DEEP, WHITE, INK, S  # noqa: E402
 import bleph_illus as BI  # noqa: E402
+import face_profile as FP  # noqa: E402
 
 W, H, FPS, TOTAL, HOLD = 1080, 1350, 30, 7, 3.0
 os.makedirs(OUT, exist_ok=True)
@@ -126,28 +127,68 @@ def card_mask():
     return np.asarray(m).astype(np.float32)[..., None] / 255
 
 
-def illus_view():
-    # scene view whose aspect equals the card
-    x0, y0, x1 = 390, 312, 930
-    return (x0, y0, x1, y0 + (x1 - x0) * CARD_H / CARD_W)
+FACE_VIEW, FACE_W = (-62, -62, 44, 102), 400
+ZC, ZR = (650, 310), 250                       # zoom circle (card px)
+SEC_C, SEC_R = (720, 500), 255                 # what the zoom circle shows (section scene units)
+MARK_C, MARK_R = (-1.0, 10.0), 12.0            # under-eye area marked on the face (mm)
+
+
+def sec_view():
+    return (SEC_C[0] - SEC_R, SEC_C[1] - SEC_R, SEC_C[0] + SEC_R, SEC_C[1] + SEC_R)
+
+
+def compose(st):
+    """card image: 3D face in profile (left) + zoom circle with the lid section (right), joined by tangent lines"""
+    face, P = FP.render(st, FACE_VIEW, FACE_W)
+    sec, A = BI.render(st, sec_view(), 2 * ZR)
+    yy = np.linspace(0, 1, CARD_H, dtype=np.float32)[:, None, None]
+    card = (np.float32(BI.BG_TOP) * (1 - yy) + np.float32(BI.BG_BOT) * yy) * np.ones((1, CARD_W, 1), np.float32)
+    fh = min(face.shape[0], CARD_H); card[:fh, :FACE_W] = face[:fh]
+    (mx, my), = P([MARK_C]); mr = MARK_R * FACE_W / (FACE_VIEW[2] - FACE_VIEW[0])
+    # overlay (lines, rings, circle shadow) drawn at 2x
+    k = 2; ov = Image.new("RGBA", (CARD_W * k, CARD_H * k), (0, 0, 0, 0)); d = ImageDraw.Draw(ov)
+    c1, c2 = np.float32([mx, my]), np.float32(ZC); dv = c2 - c1; L = np.linalg.norm(dv); base = math.atan2(dv[1], dv[0])
+    th = math.acos((mr - ZR) / L)
+    for sg in (1, -1):
+        n = np.float32([math.cos(base + sg * th), math.sin(base + sg * th)])
+        p1, p2 = c1 + mr * n, c2 + ZR * n
+        d.line([tuple(p1 * k), tuple(p2 * k)], fill=POWDER + (150,), width=2 * k)
+    d.ellipse([(mx - mr) * k, (my - mr) * k, (mx + mr) * k, (my + mr) * k], outline=POWDER + (255,), width=int(2.5 * k))
+    ov = np.asarray(ov.resize((CARD_W, CARD_H), Image.LANCZOS)).astype(np.float32) / 255
+    card = card * (1 - ov[..., 3:]) + ov[..., :3] * ov[..., 3:]
+    # zoom circle: shadow, image, powder ring
+    m = Image.new("L", (CARD_W * k, CARD_H * k), 0)
+    ImageDraw.Draw(m).ellipse([(ZC[0] - ZR) * k, (ZC[1] - ZR) * k, (ZC[0] + ZR) * k, (ZC[1] + ZR) * k], fill=255)
+    m = np.asarray(m.resize((CARD_W, CARD_H), Image.LANCZOS)).astype(np.float32)[..., None] / 255
+    sh = np.asarray(Image.fromarray((m[..., 0] * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(14))).astype(np.float32)[..., None] / 255
+    card *= 1 - 0.55 * np.roll(sh, 8, 0) * (1 - m)
+    big = np.zeros_like(card); x0, y0 = ZC[0] - ZR, ZC[1] - ZR
+    big[y0:y0 + 2 * ZR, x0:x0 + 2 * ZR] = sec[:2 * ZR, :2 * ZR]
+    card = card * (1 - m) + big * m
+    ring = Image.new("RGBA", (CARD_W * k, CARD_H * k), (0, 0, 0, 0))
+    ImageDraw.Draw(ring).ellipse([(ZC[0] - ZR) * k, (ZC[1] - ZR) * k, (ZC[0] + ZR) * k, (ZC[1] + ZR) * k], outline=POWDER + (255,), width=3 * k)
+    ring = np.asarray(ring.resize((CARD_W, CARD_H), Image.LANCZOS)).astype(np.float32) / 255
+    card = card * (1 - ring[..., 3:]) + ring[..., :3] * ring[..., 3:]
+    AA = {kk: (v[0] + x0, v[1] + y0) for kk, v in A.items() if kk != "outer"}
+    AA["outer"] = A["outer"] + np.float32([x0, y0])
+    return np.clip(card, 0, 1), AA
 
 
 def anchors(state):
-    _, A = BI.render(state, illus_view(), CARD_W)
-    return A
+    return compose(state)[1]
 
 
 def label(sl, box, A, key, text, dx, dy, col=WHITE, fg=NAVY):
     """pill at anchor+offset with a thin leader line ending in a dot on the anchor (card px -> slide coords)"""
     ax, ay = A[key][0] + box[0], A[key][1] + box[1]
     px, py = ax + dx, ay + dy
-    f = mont(22, 600); tw = f.getlength(text) / S + 32; ph = 44
+    f = mont(20, 600); tw = f.getlength(text) / S + 32; ph = 42
     x0 = px if dx >= 0 else px - tw
     x0 = min(max(x0, box[0] + 12), box[2] - tw - 12)
     sl.poly([(ax, ay), (x0 if dx >= 0 else x0 + tw, py + ph / 2)], DEEP, 4.6, 120)
     sl.poly([(ax, ay), (x0 if dx >= 0 else x0 + tw, py + ph / 2)], col, 2.2)
     sl.dot((ax, ay), 6.5, DEEP, 140); sl.dot((ax, ay), 5, col)
-    pill(sl, x0, py, text, col, fg, 22, 600)
+    pill(sl, x0, py, text, col, fg, 20, 600)
 
 
 def render_illus(n, sl, box, state_at, els, dur, extra=None):
@@ -165,7 +206,7 @@ def render_illus(n, sl, box, state_at, els, dur, extra=None):
         key = tuple(round(st.get(k, 0.0), 3) for k in ("age", "rem", "rep", "lipo", "exc"))
         if key not in cache:
             if len(cache) > 4: cache.pop(next(iter(cache)))
-            cache[key] = BI.render(st, illus_view(), CARD_W)[0]
+            cache[key] = compose(st)[0]
         fr = base.copy(); reg = fr[box[1]:box[3], box[0]:box[2]]
         reg[:] = reg * (1 - M) + cache[key] * M
         if extra: extra(fr, t)
@@ -218,9 +259,9 @@ def s3():
     A = anchors(dict(age=1.0))
     els = [tag(box, "В МОЛОДОСТИ", 0.0, 1.0), tag(box, "С ВОЗРАСТОМ", 1.5)]
     t0 = 3.5
-    for i, (k, txt, dx, dy) in enumerate([("lid_skin", "избыток кожи", 120, -150), ("bulge", "жировые пакеты", 160, -60),
-                                         ("cheek", "меньше объёма", 110, 10), ("trough", "носослёзная борозда", 150, 20),
-                                         ("rim", "костный край", -150, 70)]):
+    for i, (k, txt, dx, dy) in enumerate([("lid_skin", "избыток кожи", 85, -105), ("bulge", "жировые пакеты", 80, -55),
+                                         ("cheek", "меньше объёма", 75, -15), ("trough", "носослёзная борозда", 95, -5),
+                                         ("rim", "костный край", -30, 125)]):
         els.append(El(lambda s, k=k, txt=txt, dx=dx, dy=dy: label(s, box, A, k, txt, dx, dy), t0 + 0.55 * i))
     render_illus(3, sl, box, st, els, t0 + 0.55 * 5 + 0.5)
 
@@ -238,13 +279,13 @@ def s4():
     outline = A0["outer"]
     def removed(s):
         # where the lid contour was before: dashed powder line
-        pts = [(x + box[0], y_ + box[1]) for x, y_ in outline]
-        s.dashed(pts[:110], POWDER, 2.4, 9, 7, 230)
+        pts = [(x + box[0], y_ + box[1]) for x, y_ in outline[:110] if math.hypot(x - ZC[0], y_ - ZC[1]) < ZR - 8]
+        s.dashed(pts, POWDER, 2.4, 9, 7, 230)
     els = [tag(box, "ДО ОПЕРАЦИИ", 0.0, 1.4), tag(box, "СЛИШКОМ МНОГО УДАЛЁННОГО ЖИРА", 1.8, None, WHITE),
            El(removed, 1.5, None, 0.6)]
     t0 = 3.9
-    for i, (k, txt, dx, dy) in enumerate([("lid_skin", "запавший вид", 130, -140), ("trough", "углубление заметнее", 160, -10),
-                                         ("rim", "контур кости", -150, 80)]):
+    for i, (k, txt, dx, dy) in enumerate([("lid_skin", "запавший вид", 85, -100), ("trough", "углубление заметнее", 95, -5),
+                                         ("rim", "контур кости", -30, 125)]):
         els.append(El(lambda s, k=k, txt=txt, dx=dx, dy=dy: label(s, box, A, k, txt, dx, dy), t0 + 0.6 * i))
     render_illus(4, sl, box, st, els, t0 + 0.6 * 3 + 0.5)
 
@@ -257,16 +298,16 @@ def s5():
     y = para(sl, 80, y + 10, "Именно эти особенности важно учитывать при планировании омоложения.", 30, 300, WHITE, 920)
     box = card_box(y + 30)
     A = anchors(dict(age=0.0)); out = A["outer"]
-    pts = [(x + box[0] + 4, y_ + box[1]) for x, y_ in out if box[1] + 14 < y_ + box[1] < box[3] - 14]
+    pts = [(x + box[0] + 6, y_ + box[1]) for x, y_ in out if math.hypot(x - ZC[0], y_ - ZC[1]) < ZR - 8]
     def trace(fr, t):
         e = seg(t, 0.5, 2.3)
         if e <= 0: return
         n = max(2, int(len(pts) * e))
-        lay = layer(lambda s: (s.poly(pts[:n], DEEP, 7, 110), s.poly(pts[:n], POWDER, 3.4)))
+        lay = layer(lambda s: (s.poly(pts[:n], DEEP, 9, 120), s.poly(pts[:n], POWDER, 4.6)))
         al = lay[..., 3:]; fr *= 1 - al; fr += lay[..., :3] * al
     els = [tag(box, "МОЛОДАЯ ПЕРИОРБИТАЛЬНАЯ ЗОНА", 0.0),
-           El(lambda s: label(s, box, A, "malar", "достаточный объём", 210, -40), 2.5),
-           El(lambda s: label(s, box, A, "trough", "плавный переход", 150, -90), 3.1)]
+           El(lambda s: label(s, box, A, "malar", "достаточный объём", 110, -10), 2.5),
+           El(lambda s: label(s, box, A, "trough", "плавный переход", 105, -70), 3.1)]
     render_illus(5, sl, box, lambda t: dict(age=0.0), els, 4.0, extra=trace)
 
 
@@ -283,9 +324,9 @@ def s6():
     els = [tag(box, "С ВОЗРАСТОМ", 0.0, 0.9),
            tag(box, "1  ПЕРЕРАСПРЕДЕЛЕНИЕ ЖИРА", 1.0, 3.0), tag(box, "2  ЛИПОФИЛИНГ", 3.2, 5.4), tag(box, "3  КОРРЕКЦИЯ КОЖИ", 5.6, 7.2),
            tag(box, "СОЧЕТАНИЕ МЕТОДИК", 7.4, None, WHITE),
-           El(lambda s: label(s, box, A1, "trough", "жир перемещён в борозду", 170, -50), 2.0),
-           El(lambda s: label(s, box, A2, "malar", "восполнен объём", 230, 20), 4.3),
-           El(lambda s: label(s, box, A3, "lid_skin", "без избытка кожи", 140, -150), 6.4)]
+           El(lambda s: label(s, box, A1, "trough", "перераспределённый жир", 90, -30), 2.0),
+           El(lambda s: label(s, box, A2, "malar", "восполнен объём", 110, 25), 4.3),
+           El(lambda s: label(s, box, A3, "lid_skin", "без избытка кожи", 85, -105), 6.4)]
     render_illus(6, sl, box, st, els, 8.0)
 
 
