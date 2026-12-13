@@ -2,7 +2,7 @@ import React, {useEffect, useState} from 'react';
 import {AbsoluteFill, Audio, Img, OffthreadVideo, Sequence, continueRender, delayRender, staticFile, useCurrentFrame} from 'remotion';
 import {BEBAS, CHUNKS, DUR, FPS, K, MONT, NAVY, NAVY2, P, PINK, S, STRONG, WHITE, bare, clamp, eo, io, lerp, spr, win} from './lib';
 import {Check, Cursor, Glass, MaskLine, Pill, Tag, Toggle, Words} from './ui';
-import {Breast3D, Hook3D, Split3D, Tile3D} from './scenes3d';
+import {Breast3D, Split3D, Tile3D} from './scenes3d';
 
 /* ------------------------------------------------------------------ fonts */
 const Fonts: React.FC = () => {
@@ -37,7 +37,7 @@ const TOP = box(0, 0, 1080, 752, 0, 0.92, 650, 940);
 const CIRCLE = box(76, 1236, 330, 330, 165, 0.5, 690, 880);
 const CIRCLE_R = box(740, 560, 260, 260, 130, 0.4, 690, 880);
 const GONE: Box = {...CIRCLE, x: 241, y: 1401, w: 0, h: 0, r: 0, op: 0};
-const IRIS0: Box = {...FULL, iris: [225, 1195]};                        // hidden: an iris closed on the 37
+const IRIS0: Box = {...FULL, iris: [540, 1200]};                        // hidden: an iris closed on the 37
 const IRIS1: Box = {...FULL, iris: [540, 960]};
 const KEYS: [number, Box][] = [[-1, IRIS0], [S.surg1, FULL], [S.mark_abd, CIRCLE_R], [S.abd, CIRCLE_R], [S.surg2, FULL], [S.mark_br, CIRCLE_R], [S.breast, CIRCLE],
   [S.wide, GONE], [S.close, CLOSE], [S.decide, FULL], [S.split, IRIS1], [99, IRIS1]];
@@ -219,17 +219,17 @@ export const Reel: React.FC = () => {
       <Audio src={staticFile('audio.wav')} />
       <Backdrop t={t} />
 
-      {/* --- hook: the photo in glass, the champagne 37, the gauge */}
+      {/* --- hook: her photo on the whole screen, plain text: «ИМТ: 37 / Буду ли я оперировать пациентку?» */}
       {t < S.surg1 + 0.4 && <AbsoluteFill style={{opacity: 1 - io(t, S.surg1 - 0.1, 0.45)}}><FullPhoto src="photo_clean.png" z={1.05 - 0.05 * eo(t, 0, 2.6)} /></AbsoluteFill>}
       {t < S.surg1 + 0.1 && (
-        <Glass x={80} y={1050} w={920} h={290} op={eo(t, 0.1, 0.4) * (1 - io(t, S.surg1 - 0.35, 0.35))}>
-          <div style={{padding: '40px 30px 0 300px'}}>
-            <Words t={t} a={0.25} text="Я ВОЗЬМУСЬ ЗА ЭТУ *ОПЕРАЦИЮ?*" size={74} />
-            <MaskLine t={t} a={0.95} style={{marginTop: 12}}><span style={{fontFamily: MONT, fontWeight: 400, fontSize: 26, color: PINK, letterSpacing: 1.5}}>Разбираю запрос пациентки</span></MaskLine>
-          </div>
-        </Glass>
+        <div style={{position: 'absolute', left: 80, width: 920, top: 1000, opacity: 1 - io(t, S.surg1 - 0.35, 0.35)}}>
+          <div style={{position: 'absolute', left: -200, right: -200, top: -150, bottom: -150, opacity: eo(t, 0.05, 0.5),
+            background: 'radial-gradient(closest-side, rgba(0,12,40,0.72) 0%, rgba(0,12,40,0.5) 55%, rgba(0,12,40,0) 100%)'}} />
+          <Words t={t} a={0.2} text="ИМТ: *37*" size={160} align="center" />
+          <div style={{height: 14}} />
+          <Words t={t} a={0.75} text="БУДУ ЛИ Я ОПЕРИРОВАТЬ *ПАЦИЕНТКУ?*" size={76} stagger={0.08} align="center" />
+        </div>
       )}
-      {t < S.surg1 + 0.4 && <AbsoluteFill style={{opacity: 1 - io(t, S.surg1 - 0.1, 0.45)}}><Hook3D t={t} /></AbsoluteFill>}
 
       {/* --- photo panels */}
       <Panel t={t} a={S.mark_abd} b={S.abd} y={0} h={1920}><Full><FullVid start={S.mark_abd - 0.35} src={100.6 - 0.35 * 3.9} rate={3.9} /></Full></Panel>
