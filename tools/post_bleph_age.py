@@ -196,12 +196,34 @@ def tag(box, text, t0, t1=None, col=POWDER, fg=NAVY):
 
 # ------------------------------------------------------------------ slides
 def s1():
-    sl = photo_slide("DSC01171.JPG", 0.5, 0.18, zoom=1.0, k=0.28)
-    vshade(sl, 560, 1150, 0.0, 0.94, DEEP); vshade(sl, 0, 230, 0.55, 0.0, DEEP)
-    y = sl.lines((70, 795), ["БЛЕФАРОПЛАСТИКА", "МОЖЕТ СОСТАРИТЬ"], bebas(120), POWDER, lh=0.9)
-    y = para(sl, 72, y + 22, "Что важно знать до операции, чтобы не получить обратный эффект", 34, 400, WHITE, 760)
-    f = mont(28, 400); sl.text((72, y + 40), "Листайте", f, POWDER); swipe(sl, 72 + f.getlength("Листайте") / S + 24, y + 57)
-    save_static(sl, 1)
+    """cover: wide OR clip (surgeon in the distance, upper half), title in the lower part over the drapes"""
+    def over(sl):
+        vshade(sl, 640, 1180, 0.0, 0.94, DEEP); vshade(sl, 0, 230, 0.55, 0.0, DEEP)
+        y = sl.lines((70, 840), ["БЛЕФАРОПЛАСТИКА", "МОЖЕТ СОСТАРИТЬ"], bebas(120), POWDER, lh=0.9)
+        y = para(sl, 72, y + 22, "Что важно знать до операции, чтобы не получить обратный эффект", 34, 400, WHITE, 760)
+        f = mont(28, 400); sl.text((72, y + 40), "Листайте", f, POWDER); swipe(sl, 72 + f.getlength("Листайте") / S + 24, y + 57)
+        logo(sl, 84)
+        sl.text((W - 80, 1306), f"01 / {TOTAL:02d}", mont(24, 400), WHITE, "rs", a=170, spacing=2)
+    ov = layer(over); oa = ov[..., 3:]; oc = ov[..., :3]
+    src = os.path.join(SRC, "C0820.MP4")
+    dec = subprocess.Popen(["ffmpeg", "-v", "error", "-i", src, "-an", "-vf", f"crop=2160:2700:0:840,scale={W}:{H}:flags=lanczos,fps={FPS}",
+                            "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], stdout=subprocess.PIPE)
+    out = os.path.join(OUT, "01.mp4")
+    enc = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS),
+                            "-i", "-", "-c:v", "libx264", "-crf", "17", "-preset", "medium", "-pix_fmt", "yuv420p",
+                            "-movflags", "+faststart", out], stdin=subprocess.PIPE)
+    navy = np.float32(NAVY) / 255; k = 0.28; first = None
+    while True:
+        buf = dec.stdout.read(W * H * 3)
+        if len(buf) < W * H * 3: break
+        a = np.frombuffer(buf, np.uint8).reshape(H, W, 3).astype(np.float32) / 255
+        a = a * (1 - k) + navy * k * (0.4 + 0.6 * a.mean(2, keepdims=True) * 1.5)
+        fr = (np.clip(a * (1 - oa) + oc * oa, 0, 1) * 255).astype(np.uint8)
+        if first is None: first = fr
+        enc.stdin.write(fr.tobytes())
+    dec.wait(); enc.stdin.close(); enc.wait()
+    Image.fromarray(first).save(os.path.join(OUT, "01_first.jpg"), quality=92)
+    print("done", 1, flush=True)
 
 
 def s2():
