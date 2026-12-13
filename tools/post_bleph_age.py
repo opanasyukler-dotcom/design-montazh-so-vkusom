@@ -21,7 +21,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import surgeon_style as ss  # noqa: E402
 from surgeon_style import Slide, bebas, mont, logo, vshade, POWDER, NAVY, DEEP, WHITE, INK, S  # noqa: E402
 import bleph_illus as BI  # noqa: E402
-import face_profile as FP  # noqa: E402
+import face_xray as FX  # noqa: E402
+BI.BG_TOP, BI.BG_BOT = (0.012, 0.055, 0.135), (0.020, 0.105, 0.215)   # studio blue of the face photo
 
 W, H, FPS, TOTAL, HOLD = 1080, 1350, 30, 7, 3.0
 os.makedirs(OUT, exist_ok=True)
@@ -127,10 +128,9 @@ def card_mask():
     return np.asarray(m).astype(np.float32)[..., None] / 255
 
 
-FACE_VIEW, FACE_W = (-62, -62, 44, 102), 400
+FACE_W = 400
 ZC, ZR = (650, 310), 250                       # zoom circle (card px)
 SEC_C, SEC_R = (720, 500), 255                 # what the zoom circle shows (section scene units)
-MARK_C, MARK_R = (-1.0, 10.0), 12.0            # under-eye area marked on the face (mm)
 
 
 def sec_view():
@@ -139,12 +139,23 @@ def sec_view():
 
 def compose(st):
     """card image: 3D face in profile (left) + zoom circle with the lid section (right), joined by tangent lines"""
-    face, P = FP.render(st, FACE_VIEW, FACE_W)
+    face = FX.render(st, FACE_W, CARD_H)
     sec, A = BI.render(st, sec_view(), 2 * ZR)
-    yy = np.linspace(0, 1, CARD_H, dtype=np.float32)[:, None, None]
-    card = (np.float32(BI.BG_TOP) * (1 - yy) + np.float32(BI.BG_BOT) * yy) * np.ones((1, CARD_W, 1), np.float32)
-    fh = min(face.shape[0], CARD_H); card[:fh, :FACE_W] = face[:fh]
-    (mx, my), = P([MARK_C]); mr = MARK_R * FACE_W / (FACE_VIEW[2] - FACE_VIEW[0])
+    # card backdrop continues the photo's blue studio background (sampled from the face panel's right edge)
+    edge = face[:, FACE_W - 6:FACE_W].mean(1)                       # (H,3)
+    yy = np.linspace(0, 1, CARD_H, dtype=np.float32)[:, None]
+    top, bot = edge[:40].mean(0), edge[-40:].mean(0)
+    col = top * (1 - yy) + bot * yy
+    xx = np.linspace(0, 1, CARD_W - FACE_W, dtype=np.float32)[None, :, None]
+    card = np.empty((CARD_H, CARD_W, 3), np.float32)
+    card[:, FACE_W:] = col[:, None] * (1 - 0.35 * xx)
+    card[:, :FACE_W] = face
+    # feather the seam over the last 30 px of the photo panel, only where the photo shows backdrop (keeps the nose tip)
+    f = np.clip((np.arange(FACE_W) - (FACE_W - 30)) / 30, 0, 1).astype(np.float32)[None, :, None]
+    bgl = np.clip(1 - np.abs(face - col[:, None]).max(2, keepdims=True) / 0.12, 0, 1)
+    f = f * bgl
+    card[:, :FACE_W] = face * (1 - f) + col[:, None] * f
+    mx, my, mr = FX.MARK(FACE_W)
     # overlay (lines, rings, circle shadow) drawn at 2x
     k = 2; ov = Image.new("RGBA", (CARD_W * k, CARD_H * k), (0, 0, 0, 0)); d = ImageDraw.Draw(ov)
     c1, c2 = np.float32([mx, my]), np.float32(ZC); dv = c2 - c1; L = np.linalg.norm(dv); base = math.atan2(dv[1], dv[0])
