@@ -129,15 +129,14 @@ def lay_lead(lead, title, text, bottom=1780, size=54):
 
 
 def lay_center(title, text, bottom=1790, size=52):
-    """centred bold headline, a looped arrow down to the thin text"""
+    """centred bold headline, centred thin text right under it"""
     fh, fp = mont(size, BOLD), mont(TXT, THIN)
     hr, pr = wrap(title, fh, W - 2 * X - 20), wrap(text, fp, 760)
     hgt = lines_h(hr, size, 1.12) + 170 + lines_h(pr, TXT, 1.32)
-    top = bottom - hgt
+    top = bottom - hgt                       # the headline stays where it was, the thin text takes the arrow's place
     im, d = shade([(H, top - 380, 0.72)])
-    y = put(d, hr, fh, size, 1.12, W / 2, top, "c") + 14
-    curl(d, W / 2 - 18, y, 124, 26)
-    put(d, pr, fp, TXT, 1.32, W / 2, y + 150, "c")
+    y = put(d, hr, fh, size, 1.12, W / 2, top, "c") + 30
+    put(d, pr, fp, TXT, 1.32, W / 2, y, "c")
     return finish(im, top - 90)
 
 
@@ -419,36 +418,40 @@ def label(im, xy, rows, f, size, align="l"):
             im.alpha_composite(dark)
 
 
-FRONT_Y, SIDE_Y, FRONT_H = 250, 1070, 820     # the ДО halves of the collages: front (to the waist) over the side view
-MARKS = [  # zone x, y on the slide, label lines, direction from the zone to the label
-    (330, FRONT_Y + 400, ["грудь", "опущена"], -1, 0.35),
-    (740, FRONT_Y + 240, ["мало", "объёма", "сверху"], 1, -0.6),
-    (690, SIDE_Y + 280, ["пустой", "верхний склон"], 1, -0.5),
-    (790, SIDE_Y + 425, ["сосок смотрит вниз"], 0.1, 1),
+DO_BOX = (262, 960, 867, 1890)        # the ДО front view in the clinic collage (lower half), close to the torso
+SC = W / (DO_BOX[2] - DO_BOX[0])
+PH_Y = H - (DO_BOX[3] - DO_BOX[1]) * SC     # the photo sits on the bottom edge, its black top under the headline
+
+
+def sl(sx, sy):
+    return (sx - DO_BOX[0]) * SC, (sy - DO_BOX[1]) * SC + PH_Y
+
+
+MARKS = [  # zone (collage px), label lines, direction from the zone to the label
+    (sl(330, 1345), ["грудь", "опущена"], -0.25, 1),
+    (sl(745, 1178), ["мало объёма", "сверху"], 0.25, -1),
+    (sl(735, 1290), ["сосок", "смотрит вниз"], 0.15, 1),
 ]
 
 
 def st4():
-    front = Image.fromarray(photo("IMG_2569.JPG")).crop((0, 960, W, 960 + FRONT_H))
-    side = Image.fromarray(photo("IMG_2571.JPG")).crop((0, 960, W, 960 + H - SIDE_Y))
-    bg = tuple(int(v) for v in np.median(np.asarray(front)[:40, :60].reshape(-1, 3), 0))     # the studio black
-    im = Image.new("RGB", (W, H), (0, 0, 0)); im.paste(front, (0, FRONT_Y)); im.paste(side, (0, SIDE_Y))
-    ys = np.arange(H, dtype=np.float32)                   # the join: both photos dissolve into the studio black
-    a_ = np.maximum(np.clip(1 - np.abs(ys - SIDE_Y) / 70, 0, 1), np.clip(1 - (ys - FRONT_Y) / 70, 0, 1)) ** 1.2
+    ph = Image.open(P("dl", "IMG_2569.JPG")).convert("RGB").crop(DO_BOX)
+    ph = ph.resize((W, round(ph.height * SC)), Image.LANCZOS)
+    im = Image.new("RGB", (W, H), (0, 0, 0)); im.paste(ph, (0, round(PH_Y)))
+    ys = np.arange(H, dtype=np.float32)                   # the top of the photo dissolves into the studio black
+    a_ = np.clip(1 - (ys - PH_Y) / 120, 0, 1) ** 1.2
     xs = np.arange(W, dtype=np.float32)               # and into black at the sides (the clinic photos have lighter edges)
-    sv = np.clip(np.maximum(160 - xs, xs - (W - 160)) / 160, 0, 1) ** 1.3
-    k_ = np.maximum(a_[:, None], sv[None, :] * 0.95)[..., None]
+    sv = np.clip(np.maximum(110 - xs, xs - (W - 110)) / 110, 0, 1) ** 1.3
+    k_ = np.maximum(a_[:, None], sv[None, :] * 0.9)[..., None]
     im = Image.fromarray((np.asarray(im) * (1 - k_)).astype(np.uint8))
     im = im.convert("RGBA")
-    ov, d = shade([(0, FRONT_Y + 260, 0.9), (H, H - 330, 0.8)])
+    ov, d = shade([(0, 420, 0.9), (H, H - 330, 0.8)])
     im = im.resize((W * S, H * S), Image.LANCZOS); im.alpha_composite(ov); d = ImageDraw.Draw(im)
-    fh, fl, fp, fs = mont(56, BOLD), mont(34, THIN), mont(32, THIN), mont(30, THIN)
+    fh, fl, fp = mont(56, BOLD), mont(34, THIN), mont(32, THIN)
     d.text((X * S, 92 * S), "ДО ОПЕРАЦИИ", font=fl, fill=POWDER + (255,))
     put(d, wrap("ЧТО НАС НЕ УСТРАИВАЛО", fh, W - 2 * X), fh, 56, 1.12, X, 140)
-    for lab, y in (("спереди", FRONT_Y + 24), ("сбоку", SIDE_Y + 24)):
-        d.text(((W - X) * S, y * S), lab, font=fs, fill=WHITE + (170,), anchor="ra")
     f = mont(34, THIN)
-    for zx, zy, rows, dx, dy in MARKS:          # short arrow ending just before the zone, words next to its start
+    for (zx, zy), rows, dx, dy in MARKS:          # short arrow ending just before the zone, words next to its start
         n = math.hypot(dx, dy); ux, uy = dx / n, dy / n
         a0, a1 = (zx + ux * 80, zy + uy * 80), (zx + ux * 12, zy + uy * 12)
         tw = max(f.getlength(r) / S for r in rows); th = 34 * 1.25 * len(rows)
@@ -498,16 +501,12 @@ def st6():
 
 def st7():
     vid, each = 18.7, 3.4
-    card = lay_cta("Хотите естественную грудь?",
-                   "Если вы тоже хотите увеличить или подтянуть грудь, но переживаете, что результат будет слишком объёмным, "
-                   "обсудим ваши пожелания и подходящий размер на консультации.", "Записаться на консультацию")
     ov = lay_two("а теперь посмотрите", "ЧЕРЕЗ МЕСЯЦ",
                  "Грудь постепенно принимает новую форму. Восстановление ещё продолжается.")
     cols = [photo(f"IMG_{k}.JPG") for k in (2569, 2570, 2571)]
-    soft = np.asarray(Image.fromarray(cols[0]).filter(ImageFilter.GaussianBlur(18)))
-    t_end = vid + 3 * each - 10 / FPS
-    render(7, [xfade(frames_video(V1991, 0, vid), frames_stills(cols + [soft], each, xf=0.6))],
-           silence(7, t_end + each), [(0, vid - 0.2, ov), (t_end - 0.4, END, card)], [])
+    t_end = vid + 3 * each - 10 / FPS     # the story ends on the last collage (no end card)
+    render(7, [xfade(frames_video(V1991, 0, vid), frames_stills(cols, each, xf=0.6))],
+           silence(7, t_end), [(0, vid - 0.2, ov)], [])
 
 
 if __name__ == "__main__":
