@@ -227,11 +227,13 @@ def s1():
 
 
 def s2():
-    sl = photo_slide("DSC01154.JPG", 0.5, 0.45, zoom=1.0, k=0.55, dark=0.62); vshade(sl, 0, H, 0.15, 0.55, DEEP)
-    y = sl.lines((80, 330), ["КАЗАЛОСЬ БЫ,", "ВСЁ ЛОГИЧНО"], bebas(116), POWDER, lh=0.92)
-    y = para(sl, 80, y + 40, "Убрать мешки под глазами, удалить избыток кожи, и лицо будет выглядеть моложе.", 40, 300, WHITE, 900)
-    sl.poly([(82, y + 70), (200, y + 70)], POWDER, 2)
-    sl.lines((80, y + 104), ["НО ЕСТЬ «НО»"], bebas(124), POWDER)
+    """darkened close portrait of the surgeon (face in the upper part), text in the lower part"""
+    sl = photo_slide("DSC01171.JPG", 0.5, 1.0, zoom=1.0, k=0.35, dark=0.4)
+    vshade(sl, 560, 960, 0.0, 0.9, DEEP); vshade(sl, 0, 230, 0.55, 0.0, DEEP)
+    y = sl.lines((80, 700), ["КАЗАЛОСЬ БЫ,", "ВСЁ ЛОГИЧНО"], bebas(116), POWDER, lh=0.92)
+    y = para(sl, 80, y + 30, "Убрать мешки под глазами, удалить избыток кожи, и лицо будет выглядеть моложе.", 38, 300, WHITE, 900)
+    sl.poly([(82, y + 50), (200, y + 50)], POWDER, 2)
+    sl.lines((80, y + 78), ["НО ЕСТЬ «НО»"], bebas(116), POWDER)
     save_static(sl, 2)
 
 
