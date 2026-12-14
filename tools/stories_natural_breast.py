@@ -429,7 +429,6 @@ def sl(sx, sy):
 MARKS = [  # zone (photo px), label lines, direction from the zone to the label
     (sl(960, 1370), ["грудь", "опущена"], -0.25, 1),
     (sl(1960, 1000), ["мало объёма", "сверху"], 0.25, -1),
-    (sl(1985, 1240), ["сосок", "смотрит вниз"], 0.15, 1),
 ]
 
 
