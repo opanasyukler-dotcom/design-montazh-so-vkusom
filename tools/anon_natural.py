@@ -1,51 +1,56 @@
-"""Anonymise the clips of the 'natural breast' patient (stories_natural_breast.py).
+"""Anonymise the full clips of the 'natural breast' patient (stories_natural_breast.py), v2.
 
-Her face is hidden everywhere (the ward interview IMG_2027 already comes blurred from the clinic):
-hand-marked head centres (t from the clip start, x, y in px of the upright clip) -> strong head blur;
-in the first dressing (IMG_7980) the side view of the breast 16.4-19.0 s gets the brand sticker on the nipple.
-The dark-blue dressings of IMG_2022 cover the areolas already (the clinic's own collages show the same) and stay.
+The patient's face is hidden in every frame with a wide head blur (also over the clinic's own blur in IMG_2027):
+head keys (t, x, y, w, h) in px of the upright clip, interpolated per frame. They come from
+anon_natural_keys.json: hand-marked for IMG_7980 / IMG_1991 and the entry of IMG_2022, Haar-tracked (median-
+smoothed, w/h scaled from the face box) for IMG_2022 / IMG_2027.
+IMG_7980 nipples get a small brand sticker: tracks of (t, x, y), each shown only inside its own time range.
+Output: 30 fps, the clip's own audio.
 
-usage: python3 anon_natural.py UP_DIR OUT_DIR     (UP_DIR: upright cuts c7980/c2022a/c2022b/c1991.mp4)
+usage: python3 anon_natural.py UP_DIR OUT_DIR [f7980 f2022 f2027 f1991]   (UP_DIR: upright full clips fNNNN.mp4)
 """
-import os, sys
+import os, sys, json, subprocess
+import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
-from anonymize_clip import clean  # noqa: E402
+from anonymize_clip import blur_head, put_sticker  # noqa: E402
 
 STICKER = os.path.join(HERE, "..", "assets", "brand_sticker.png")
+KEYS = json.load(open(os.path.join(HERE, "anon_natural_keys.json")))
+NIP_D = 44          # sticker diameter at 720 px width
+FPS = 30
 
-# IMG_7980 0-20 s, 720x1280
-H7980 = [(0.0, 307, 360), (0.5, 421, 360), (1.0, 427, 360), (1.5, 467, 360), (2.0, 493, 360), (2.5, 493, 373), (3.0, 480, 387),
-         (3.5, 427, 400), (4.0, 427, 373), (4.5, 427, 387), (5.0, 480, 373), (5.5, 507, 373), (6.0, 493, 400), (6.5, 453, 427),
-         (7.0, 413, 427), (7.5, 413, 427), (8.0, 373, 440), (8.5, 387, 440), (9.0, 387, 440), (9.5, 413, 440), (10.0, 440, 440),
-         (10.5, 493, 427), (11.0, 573, 427), (11.5, 587, 427), (12.0, 613, 427), (12.5, 587, 400), (13.0, 533, 400),
-         (13.5, 427, 400), (14.0, 373, 400), (14.5, 347, 400), (15.0, 347, 400), (15.5, 320, 400), (16.0, 293, 440),
-         (16.5, 307, 440), (17.0, 293, 453), (17.5, 293, 467), (18.0, 293, 453), (18.5, 293, 453), (19.0, 293, 427),
-         (19.5, 320, 427), (20.0, 320, 427)]
-N7980 = [(16.4, 208, 650), (16.6, 225, 680), (16.8, 205, 685), (17.0, 190, 690), (17.2, 178, 690), (17.4, 180, 690),
-         (17.6, 180, 685), (17.8, 178, 690), (18.0, 180, 690), (18.2, 185, 695), (18.4, 195, 690), (18.6, 205, 690),
-         (18.8, 205, 690), (19.0, 195, 690)]
-# IMG_2022 14.6-21.6 s (close-up) and 49.4-56.0 s (two-shot), 1080x1920
-H2022A = [(0.0, 520, 220), (0.5, 520, 180), (1.0, 500, 160), (1.5, 500, 140), (2.0, 520, 180), (2.5, 500, 200), (3.0, 460, 180),
-          (3.5, 400, 160), (4.0, 400, 200), (4.5, 440, 200), (5.0, 400, 180), (5.5, 420, 180), (6.0, 420, 200), (6.5, 420, 200),
-          (7.0, 420, 200)]
-H2022B = [(0.0, 100, 560), (0.5, 120, 560), (1.0, 120, 560), (1.5, 140, 560), (2.0, 160, 580), (2.5, 220, 580), (3.0, 220, 580),
-          (3.5, 180, 580), (4.0, 220, 600), (4.5, 220, 600), (5.0, 200, 600), (5.5, 200, 600), (6.0, 140, 600), (6.5, 120, 600),
-          (6.7, 120, 600)]
-# IMG_1991 0-10 s: only the chin/lips come into the top of the frame while she adjusts the straps
-H1991 = [(1.8, 525, 0), (2.5, 525, 25), (3.0, 545, 25), (3.5, 565, 50), (4.0, 535, 75), (4.5, 530, 75), (5.0, 525, 30),
-         (5.5, 545, 0), (6.0, 540, 0), (6.5, 540, 0), (7.0, 530, 0), (7.4, 530, 0)]
 
-JOBS = {
-    "c7980": [("head_keys_vis", H7980, None, 200, 240), ("nipple_keys", N7980, None, 62, 62)],
-    "c2022a": [("head_keys_vis", H2022A, None, 400, 500)],
-    "c2022b": [("head_keys_vis", H2022B, None, 280, 350)],
-    "c1991": [("head_keys_vis", H1991, None, 460, 400)],
-}
+def interp(keys, t):
+    k = np.array(keys, float)
+    return [np.interp(t, k[:, 0], k[:, j]) for j in range(1, k.shape[1])]
+
+
+def run(src, out, head, nips=()):
+    w, h = map(int, subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height",
+                                    "-of", "csv=p=0", src], capture_output=True, text=True).stdout.split()[0].split(","))
+    rd = subprocess.Popen(["ffmpeg", "-v", "error", "-i", src, "-vf", f"fps={FPS}", "-f", "rawvideo", "-pix_fmt", "bgr24", "-"],
+                          stdout=subprocess.PIPE)
+    wr = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{w}x{h}", "-r", f"{FPS}",
+                           "-i", "-", "-i", src, "-map", "0:v", "-map", "1:a?", "-c:v", "libx264", "-crf", "14", "-preset", "fast",
+                           "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-shortest", out], stdin=subprocess.PIPE)
+    cache = {}; n = 0
+    while True:
+        buf = rd.stdout.read(w * h * 3)
+        if len(buf) < w * h * 3: break
+        fr = np.frombuffer(buf, np.uint8).reshape(h, w, 3).copy(); t = n / FPS
+        if head[0][0] - 0.1 <= t <= head[-1][0] + 0.1:
+            x, y, bw, bh = interp(head, t)
+            blur_head(fr, x, y, bw / 2, bh / 2)
+        for tr in nips:
+            if tr[0][0] - 0.03 <= t <= tr[-1][0] + 0.03:
+                x, y = interp(tr, t); put_sticker(fr, x, y, NIP_D * w / 720, cache, STICKER)
+        wr.stdin.write(fr.tobytes()); n += 1
+    wr.stdin.close(); wr.wait(); rd.wait()
+
 
 if __name__ == "__main__":
     up, out = sys.argv[1:3]; os.makedirs(out, exist_ok=True)
-    only = set(sys.argv[3:])
-    for name, objs in JOBS.items():
-        if only and name not in only: continue
-        clean(os.path.join(up, name + ".mp4"), 0, 30, objs, os.path.join(out, name + "_anon.mp4"), STICKER)
+    only = set(sys.argv[3:]) or {"f7980", "f2022", "f2027", "f1991"}
+    for name in sorted(only):
+        run(os.path.join(up, name + ".mp4"), os.path.join(out, name + "_anon.mp4"), KEYS[name], KEYS.get(name + "_nipples", ()))
         print("done", name, flush=True)

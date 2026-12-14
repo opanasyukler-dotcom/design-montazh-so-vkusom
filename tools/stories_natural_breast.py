@@ -1,16 +1,18 @@
-"""5 live stories 9:16: the patient wanted a natural breast and got scared at the first dressing that it is too big.
+"""6 live stories 9:16: the patient wanted a natural breast and got scared at the first dressing that it is too big.
 
-1 — first dressing IMG_7980 (original sound, no subtitles: the exact words there are not reliable);
-2 — 6 days post-op IMG_2022: the surgeon shows the upper pole (two pieces of her speech, subtitled);
-3 — what was done: implant close-up IMG_2037 + ДО/ПОСЛЕ collage, the surgeon's line from IMG_2022;
-4 — the ward interview IMG_2027 (opened on a surgeon shot so it does not start on the blurred face);
-5 — one month IMG_1991 + the three ДО/ПОСЛЕ collages, consultation call and a button.
+1 — first dressing IMG_7980, the whole conversation (original sound, no subtitles: two voices, the words are not reliable);
+2 — 6 days post-op IMG_2022, the surgeon's speech up to «…избыточный объём» (subtitled);
+3 — the rest of her speech: 27 years, nobody ever said the implant is big (subtitled);
+4 — what was done: implant close-up IMG_2037 + full-screen ДО/ПОСЛЕ collage, «Я сама против больших имплантов…»;
+5 — the ward interview IMG_2027 as a whole (opened on a surgeon shot);
+6 — one month IMG_1991 as a whole + the three full-screen ДО/ПОСЛЕ collages, consultation call and a button.
+The speech is never cut mid-phrase: only silent pauses are shortened (cuts on the frame grid, inside the pause).
 Patient's face is blurred everywhere (anon_natural.py); words: stories_natural_breast_words.json (faster-whisper turbo).
-Same look as the earlier dressing series: bold headline bottom-left, thin text, three powder dots, one-word subtitles.
-Short prepositions / particles never hang at a line end.
+Same look as the earlier dressing series: bold headline bottom-left, thin text, three powder dots, one-word subtitles,
+collages full screen with the text over them. Short prepositions / particles never hang at a line end.
 
 usage: python3 stories_natural_breast.py MEDIA_DIR OUT_DIR [story numbers]
-MEDIA_DIR: anon/c7980_anon.mp4 c2022a_anon.mp4 c2022b_anon.mp4 c1991_anon.mp4, up/c2027.mp4 c2037.mp4, dl/IMG_2022.MOV, dl/*.JPG
+MEDIA_DIR: anon2/f7980_anon.mp4 f2022_anon.mp4 f2027_anon.mp4 f1991_anon.mp4, up/c2037.mp4, dl/IMG_2569-2571.JPG
 """
 import os, sys, json, subprocess
 import numpy as np
@@ -30,7 +32,7 @@ BOLD, THIN = 700, 300
 P = lambda *a: os.path.join(SRC, *a)
 WORDS = json.load(open(os.path.join(HERE, "stories_natural_breast_words.json")))
 K22, K27 = "2022:0:88.6", "2027:0:50.5"
-FIX = {"отечная": "отёчная", "лежала": "полежала", "приживала": "Переживала", "проснула": "проснулась", "еще": "ещё"}
+FIX = {"отечная": "отёчная", "лежала": "полежала", "приживала": "Переживала", "проснула": "проснулась", "еще": "ещё", "желтат": "Результат"}
 
 # ------------------------------------------------------------------ text
 GLUE = {"не", "ни", "и", "а", "но", "в", "во", "с", "со", "к", "ко", "о", "об", "у", "на", "по", "за", "от", "до", "из", "без",
@@ -120,12 +122,12 @@ def words(key, a, b, at=0.0, first_cap=False):
 
 
 # ------------------------------------------------------------------ media
-def audio(n, pieces, total, fo=0.12):
+def audio(n, pieces, total, fo=0.03, fi=0.02):
     """pieces: (file, start, dur, at); every cut in a pause, short fades; padded to `total`"""
     ins, fl = [], []
     for i, (v, a, d, at) in enumerate(pieces):
         ins += ["-ss", f"{a}", "-t", f"{d}", "-i", v]
-        fl.append(f"[{i}:a]asetpts=PTS-STARTPTS,afade=in:d=0.04,afade=out:st={max(0, d - fo)}:d={fo},adelay={int(at * 1000)}:all=1[a{i}]")
+        fl.append(f"[{i}:a]asetpts=PTS-STARTPTS,afade=in:d={fi},afade=out:st={max(0, d - fo)}:d={fo},adelay={int(at * 1000)}:all=1[a{i}]")
     mix = "".join(f"[a{i}]" for i in range(len(pieces))) + \
         f"amix=inputs={len(pieces)}:normalize=0,loudnorm=I=-15:TP=-1.5,apad,atrim=0:{total}[a]"
     out = os.path.join(TMP, f"a{n}.m4a")
@@ -148,21 +150,58 @@ def frames_video(v, a, d):
     r.stdout.close(); r.wait()
 
 
-def collage_frame(name, area_bottom):
-    """ДО/ПОСЛЕ collage (ПОСЛЕ on top, ДО below) fitted above the text block on a dark navy backdrop with pills"""
-    im = ImageOps.exif_transpose(Image.open(P("dl", name))).convert("RGB")
-    bg = im.resize((W, H), Image.LANCZOS).filter(ImageFilter.GaussianBlur(40))
-    bg = Image.blend(bg, Image.new("RGB", (W, H), DEEP), 0.78)
-    top = 70; hh = int(area_bottom - top); ww = int(im.width * hh / im.height)
-    x0 = (W - ww) // 2
-    fr = bg.copy(); fr.paste(im.resize((ww, hh), Image.LANCZOS), (x0, top))
-    d = ImageDraw.Draw(fr, "RGBA"); f = mont(30 // S, 700)      # drawn at 1x here (mont sizes are in S-scaled px)
-    for lab, y in (("ПОСЛЕ", top + 18), ("ДО", top + hh // 2 + 18)):
-        tw = f.getlength(lab)
-        d.rounded_rectangle((x0 + 18, y, x0 + 18 + tw + 40, y + 54), 27, fill=POWDER + (240,))
-        d.text((x0 + 38, y + 27), lab, font=f, fill=NAVY, anchor="lm")
-    d.line([(x0, top + hh // 2), (x0 + ww, top + hh // 2)], fill=WHITE + (160,), width=2)
-    return np.asarray(fr)
+def photo(name):
+    """full-screen photo (the clinic collages are 1080x1920 already)"""
+    return np.asarray(ImageOps.fit(ImageOps.exif_transpose(Image.open(P("dl", name))).convert("RGB"), (W, H), Image.LANCZOS))
+
+
+def pauses(v, a, b, thr_db, mind):
+    """silent stretches (RMS of 20 ms < thr_db for >= mind s) inside [a, b] of the clip's sound"""
+    x = np.frombuffer(subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{a}", "-t", f"{b - a}", "-i", v, "-ac", "1", "-ar", "16000",
+                                      "-f", "s16le", "-"], capture_output=True).stdout, np.int16).astype(np.float32) / 32768
+    hop = 320; n = len(x) // hop
+    db = 20 * np.log10(np.sqrt((x[:n * hop].reshape(n, hop) ** 2).mean(1)) + 1e-7)
+    q = np.convolve(db, np.ones(3) / 3, "same") < thr_db; out, i = [], 0
+    while i < n:
+        if q[i]:
+            j = i
+            while j < n and q[j]: j += 1
+            if (j - i) * 0.02 >= mind: out.append((a + i * 0.02, a + j * 0.02))
+            i = j
+        else: i += 1
+    return out
+
+
+def tighten(v, a, b, thr_db=-50, mind=0.3, keep=0.2, drop=()):
+    """[a, b] of the clip without its pauses: each pause shrinks to `keep` s (cut in its middle), `drop` spans removed;
+    boundaries on the 30 fps grid -> [(start, end)] source segments"""
+    cuts = [(p0 + keep / 2, p1 - keep / 2) for p0, p1 in pauses(v, a, b, thr_db, mind) if p1 - p0 > keep + 0.05] + list(drop)
+    segs, t = [], a
+    for c0, c1 in sorted(cuts):
+        if c0 > t: segs.append((t, c0))
+        t = max(t, c1)
+    if b > t: segs.append((t, b))
+    q = lambda x: round(x * FPS) / FPS
+    return [(q(s0), q(s1)) for s0, s1 in segs if q(s1) - q(s0) >= 2 / FPS]
+
+
+def seq(v, segs, at=0.0):
+    """video generator + audio pieces for source segments played back to back from story time `at`"""
+    def gen():
+        for s0, s1 in segs: yield from frames_video(v, s0, s1 - s0)
+    pieces, t = [], at
+    for s0, s1 in segs: pieces.append((v, s0, s1 - s0, t)); t += s1 - s0
+    return gen(), pieces, t
+
+
+def retime(ws, segs, at=0.0):
+    """subtitle words in source time -> story time over the kept segments (words starting in a cut are dropped)"""
+    out, off = [], at
+    for s0, s1 in segs:
+        for a, b, w in ws:
+            if s0 - 0.04 <= a < s1: out.append((a - s0 + off, min(b, s1) - s0 + off, w))
+        off += s1 - s0
+    return out
 
 
 def frames_stills(ims, each, xf=0.4):
@@ -188,8 +227,9 @@ def xfade(g1, g2, n=10):
         else: yield fr
 
 
-def render(n, gens, aud, overlay, subs):
-    base = np.asarray(overlay).astype(np.float32) / 255
+def render(n, gens, aud, overlays, subs, fade=0.3):
+    """overlays: [(t0, t1, RGBA image)], each fading in/out over `fade` s (the first one is on from frame 0)"""
+    ovs = [(t0, t1, np.asarray(o).astype(np.float32) / 255) for t0, t1, o in overlays]
     cache = {}
     out = os.path.join(OUT, f"{n:02d}.mp4")
     p = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
@@ -199,15 +239,17 @@ def render(n, gens, aud, overlay, subs):
     for g in gens:
         for fr in g:
             fr = fr.astype(np.float32) / 255
-            fr = fr * (1 - base[..., 3:]) + base[..., :3] * base[..., 3:]
             t = fi / FPS
+            for t0, t1, o in ovs:
+                k = min(1.0, (t - t0) / fade + (1 if t0 <= 0 else 0), (t1 - t) / fade)
+                if k > 0: al = o[..., 3:] * k; fr = fr * (1 - al) + o[..., :3] * al
             for a, b, w in subs:
                 if a <= t < b:
                     if w not in cache: cache[w] = word_png(w, SUB_Y)
                     im = cache[w]; k = min(1.0, (t - a) / 0.05 + 0.3)
                     al = im[..., 3:] * k; fr = fr * (1 - al) + im[..., :3] * al
             o = (fr * 255).astype(np.uint8); p.stdin.write(o.tobytes())
-            if fi % int(FPS * 3) == int(FPS * 1.5) and snaps < 6:
+            if fi % int(FPS * 4) == int(FPS * 2) and snaps < 8:
                 snaps += 1; Image.fromarray(o).save(os.path.join(OUT, f"{n:02d}_frame{snaps}.jpg"), quality=88)
             fi += 1
     p.stdin.close(); p.wait()
@@ -215,70 +257,83 @@ def render(n, gens, aud, overlay, subs):
 
 
 # ------------------------------------------------------------------ stories
-V7980, V22A, V22B, V1991 = (P("anon", f"{c}_anon.mp4") for c in ("c7980", "c2022a", "c2022b", "c1991"))
-V2027, V2037, A2022 = P("up", "c2027.mp4"), P("up", "c2037.mp4"), P("dl", "IMG_2022.MOV")
+V7980, V2022, V2027, V1991 = (P("anon2", f"f{c}_anon.mp4") for c in ("7980", "2022", "2027", "1991"))
+V2037 = P("up", "c2037.mp4")
+END = 99.0
 
 
 def st1():
-    a, b = 0.4, 19.6                 # she walks in, opens the top: «они сейчас большие…» — the surgeon: «…сейчас отёк»
+    # the whole first-dressing conversation, from her first words to the surgeon's «Класс!»; only silent pauses shortened
+    segs = tighten(V7980, 2.6, 57.3, thr_db=-55, mind=0.3, keep=0.25)
+    g, pcs, d = seq(V7980, segs)
     ov, _ = text_block("«ОЙ, А ПОЧЕМУ ГРУДЬ ТАКАЯ БОЛЬШАЯ?»",
                        "Моя пациентка хотела естественную грудь, но на первой перевязке её смутил объём сверху.")
-    render(1, [frames_video(V7980, a, b - a)], audio(1, [(V7980, a, b - a, 0)], b - a, fo=0.5), ov, [])
+    render(1, [g], audio(1, pcs, d), [(0, END, ov)], [])
 
 
 def st2():
-    # «Пациентка очень переживает … хотела естественную грудь.» / «здесь отёчная мышца, ещё ткани не пришли в норму…»
-    A, B = (15.20, 20.84), (50.12, 55.10)
-    o22a, o22b = 14.6, 49.4          # start of the anonymised cuts in IMG_2022 time
-    da, db = A[1] - A[0], B[1] - B[0]
+    # «Добрый день! Хочу вам сегодня показать…» … «…поэтому здесь есть избыточный объём.»
+    a, b = 0.62, 55.08
+    segs = tighten(V2022, a, b, thr_db=-48, mind=0.22, keep=0.16)
+    g, pcs, d = seq(V2022, segs)
     ov, _ = text_block("А ВОТ ПОЧЕМУ СЕЙЧАС ВЕРХ КАЖЕТСЯ ТАКИМ ОБЪЁМНЫМ",
                        "Всего 6 дней после операции. Форма ещё будет меняться.")
-    subs = words(K22, *A) + words(K22, B[0], B[1], da, first_cap=True)
-    render(2, [frames_video(V22A, A[0] - o22a, da), frames_video(V22B, B[0] - o22b, db)],
-           audio(2, [(A2022, A[0], da, 0), (A2022, B[0], db, da)], da + db, fo=0.25), ov, subs)
+    render(2, [g], audio(2, pcs, d + 0.1), [(0, END, ov)], retime(words(K22, a, b, a), segs))
 
 
 def st3():
-    clip, each = 5.5, 7.0
-    ov, top = text_block("А ВОТ ЧТО МЫ СДЕЛАЛИ",
-                         "Моей пациентке выполнили Т-образную подтяжку груди с увеличением круглыми имплантами 250 мл. "
-                         "Задача была скорректировать опущение груди, добавить наполненность и получить естественную форму.")
-    # «Я сама против больших имплантов, … всегда за естественность.» («поэтому» 82.84-83.42 cut out, in pauses)
-    A, B, at = (80.68, 82.84), (83.42, 84.62), 0.6
-    da, db = A[1] - A[0], B[1] - B[0]
-    subs = words(K22, *A, at) + words(K22, B[0], B[1], at + da)
-    col = collage_frame("IMG_2569.JPG", top - 60)
-    render(3, [xfade(frames_video(V2037, 10.0, clip), frames_stills([col], each))],
-           audio(3, [(A2022, A[0], da, at), (A2022, B[0], db, at + da)], clip + each - 10 / FPS, fo=0.3), ov, subs)
+    # «И вообще хочу вам сказать, я не приверженец ставить очень большие объёмы…» … «…что имплант будет большой.»
+    a, b = 55.08, 80.80
+    segs = tighten(V2022, a, b, thr_db=-48, mind=0.22, keep=0.16)
+    g, pcs, d = seq(V2022, segs)
+    ov, _ = text_block("ЗА 27 ЛЕТ НИ ОДНА ПАЦИЕНТКА НЕ СКАЗАЛА, ЧТО ИМПЛАНТ БОЛЬШОЙ",
+                       "Чаще бывает наоборот: сначала «давайте поменьше», а потом «надо было больше».")
+    render(3, [g], audio(3, pcs, d + 0.1), [(0, END, ov)], retime(words(K22, a, b, a, first_cap=True), segs))
 
 
 def st4():
-    cut = 2.5                        # open on the surgeon (6 days post-op two-shot), the patient's voice already running
-    A, B = (0.0, 4.22), (9.60, 11.47)
-    da, db = A[1] - A[0], B[1] - B[0]
-    ov, _ = text_block("А В ПАЛАТЕ У НАС БЫЛО ВОТ ТАКОЕ НАСТРОЕНИЕ",
-                       "Личный опыт пациентки. Самочувствие после операции индивидуально.")
-    subs = words(K27, *A) + words(K27, B[0], B[1], da)
-    tail = 0.8
-    render(4, [frames_video(V22B, 2.4, cut), frames_video(V2027, cut, da - cut), frames_video(V2027, B[0], db + tail)],
-           audio(4, [(V2027, A[0], da, 0), (V2027, B[0], db, da)], da + db + tail), ov, subs)
+    clip, each, at = 5.5, 7.0, 0.5
+    ov, _ = text_block("А ВОТ ЧТО МЫ СДЕЛАЛИ",
+                       "Моей пациентке выполнили Т-образную подтяжку груди с увеличением круглыми имплантами 250 мл. "
+                       "Задача была скорректировать опущение груди, добавить наполненность и получить естественную форму.")
+    # «Я сама против больших имплантов, поэтому всегда за естественность. И здесь грудь будет абсолютно естественная.»
+    a, b = 80.80, 87.02
+    segs = tighten(V2022, a, b, thr_db=-48, mind=0.22, keep=0.16)
+    _, pcs, d = seq(V2022, segs, at)
+    total = clip + each - 10 / FPS
+    render(4, [xfade(frames_video(V2037, 10.0, clip), frames_stills([photo("IMG_2569.JPG")], each))],
+           audio(4, pcs, total, fo=0.3), [(0, END, ov)], retime(words(K22, a, b, a), segs, at))
 
 
 def st5():
-    vid, each = 9.45, 3.2
-    ov, top = text_block("А ТЕПЕРЬ ПОСМОТРИТЕ НА ГРУДЬ ЧЕРЕЗ МЕСЯЦ",
-                         "Грудь постепенно принимает новую форму. Через месяц восстановление ещё продолжается.", bottom=1350,
-                         extra=cta("Если вы тоже хотите увеличить или подтянуть грудь, но переживаете, что результат будет "
-                                   "слишком объёмным, обсудим ваши пожелания и подходящий размер на консультации.",
-                                   "Записаться на консультацию"))
+    cut = 2.5                        # open on the surgeon (6 days post-op two-shot), the patient's voice already running
+    a, b = 0.0, 18.30                # «Чувствую себя прекрасно…» … «Результат прекрасный.» — as a whole, no cuts
+    ov, _ = text_block("А В ПАЛАТЕ У НАС БЫЛО ВОТ ТАКОЕ НАСТРОЕНИЕ",
+                       "Личный опыт пациентки. Самочувствие после операции индивидуально.")
+    tail = 0.6
+    render(5, [frames_video(V2022, 51.8, cut), frames_video(V2027, cut, b - cut + tail)],
+           audio(5, [(V2027, a, b - a + 0.15, 0)], b - a + tail, fo=0.15), [(0, END, ov)], words(K27, a, b))
+
+
+def st6():
+    vid, each = 18.7, 3.4
+    ov2, _ = text_block("А ТЕПЕРЬ ПОСМОТРИТЕ НА ГРУДЬ ЧЕРЕЗ МЕСЯЦ", "", bottom=1330,
+                        extra=cta("Если вы тоже хотите увеличить или подтянуть грудь, но переживаете, что результат будет "
+                                  "слишком объёмным, обсудим ваши пожелания и подходящий размер на консультации.",
+                                  "Записаться на консультацию"))
+    ov1, _ = text_block("А ТЕПЕРЬ ПОСМОТРИТЕ НА ГРУДЬ ЧЕРЕЗ МЕСЯЦ",      # last: subtitles sit above this block
+                        "Грудь постепенно принимает новую форму. Через месяц восстановление ещё продолжается.")
     subs = [(0.05, 0.9, "Ручками"), (0.9, 1.48, "поправить"), (1.48, 2.34, "лямочки,"), (2.34, 3.3, "потрогать."),
-            (6.25, 7.3, "Красиво!"), (7.45, 8.7, "Что стесняетесь?")]
-    cols = [collage_frame(n, top - 60) for n in ("IMG_2569.JPG", "IMG_2570.JPG", "IMG_2571.JPG")]
-    render(5, [xfade(frames_video(V1991, 0, vid), frames_stills(cols, each))],
-           audio(5, [(V1991, 0, vid, 0)], vid + 3 * each - 10 / FPS, fo=0.6), ov, subs)
+            (6.3, 7.4, "Красиво!"), (8.66, 9.55, "Ну"), (9.55, 9.84, "что,"), (9.84, 10.44, "стесняетесь"), (10.44, 10.66, "такую"),
+            (10.66, 11.3, "красоту?"), (11.3, 11.64, "Приятно"), (11.64, 12.4, "потрогать."), (12.6, 13.5, "Месяц"),
+            (13.52, 14.38, "после"), (14.38, 15.52, "увеличения"), (15.52, 15.92, "груди"), (15.92, 17.1, "имплантами.")]
+    cols = [photo(f"IMG_{k}.JPG") for k in (2569, 2570, 2571)]
+    total = vid + 3 * each - 10 / FPS
+    render(6, [xfade(frames_video(V1991, 0, vid), frames_stills(cols, each))],
+           audio(6, [(V1991, 0, vid, 0)], total, fo=0.6), [(0, vid - 0.2, ov1), (vid - 0.5, END, ov2)], subs)
 
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    for i, fn in [(1, st1), (2, st2), (3, st3), (4, st4), (5, st5)]:
+    for i, fn in [(1, st1), (2, st2), (3, st3), (4, st4), (5, st5), (6, st6)]:
         if not ONLY or i in ONLY: fn()
