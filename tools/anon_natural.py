@@ -17,7 +17,7 @@ from anonymize_clip import put_sticker  # noqa: E402
 
 STICKER = os.path.join(HERE, "..", "assets", "brand_sticker.png")
 KEYS = json.load(open(os.path.join(HERE, "anon_natural_keys.json")))
-NIP_D = 44          # sticker diameter at 720 px width
+NIP_D = 50          # sticker diameter at 720 px width
 FPS = 30
 
 

@@ -1,15 +1,16 @@
-"""6 live stories 9:16: the patient wanted a natural breast and got scared at the first dressing that it is too big.
+"""7 live stories 9:16: the patient wanted a natural breast and got scared at the first dressing that it is too big.
 
-1 — first dressing IMG_7980, the whole conversation (original sound, no subtitles: two voices, the words are not reliable);
+1 — first dressing IMG_7980, the whole conversation (subtitles: words re-recognised in short windows, key 7980:subs);
 2 — 6 days post-op IMG_2022, the surgeon's speech up to «…избыточный объём» (subtitled);
 3 — the rest of her speech: 27 years, nobody ever said the implant is big (subtitled);
-4 — what was done: implant close-up IMG_2037 + full-screen ДО/ПОСЛЕ collage, «Я сама против больших имплантов…»;
-5 — the ward interview IMG_2027 as a whole (opened on a surgeon shot);
-6 — one month IMG_1991 as a whole + the three full-screen ДО/ПОСЛЕ collages, consultation call and a button.
+4 — ДО: front and side view with short arrows to the problem zones (still);
+5 — what was done: implant close-up IMG_2037 + full-screen ДО/ПОСЛЕ collage, «Я сама против больших имплантов…»;
+6 — the ward interview IMG_2027 as a whole, its main thought as a quote;
+7 — one month IMG_1991 as a whole, silent, no subtitles + the three full-screen ДО/ПОСЛЕ collages, consultation call and a button.
 The speech is never cut mid-phrase: only silent pauses are shortened (cuts on the frame grid, inside the pause).
 Patient's face is blurred everywhere (anon_natural.py); words: stories_natural_breast_words.json (faster-whisper turbo).
-Same look as the earlier dressing series: bold headline bottom-left, thin text, three powder dots, one-word subtitles,
-collages full screen with the text over them. Short prepositions / particles never hang at a line end.
+Montserrat bold + thin, one-word subtitles; every story has its own text layout (chat bubble, lead + headline, centred
+headline with a looped arrow, top-left block, right-aligned quote, two-level headline, centred end card); collages full screen. Short prepositions / particles never hang at a line end.
 
 usage: python3 stories_natural_breast.py MEDIA_DIR OUT_DIR [story numbers]
 MEDIA_DIR: anon2/f7980_anon.mp4 f2022_anon.mp4 f2027_anon.mp4 f1991_anon.mp4, up/c2037.mp4, dl/IMG_2569-2571.JPG
@@ -32,7 +33,7 @@ BOLD, THIN = 700, 300
 P = lambda *a: os.path.join(SRC, *a)
 WORDS = json.load(open(os.path.join(HERE, "stories_natural_breast_words.json")))
 K22, K27 = "2022:0:88.6", "2027:0:50.5"
-FIX = {"отечная": "отёчная", "лежала": "полежала", "приживала": "Переживала", "проснула": "проснулась", "еще": "ещё", "желтат": "Результат"}
+FIX = {"отечная": "отёчная", "лежала": "полежала", "приживала": "Переживала", "проснула": "проснулась", "еще": "ещё", "желтат": "Результат", "отек": "отёк", "объема": "объёма"}
 
 # ------------------------------------------------------------------ text
 GLUE = {"не", "ни", "и", "а", "но", "в", "во", "с", "со", "к", "ко", "о", "об", "у", "на", "по", "за", "от", "до", "из", "без",
@@ -232,6 +233,13 @@ def audio(n, pieces, total, fo=0.03, fi=0.02):
     return out
 
 
+def silence(n, total):
+    out = os.path.join(TMP, f"a{n}.m4a")
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", "-t", f"{total}",
+                    "-c:a", "aac", "-b:a", "128k", out], check=True)
+    return out
+
+
 def frames_video(v, a, d):
     r = subprocess.Popen(["ffmpeg", "-v", "error", "-ss", f"{a}", "-t", f"{d + 0.2}", "-i", v, "-vf",
                           f"scale={W}:{H}:flags=lanczos,fps={FPS}", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
@@ -364,7 +372,7 @@ def st1():
     g, pcs, d = seq(V7980, segs)
     ov = lay_bubble("ОЙ, А ПОЧЕМУ ГРУДЬ ТАКАЯ БОЛЬШАЯ?",
                     "Моя пациентка хотела естественную грудь, но на первой перевязке её смутил объём сверху.")
-    render(1, [g], audio(1, pcs, d), [(0, END, ov)], [])
+    render(1, [g], audio(1, pcs, d), [(0, END, ov)], retime(words("7980:subs", 2.6, 57.3, 2.6), segs))
 
 
 def st2():
@@ -494,15 +502,11 @@ def st7():
                    "обсудим ваши пожелания и подходящий размер на консультации.", "Записаться на консультацию")
     ov = lay_two("а теперь посмотрите", "ЧЕРЕЗ МЕСЯЦ",
                  "Грудь постепенно принимает новую форму. Восстановление ещё продолжается.")
-    subs = [(0.05, 0.9, "Ручками"), (0.9, 1.48, "поправить"), (1.48, 2.34, "лямочки,"), (2.34, 3.3, "потрогать."),
-            (6.3, 7.4, "Красиво!"), (8.66, 9.55, "Ну"), (9.55, 9.84, "что,"), (9.84, 10.44, "стесняетесь"), (10.44, 10.66, "такую"),
-            (10.66, 11.3, "красоту?"), (11.3, 11.64, "Приятно"), (11.64, 12.4, "потрогать."), (12.6, 13.5, "Месяц"),
-            (13.52, 14.38, "после"), (14.38, 15.52, "увеличения"), (15.52, 15.92, "груди"), (15.92, 17.1, "имплантами.")]
     cols = [photo(f"IMG_{k}.JPG") for k in (2569, 2570, 2571)]
     soft = np.asarray(Image.fromarray(cols[0]).filter(ImageFilter.GaussianBlur(18)))
     t_end = vid + 3 * each - 10 / FPS
     render(7, [xfade(frames_video(V1991, 0, vid), frames_stills(cols + [soft], each, xf=0.6))],
-           audio(7, [(V1991, 0, vid, 0)], t_end + each, fo=0.6), [(0, vid - 0.2, ov), (t_end - 0.4, END, card)], subs)
+           silence(7, t_end + each), [(0, vid - 0.2, ov), (t_end - 0.4, END, card)], [])
 
 
 if __name__ == "__main__":
