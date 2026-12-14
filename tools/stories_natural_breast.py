@@ -105,13 +105,14 @@ def lay_bubble(quote, small, y=210):
     fb, fp = mont(44, 700), mont(TXT, THIN)
     rows = wrap(quote, fb, 760); bw = max(fb.getlength(r) / S for r in rows) + 92; bh = lines_h(rows, 44, 1.2) + 66
     pr = wrap(small, fp, 640); ph = lines_h(pr, TXT, 1.32)
-    im, d = shade([(0, 520, 0.35), (H, H - ph - 380, 0.8)])
+    bot = 1640                                            # above the Instagram reply bar
+    im, d = shade([(0, 520, 0.35), (H, bot - ph - 380, 0.8)])
     x0 = X - 10
     d.rounded_rectangle((x0 * S, y * S, (x0 + bw) * S, (y + bh) * S), 46 * S, fill=WHITE + (242,))
     d.polygon([((x0 + 40) * S, (y + bh - 2) * S), ((x0 + 18) * S, (y + bh + 34) * S), ((x0 + 92) * S, (y + bh - 2) * S)], fill=WHITE + (242,))
     put(d, rows, fb, 44, 1.2, x0 + 46, y + 33, col=NAVY)
-    put(d, pr, fp, TXT, 1.32, X, H - 110 - ph)
-    return finish(im, 1300)
+    put(d, pr, fp, TXT, 1.32, X, bot - ph)
+    return finish(im, bot - ph - 150)
 
 
 def lay_lead(lead, title, text, bottom=1780, size=54):
@@ -166,15 +167,15 @@ def lay_quote(quote, caption, bottom=1790, size=56):
 
 
 def lay_two(small, big, text, bottom=1790):
-    """two-level headline: thin caps line, then a big bold one shifted right; thin text"""
+    """two-level headline: thin caps line, then a big bold one; thin text — all on one left edge"""
     fs, fb, fp = mont(40, THIN), mont(88, BOLD), mont(TXT, THIN)
     br, pr = wrap(big, fb, W - 2 * X), wrap(text, fp, 700)
     hgt = 52 + lines_h(br, 88, 1.04) + 26 + lines_h(pr, TXT, 1.32)
     top = bottom - hgt
     im, d = shade([(H, top - 380, 0.72)])
     d.text((X * S, top * S), small.upper(), font=fs, fill=WHITE + (255,))
-    y = put(d, br, fb, 88, 1.04, X + 60, top + 52) + 26
-    put(d, pr, fp, TXT, 1.32, X + 60, y)
+    y = put(d, br, fb, 88, 1.04, X - 4, top + 52) + 26        # -4: the big letters' side bearing, so the edges line up
+    put(d, pr, fp, TXT, 1.32, X, y)
     return finish(im, top - 90)
 
 
