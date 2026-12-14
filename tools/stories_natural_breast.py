@@ -418,9 +418,10 @@ def label(im, xy, rows, f, size, align="l"):
             im.alpha_composite(dark)
 
 
-DO_BOX = (262, 960, 867, 1890)        # the ДО front view in the clinic collage (lower half), close to the torso
+DO_BOX = (100, 960, 980, 1920)        # the whole ДО front view (lower half of the clinic collage), arms included
 SC = W / (DO_BOX[2] - DO_BOX[0])
-PH_Y = H - (DO_BOX[3] - DO_BOX[1]) * SC     # the photo sits on the bottom edge, its black top under the headline
+PH_Y = 300                            # under the headline; the thin text goes on the black below the photo
+PH_B = PH_Y + (DO_BOX[3] - DO_BOX[1]) * SC
 
 
 def sl(sx, sy):
@@ -439,13 +440,13 @@ def st4():
     ph = ph.resize((W, round(ph.height * SC)), Image.LANCZOS)
     im = Image.new("RGB", (W, H), (0, 0, 0)); im.paste(ph, (0, round(PH_Y)))
     ys = np.arange(H, dtype=np.float32)                   # the top of the photo dissolves into the studio black
-    a_ = np.clip(1 - (ys - PH_Y) / 120, 0, 1) ** 1.2
+    a_ = np.maximum(np.clip(1 - (ys - PH_Y) / 90, 0, 1), np.clip(1 - (PH_B - ys) / 110, 0, 1)) ** 1.2
     xs = np.arange(W, dtype=np.float32)               # and into black at the sides (the clinic photos have lighter edges)
     sv = np.clip(np.maximum(110 - xs, xs - (W - 110)) / 110, 0, 1) ** 1.3
     k_ = np.maximum(a_[:, None], sv[None, :] * 0.9)[..., None]
     im = Image.fromarray((np.asarray(im) * (1 - k_)).astype(np.uint8))
     im = im.convert("RGBA")
-    ov, d = shade([(0, 420, 0.9), (H, H - 330, 0.8)])
+    ov, d = shade([(0, 380, 0.9)])
     im = im.resize((W * S, H * S), Image.LANCZOS); im.alpha_composite(ov); d = ImageDraw.Draw(im)
     fh, fl, fp = mont(56, BOLD), mont(34, THIN), mont(32, THIN)
     d.text((X * S, 92 * S), "ДО ОПЕРАЦИИ", font=fl, fill=POWDER + (255,))
@@ -465,7 +466,7 @@ def st4():
         d = ImageDraw.Draw(im)
         arrow(d, a0, a1)
     rows = wrap("Грудь опустилась и потеряла наполненность сверху. Одного импланта здесь мало — нужна была ещё и подтяжка.", fp, W - 2 * X)
-    put(d, rows, fp, 32, 1.32, X, H - 80 - lines_h(rows, 32, 1.32))
+    put(d, rows, fp, 32, 1.32, X, PH_B + 60)
     out = im.resize((W, H), Image.LANCZOS).convert("RGB")
     out.save(os.path.join(OUT, "04.jpg"), quality=94)
     # the same slide as a 7 s silent story clip
