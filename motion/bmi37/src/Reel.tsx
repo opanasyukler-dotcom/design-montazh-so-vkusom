@@ -237,9 +237,10 @@ export const Reel: React.FC = () => {
         const k = FK * lerp(1.05, 1.0, io(t, S.abd - 0.3, 2.2)); const m = (x: number, y: number) => [540 + (x - ABD_CX) * k, FCY + (y - 584) * k];
         return <Panel t={t} a={S.abd} b={S.surg2} y={0} h={1920}>
           <Full k={k} cx={ABD_CX}><FullImg src="photo_clean.png" /><AbdScheme t={t} /></Full>
-          <Pill t={t} a={K.abd + 0.35} text="АБДОМИНОПЛАСТИКА" x={610} y={m(0, 800)[1]} size={26} />
+          <Pill t={t} a={K.dia - 0.6} text="АБДОМИНОПЛАСТИКА" x={610} y={m(0, 800)[1]} size={26} />
           <Pill t={t} a={K.dia - 0.2} text="ДИАСТАЗ" x={m(572, 0)[0]} y={m(0, 380)[1]} light size={24} />
           <Pill t={t} a={K.dia + 0.9} text="УШИВАНИЕ ДИАСТАЗА" x={m(572, 0)[0]} y={m(0, 300)[1]} size={26} />
+          <Pill t={t} a={K.dia + 0.9} text="(если имеется диастаз)" x={m(572, 0)[0]} y={m(0, 300)[1] - 64} light size={26} />
           <Pill t={t} a={K.tal + 0.3} text="ТАЛИЯ" x={m(840, 0)[0]} y={m(0, 501)[1] - 60} light size={24} />
         </Panel>;
       })()}
