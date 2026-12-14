@@ -434,7 +434,7 @@ MARKS = [  # zone (photo px), label lines, direction from the zone to the label
 
 def st4():
     im = Image.fromarray(photo("IMG_2558.JPG")).convert("RGBA")
-    ov, d = shade([(0, 430, 0.85), (H, H - 380, 0.8)])
+    ov, d = shade([(0, 430, 0.85), (H, H - 650, 0.92)])
     im = im.resize((W * S, H * S), Image.LANCZOS); im.alpha_composite(ov); d = ImageDraw.Draw(im)
     fh, fl, fp = mont(56, BOLD), mont(34, THIN), mont(32, THIN)
     d.text((X * S, 92 * S), "ДО ОПЕРАЦИИ", font=fl, fill=POWDER + (255,))
@@ -454,7 +454,7 @@ def st4():
         d = ImageDraw.Draw(im)
         arrow(d, a0, a1)
     rows = wrap("Грудь опустилась и потеряла наполненность сверху. Одного импланта здесь мало — нужна была ещё и подтяжка.", fp, W - 2 * X)
-    put(d, rows, fp, 32, 1.32, X, H - 80 - lines_h(rows, 32, 1.32))
+    put(d, rows, fp, 32, 1.32, X, H - 300 - lines_h(rows, 32, 1.32))
     out = im.resize((W, H), Image.LANCZOS).convert("RGB")
     out.save(os.path.join(OUT, "04.jpg"), quality=94)
     # the same slide as a 7 s silent story clip
