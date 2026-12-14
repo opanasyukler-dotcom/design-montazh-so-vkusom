@@ -4,7 +4,7 @@
 The classic patient-breakdown look (Bebas headlines dropping in letter by letter at the bottom left, thin Montserrat lines,
 navy chips and pills, flashes / diagonal / iris transitions, sounds for every element), with the three stages in the same scale
 and angle: the photos are aligned on the shoulder line and the shoulder-to-elbow length (implants change neither).
-No voice-over: music, sound effects and one live exchange from the one-year clip (subtitled, speaker chips).
+An operating-room opening with the headline. No voice-over, no music: quiet sound effects only, and one live exchange from the one-year clip (subtitled, speaker chips).
 The patient's face is never readable: everything above the neck is heavily blurred (no dark patches, no outlines on the text).
 
 usage: REEL_SRC=<dir: logo.png, music.wav, tick.wav, keys/, sfx_ref/, IMG_*.png (the photos, upright),
@@ -597,7 +597,7 @@ def layout(names, cw, chmax):
     return s, int(min(chmax, min(SH * s + (900 - LM[n][0]) * s / LM[n][1] for n in names)))
 
 # ---------------- the clips (1080x1920): the face blurred above the neck
-V = {k: Src(os.path.join(WORK, f"{k}.mp4")) for k in ("IMG_5863", "IMG_5871", "IMG_6071", "IMG_2289")}
+V = {k: Src(os.path.join(WORK, f"{k}.mp4")) for k in ("IMG_5863", "IMG_5871", "IMG_6071", "IMG_2289", "C0820")}   # C0820: the operating room (1080x1920 30 fps, 5 s)
 NECK = {"IMG_5863": 380, "IMG_5871": 230, "IMG_2289": 385}                    # rows below the chin, checked on the frames used
 def clip(k, st, z=1.0, cx=540, cy=960):
     f = V[k].at(st).astype(np.float32) / 255
@@ -605,7 +605,8 @@ def clip(k, st, z=1.0, cx=540, cy=960):
     return zoomc(f, z, cx, cy)
 
 # ---------------- timeline
-HK = [0.0, 1.5, 5.5, 11.5]                          # the hook: ДО, несколько дней (signed), через год (signed, held), then all three
+INTRO = 4.6                                          # the operating room with the headline, then the stages
+HK = [INTRO + x for x in (0.0, 1.5, 5.5, 11.5)]    # the stages: ДО, несколько дней (signed), через год (signed, held), then all three
 T_S = HK[3] + 1.0; T_D, T_Y = T_S + 5.0, T_S + 10.5
 Y0, Y1 = 15.6, 22.9                                  # the one-year clip, source seconds: «Потрогаем?» … «Нет, боюсь…» (cut before «А вы в бюстгальтере?»)
 T_C = T_Y + (Y1 - Y0); CD = 2.2; T_F = T_C + 3 * CD; T_E = T_F + 3.3; ED = 2.2; DUR = T_E + 3 * ED + 0.2
@@ -651,7 +652,10 @@ def s_h(t):
         fr = flash(zoomc(full_photo(n), (1.06 - 0.06 * eo(u / 0.5)) * (1 + 0.035 * eo(u / (HK[k + 1] - HK[k]))), 540, 760), u)
         fr = dark(fr); bigchip(fr, lab, LX, 250); stage_dots(fr, k, 1.0, LX + alpha_img(lab, mont(46, 600)).shape[1] + 52 + 40, 293); notes(fr, k, u)
     else: fr = three_cols([s_[0] for s_ in STAGES], ["ДО", "ПЕРВЫЕ ДНИ", "ЧЕРЕЗ ГОД"], t, HK[3])
-    HH.draw(fr, t, 0.15); return fr
+    return fr
+def s_o(t):
+    """the operating room, the headline over it"""
+    fr = dark(zoomc(V["C0820"].at(t).astype(np.float32) / 255, 1.08 - 0.08 * eo(t / INTRO), 540, 900)); HH.draw(fr, t, 0.2, INTRO - 0.35); return fr
 
 # ---------------- where we started: her turn ДО, then the surgeon's marking
 HS = low(Drop(["ЗАДАЧА: УВЕЛИЧИТЬ ГРУДЬ", "*И СКОРРЕКТИРОВАТЬ АСИММЕТРИЮ*"], 80, LX, 0, maxw=920), 1260)
@@ -752,8 +756,8 @@ def s_e(t):
     CAPE.y = 930; CAPE.draw(fr, t, T_E + 0.3)
     return fr
 
-SCENES = [(0, s_h), (T_S, s_s), (T_D, s_d), (T_Y, s_y), (T_C, s_c), (T_F, s_f), (T_E, s_e)]
-TRANS = {T_S: ("zoom", 0.4), T_D: ("diag", 0.5), T_Y: ("iris", 0.6), T_C: ("diag", 0.5), T_F: ("iris", 0.6), T_E: ("diag", 0.5)}
+SCENES = [(0, s_o), (INTRO, s_h), (T_S, s_s), (T_D, s_d), (T_Y, s_y), (T_C, s_c), (T_F, s_f), (T_E, s_e)]
+TRANS = {INTRO: ("diag", 0.5), T_S: ("zoom", 0.4), T_D: ("diag", 0.5), T_Y: ("iris", 0.6), T_C: ("diag", 0.5), T_F: ("iris", 0.6), T_E: ("diag", 0.5)}
 def base(t):
     k = max(i for i, (s0, _) in enumerate(SCENES) if t >= s0); s0, fn = SCENES[k]; kind, d = TRANS.get(s0, ("none", 0))
     if kind != "none" and t < s0 + d:
@@ -773,7 +777,7 @@ BOOST = {}
 SOUNDS = {"whoosh": (0.0, 0.36), "snap": (0.58, 0.72), "clock": (1.30, 3.05), "ticks": (1.95, 3.05),   # sounds.wav: the sound pack, seconds
           "card": (3.15, 3.58), "roll": (3.98, 4.56), "ratchet": (5.15, 6.47)}
 def SFX_HOOK(put, U):
-    put(U["clock"], 0.0, 0.5); put(U["ticks"], HK[2] - 0.6, 0.5)                   # time running: ДО → дни → год
+    U = dict(U, whoosh=np.zeros(1), clock=np.zeros(1), ticks=np.zeros(1), ratchet=np.zeros(1), roll=np.zeros(1))   # the client: no music-like beds, no whooshes; only the short snaps and card taps
     for k in (1, 2): put(U["snap"], HK[k], 0.45)
     for k in (1, 2):
         for j in range(len(NOTES[k])): put(U["card"], HK[k] + 0.4 + j * NOTE_DT, 0.3)   # each note
@@ -825,8 +829,9 @@ def build_audio(path):
     mus = track(n) * ((G_GAP - (G_GAP - G_VO) * np.clip(dd, 0, 1)) * fade)[:, None]
     mix = vo[:, None] + mus + (sfx[:n] * 0.3 * np.clip((DUR - tt) / 1.0, 0, 1))[:, None] * np.float64([[0.92, 1.0]])
     mix /= max(1, np.abs(mix).max() / 0.95); tmp = path + ".raw.wav"
+    LOUD = "loudnorm=I=-26:TP=-6:LRA=11"                                       # sound effects only, kept quiet (the client asked for less)
     with wave.open(tmp, "wb") as w: w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR); w.writeframes((mix * 32767).astype(np.int16).tobytes())
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", tmp, "-af", "loudnorm=I=-15:TP=-1.5:LRA=11", "-ar", str(SR), path], check=True); os.remove(tmp)
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", tmp, "-af", LOUD, "-ar", str(SR), path], check=True); os.remove(tmp)
 
 # ---------------- covers: the three stages in front, the title below
 COVERS = [(["ПЕРВЫЕ ДНИ И ГОД ПОСЛЕ", "УВЕЛИЧЕНИЯ ГРУДИ.", "*В ЧЁМ РАЗНИЦА?*"], "импланты 250 и 270 мл, коррекция асимметрии"),
