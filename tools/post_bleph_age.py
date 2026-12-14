@@ -35,9 +35,23 @@ def photo(name):
 
 
 # ------------------------------------------------------------------ drawing helpers
+GLUE = {"не", "ни", "и", "а", "но", "в", "во", "с", "со", "к", "ко", "о", "об", "у", "на", "по", "за", "от", "до", "из", "без",
+        "для", "под", "над", "при", "про", "что", "как", "или", "то", "же", "бы", "ли", "я", "мы"}
+
+
+def tokens(text):
+    """words for wrapping: a short preposition / particle / conjunction is glued to the next word,
+    a dash is glued to the previous one, so neither is ever left hanging at a line end"""
+    ws = text.split(); out = []
+    for w in ws:
+        if out and (w in ("—", "–") or out[-1].split()[-1].lower().strip("«(") in GLUE): out[-1] += " " + w
+        else: out.append(w)
+    return out
+
+
 def wrap(text, f, width):
     out, line = [], ""
-    for w in text.split():
+    for w in tokens(text):
         t = (line + " " + w).strip()
         if f.getlength(t) / S <= width or not line: line = t
         else: out.append(line); line = w
