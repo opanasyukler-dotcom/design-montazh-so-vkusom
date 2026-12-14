@@ -62,7 +62,7 @@ def canvas():
 
 
 SUB_Y = 960
-TXT = 31            # thin text size
+TXT = 36            # thin text size
 
 
 def shade(zones):
@@ -117,12 +117,12 @@ def lay_bubble(quote, small, y=210):
 
 def lay_lead(lead, title, text, bottom=1780, size=54):
     """small thin lead in powder, bold caps headline, thin text — bottom-left"""
-    fl, fh, fp = mont(30, THIN), mont(size, BOLD), mont(TXT, THIN)
+    fl, fh, fp = mont(34, THIN), mont(size, BOLD), mont(TXT, THIN)
     lr, hr, pr = wrap(lead.upper(), fl, W - 2 * X), wrap(title, fh, W - 2 * X), wrap(text, fp, 700)
-    hgt = lines_h(lr, 30, 1.3) + 12 + lines_h(hr, size, 1.12) + 26 + lines_h(pr, TXT, 1.32)
+    hgt = lines_h(lr, 34, 1.3) + 12 + lines_h(hr, size, 1.12) + 26 + lines_h(pr, TXT, 1.32)
     top = bottom - hgt
     im, d = shade([(H, top - 380, 0.7)])
-    y = put(d, lr, fl, 30, 1.3, X, top, col=POWDER) + 12
+    y = put(d, lr, fl, 34, 1.3, X, top, col=POWDER) + 12
     y = put(d, hr, fh, size, 1.12, X, y) + 26
     put(d, pr, fp, TXT, 1.32, X, y)
     return finish(im, top - 90)
@@ -154,40 +154,40 @@ def lay_top(title, text, top=150, size=54):
 
 def lay_quote(quote, caption, bottom=1790, size=56):
     """the main thought of the interview: big right-aligned quote with a powder bar, thin caption"""
-    fh, fp = mont(size, BOLD), mont(28, THIN)
-    hr, pr = wrap(quote, fh, 820), wrap(caption, fp, 600)
-    hgt = lines_h(hr, size, 1.12) + 30 + lines_h(pr, 28, 1.32)
+    fh, fp = mont(size, BOLD), mont(32, THIN)
+    hr, pr = wrap(quote, fh, 820), wrap(caption, fp, 660)
+    hgt = lines_h(hr, size, 1.12) + 40 + lines_h(pr, 32, 1.32)
     top = bottom - hgt
     im, d = shade([(H, top - 400, 0.75)])
     xr = W - X
     y = put(d, hr, fh, size, 1.12, xr, top, "r")
     d.rounded_rectangle(((xr - 120) * S, (y + 16) * S, xr * S, (y + 21) * S), 3 * S, fill=POWDER + (255,))
-    put(d, pr, fp, 28, 1.32, xr, y + 40, "r", a=225)
+    put(d, pr, fp, 32, 1.32, xr, y + 40, "r", a=235)
     return finish(im, top - 95)
 
 
 def lay_two(small, big, text, bottom=1790):
     """two-level headline: thin caps line, then a big bold one; thin text — all on one left edge"""
-    fs, fb, fp = mont(40, THIN), mont(88, BOLD), mont(TXT, THIN)
+    fs, fb, fp = mont(44, THIN), mont(88, BOLD), mont(TXT, THIN)
     br, pr = wrap(big, fb, W - 2 * X), wrap(text, fp, 700)
-    hgt = 52 + lines_h(br, 88, 1.04) + 26 + lines_h(pr, TXT, 1.32)
+    hgt = 58 + lines_h(br, 88, 1.04) + 26 + lines_h(pr, TXT, 1.32)
     top = bottom - hgt
     im, d = shade([(H, top - 380, 0.72)])
     d.text((X * S, top * S), small.upper(), font=fs, fill=WHITE + (255,))
-    y = put(d, br, fb, 88, 1.04, X - 4, top + 52) + 26        # -4: the big letters' side bearing, so the edges line up
+    y = put(d, br, fb, 88, 1.04, X - 4, top + 58) + 26        # -4: the big letters' side bearing, so the edges line up
     put(d, pr, fp, TXT, 1.32, X, y)
     return finish(im, top - 90)
 
 
 def lay_cta(lead, text, button):
     """end card: darkened photo, centred call, looped arrow to the powder button"""
-    fl, fp, fb = mont(46, BOLD), mont(32, THIN), mont(32, 600)
+    fl, fp, fb = mont(46, BOLD), mont(36, THIN), mont(32, 600)
     lr, pr = wrap(lead, fl, W - 2 * X), wrap(text, fp, 820)
-    hgt = lines_h(lr, 46, 1.14) + 30 + lines_h(pr, 32, 1.34) + 190 + 84
+    hgt = lines_h(lr, 46, 1.14) + 30 + lines_h(pr, 36, 1.34) + 190 + 84
     top = (H - hgt) / 2
     im, d = canvas(); d.rectangle((0, 0, W * S, H * S), fill=(8, 12, 22, 170))
     y = put(d, lr, fl, 46, 1.14, W / 2, top, "c") + 30
-    y = put(d, pr, fp, 32, 1.34, W / 2, y, "c") + 20
+    y = put(d, pr, fp, 36, 1.34, W / 2, y, "c") + 20
     curl(d, W / 2 - 18, y, 130, 26)
     y += 168; tw = fb.getlength(button) / S; bw, bh = tw + 84, 84; x0 = (W - bw) / 2
     d.rounded_rectangle((x0 * S, y * S, (x0 + bw) * S, (y + bh) * S), bh / 2 * S, fill=POWDER + (255,))
@@ -422,7 +422,7 @@ def label(im, xy, rows, f, size, align="l"):
 FRONT_Y, SIDE_Y, FRONT_H = 250, 1070, 820     # the ДО halves of the collages: front (to the waist) over the side view
 MARKS = [  # zone x, y on the slide, label lines, direction from the zone to the label
     (330, FRONT_Y + 400, ["грудь", "опущена"], -1, 0.35),
-    (740, FRONT_Y + 240, ["мало объёма", "сверху"], 1, -0.6),
+    (740, FRONT_Y + 240, ["мало", "объёма", "сверху"], 1, -0.6),
     (690, SIDE_Y + 280, ["пустой", "верхний склон"], 1, -0.5),
     (790, SIDE_Y + 425, ["сосок смотрит вниз"], 0.1, 1),
 ]
@@ -442,27 +442,27 @@ def st4():
     im = im.convert("RGBA")
     ov, d = shade([(0, FRONT_Y + 260, 0.9), (H, H - 330, 0.8)])
     im = im.resize((W * S, H * S), Image.LANCZOS); im.alpha_composite(ov); d = ImageDraw.Draw(im)
-    fh, fl, fp, fs = mont(56, BOLD), mont(30, THIN), mont(28, THIN), mont(26, THIN)
+    fh, fl, fp, fs = mont(56, BOLD), mont(34, THIN), mont(32, THIN), mont(30, THIN)
     d.text((X * S, 92 * S), "ДО ОПЕРАЦИИ", font=fl, fill=POWDER + (255,))
     put(d, wrap("ЧТО НАС НЕ УСТРАИВАЛО", fh, W - 2 * X), fh, 56, 1.12, X, 140)
     for lab, y in (("спереди", FRONT_Y + 24), ("сбоку", SIDE_Y + 24)):
         d.text(((W - X) * S, y * S), lab, font=fs, fill=WHITE + (170,), anchor="ra")
-    f = mont(30, THIN)
+    f = mont(34, THIN)
     for zx, zy, rows, dx, dy in MARKS:          # short arrow ending just before the zone, words next to its start
         n = math.hypot(dx, dy); ux, uy = dx / n, dy / n
         a0, a1 = (zx + ux * 80, zy + uy * 80), (zx + ux * 12, zy + uy * 12)
-        tw = max(f.getlength(r) / S for r in rows); th = 30 * 1.25 * len(rows)
+        tw = max(f.getlength(r) / S for r in rows); th = 34 * 1.25 * len(rows)
         if abs(dy) > abs(dx):            # words under (over) the arrow, centred on it
             lx = min(max(a0[0] - tw / 2, X), W - X - tw)
-            label(im, (lx, a0[1] + 12 if dy > 0 else a0[1] - 12 - th), rows, f, 30, "l")
+            label(im, (lx, a0[1] + 12 if dy > 0 else a0[1] - 12 - th), rows, f, 34, "l")
         else:
             lx = a0[0] + 14 if dx > 0 else a0[0] - 14
             lx = min(lx, W - X - tw) if dx > 0 else max(lx, X + tw)
-            label(im, (lx, a0[1] - th / 2 + 2), rows, f, 30, "l" if dx > 0 else "r")
+            label(im, (lx, a0[1] - th / 2 + 2), rows, f, 34, "l" if dx > 0 else "r")
         d = ImageDraw.Draw(im)
         arrow(d, a0, a1)
     rows = wrap("Грудь опустилась и потеряла наполненность сверху. Одного импланта здесь мало — нужна была ещё и подтяжка.", fp, W - 2 * X)
-    put(d, rows, fp, 28, 1.32, X, H - 80 - lines_h(rows, 28, 1.32))
+    put(d, rows, fp, 32, 1.32, X, H - 80 - lines_h(rows, 32, 1.32))
     out = im.resize((W, H), Image.LANCZOS).convert("RGB")
     out.save(os.path.join(OUT, "04.jpg"), quality=94)
     # the same slide as a 7 s silent story clip

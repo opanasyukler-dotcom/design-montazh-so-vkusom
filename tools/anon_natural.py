@@ -17,7 +17,7 @@ from anonymize_clip import put_sticker  # noqa: E402
 
 STICKER = os.path.join(HERE, "..", "assets", "brand_sticker.png")
 KEYS = json.load(open(os.path.join(HERE, "anon_natural_keys.json")))
-NIP_D = 50          # sticker diameter at 720 px width
+NIP_D = 50          # default sticker diameter at 720 px width (per track: <name>_nipple_d)
 FPS = 30
 
 
@@ -44,7 +44,7 @@ def interp(keys, t):
     return [np.interp(t, k[:, 0], k[:, j]) for j in range(1, k.shape[1])]
 
 
-def run(src, out, head, nips=()):
+def run(src, out, head, nips=(), ds=()):
     w, h = map(int, subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height",
                                     "-of", "csv=p=0", src], capture_output=True, text=True).stdout.split()[0].split(","))
     rd = subprocess.Popen(["ffmpeg", "-v", "error", "-i", src, "-vf", f"fps={FPS}", "-f", "rawvideo", "-pix_fmt", "bgr24", "-"],
@@ -60,9 +60,9 @@ def run(src, out, head, nips=()):
         if head[0][0] - 0.1 <= t <= head[-1][0] + 0.1:
             x, y, bw, bh = interp(head, t)
             blur_head(fr, x, y, bw / 2, bh / 2)
-        for tr in nips:
+        for k, tr in enumerate(nips):
             if tr[0][0] - 0.03 <= t <= tr[-1][0] + 0.03:
-                x, y = interp(tr, t); put_sticker(fr, x, y, NIP_D * w / 720, cache, STICKER)
+                x, y = interp(tr, t); put_sticker(fr, x, y, (ds[k] if k < len(ds) else NIP_D) * w / 720, cache, STICKER)
         wr.stdin.write(fr.tobytes()); n += 1
     wr.stdin.close(); wr.wait(); rd.wait()
 
@@ -71,5 +71,5 @@ if __name__ == "__main__":
     up, out = sys.argv[1:3]; os.makedirs(out, exist_ok=True)
     only = set(sys.argv[3:]) or {"f7980", "f2022", "f2027", "f1991"}
     for name in sorted(only):
-        run(os.path.join(up, name + ".mp4"), os.path.join(out, name + "_anon.mp4"), KEYS[name], KEYS.get(name + "_nipples", ()))
+        run(os.path.join(up, name + ".mp4"), os.path.join(out, name + "_anon.mp4"), KEYS[name], KEYS.get(name + "_nipples", ()), KEYS.get(name + "_nipple_d", ()))
         print("done", name, flush=True)
