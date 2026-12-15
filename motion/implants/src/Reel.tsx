@@ -122,7 +122,7 @@ export const Reel: React.FC = () => {
       <AbsoluteFill style={{background: `radial-gradient(120% 70% at 50% 35%, ${NAVY2} 0%, ${NAVY} 70%)`}} />
 
       {/* the surgeon: the hook, «естественный вид», the closing */}
-      {(vis('hook') || vis('surg2') || vis('surg3') || vis('final') || vis('end')) && <>
+      {(vis('hook') || vis('surg2') || vis('surg3') || t >= S.final - 0.05) && <>
         <Layer t={t} a={-1} b={S.task}><Surgeon t={t} /></Layer>
         {L('surg2', <Surgeon t={t} />)}
         {L('surg3', <Surgeon t={t} />)}

@@ -129,7 +129,7 @@ const Torso: React.FC<{d: TorsoData; full: number; x?: number; line?: number; im
         <meshPhysicalMaterial {...skin} transparent opacity={1 - 0.78 * x} depthWrite={x < 0.5} />
       </mesh>
       {x > 0.01 && <mesh geometry={d.geo} morphTargetInfluences={[full]} scale={1.002} renderOrder={3}><meshPhysicalMaterial {...xray} opacity={0.42 * x} /></mesh>}
-      {implant && imp > 0 && <group position={[nip[0], nip[1] + (implant === 'round' ? 0.12 : 0.02), lerp(nip[2] + 1.2, 0.42, imp)]} scale={[0.6, 0.6, 0.75]} renderOrder={1}>
+      {implant && imp > 0 && <group position={[nip[0], nip[1] + (implant === 'round' ? 0.12 : 0.02), 0.42]} scale={[0.6 * lerp(0.3, 1, imp), 0.6 * lerp(0.3, 1, imp), 0.75 * lerp(0.3, 1, imp)]} renderOrder={1}>
         <mesh geometry={implant === 'anat' ? GEO_ANAT : GEO_ROUND}><meshPhysicalMaterial {...gelSolid} emissiveIntensity={0.6} transparent opacity={clamp(imp * 2)} /></mesh>
       </group>}
     </group>

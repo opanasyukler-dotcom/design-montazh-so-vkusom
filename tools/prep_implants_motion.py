@@ -39,9 +39,9 @@ def src_t(x):
     s = PARTS[0][0] - PARTS[0][2]
     for a, b, t0 in PARTS:
         if x >= t0: s = a - t0
-    return x + s
+    return min(x + s, 106.2)                                 # the take's very last frames decode black: hold before them
 
-FIX = {"пушапи": "пуш-ап", "push": "пуш", "все": "всё", }
+FIX = {"пушапи": "пуш-ап", "push": "пуш", "все": "всё", "подставляете.": "представляете."}
 raw = json.load(open(WORDS_JSON, encoding="utf-8"))
 WORDS = []
 for a, b, t0 in PARTS:
