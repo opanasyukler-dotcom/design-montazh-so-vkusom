@@ -1,7 +1,7 @@
 """5 live stories 9:16 «после вторых родов»: breast augmentation with implants + lipofilling of the buttocks, 4.5 months.
 
 1 — straight from the operating room: IMG_6395 (buttocks) + IMG_6382 (marked breast, stickered) (silent): «СПОРТОМ ЭТИ ЯМКИ УБРАТЬ НЕ ПОЛУЧАЛОСЬ…»;
-2 — НАШЕ ДО: IMG_6358 (lifting the breast) + IMG_6359 (back), the patient's voice from the interview IMG_1616;
+2 — НАШЕ ДО: IMG_6358 (lifting the breast) + IMG_6359 (back) + ДО photos side / three-quarter, her voice about her body;
 3 — how she decided: on the operating table ДО (IMG_6382, 3 s) -> ПОСЛЕ (IMG_6418), then the interview; her voice throughout;
 4 — the result: three ДО/ПОСЛЕ collages (front, three-quarter, back) as always — ПОСЛЕ on top, ДО below, neck to knees,
     black background — sliding in, the patient's voice;
@@ -31,7 +31,7 @@ W, H, FPS, X = 1080, 1920, 30, 78
 BOLD, THIN = 700, 300
 P = lambda *a: os.path.join(SRC, *a)
 WORDS = json.load(open(os.path.join(HERE, "stories_two_births_words.json")))
-FIX = {"еще": "ещё", "объемчика": "объёмчика", "яменьки": "ямочки", "прием": "приём", "все": "всё"}
+FIX = {"попадом": "попой", "этим": "этой", "еще": "ещё", "объемчика": "объёмчика", "яменьки": "ямочки", "прием": "приём", "все": "всё"}
 
 # ------------------------------------------------------------------ text
 GLUE = {"не", "ни", "и", "а", "но", "в", "во", "с", "со", "к", "ко", "о", "об", "у", "на", "по", "за", "от", "до", "из", "без",
@@ -484,14 +484,26 @@ def st1():
 
 def st2():
     # «После вторых родов, конечно, качество тела совершенно другое стало. Грудь немножечко потеряла форму. И всегда меня
-    #  беспокоила попа. У меня были такие ямочки глубокие.»
-    a, b = 14.45, 29.45
-    segs = tighten(V16, a, b, thr_db=-45, mind=0.25, keep=0.18)
-    pieces, d = voice(segs, 0.3); total = d + 0.5
+    #  беспокоила попа. У меня были такие ямочки глубокие.» … «Очень хотела видеться в зеркале вот такую, какую я раньше
+    #  видела, с красивой грудью. А вот с этой проблемой с попой — это вообще мечта была.» … «И не спорт, ничего не помогло.»
+    parts = [(14.45, 29.45), (143.70, 152.92), (157.12, 158.95)]       # every cut inside a pause
+    segs = []
+    for a_, b_ in parts: segs += tighten(V16, a_, b_, thr_db=-45, mind=0.25, keep=0.18)
+    at = 0.3
+    pieces, d = voice(segs, at); total = d + 0.6
+    subs = []
+    for a_, b_ in parts:
+        sg = [x for x in segs if a_ - 0.01 <= x[0] < b_]
+        off = at + sum(s1 - s0 for s0, s1 in segs if s0 < sg[0][0])
+        subs += retime(words(KI, a_, b_, a_, first_cap=True), sg, off)
     ov = lay_tag("НАШЕ ДО", "ПОСЛЕ ВТОРЫХ РОДОВ ТЕЛО ИЗМЕНИЛОСЬ")
-    front = min(9.0, total * 0.62)
-    gen = xfade(frames_video(V58, 0.0, front), frames_video(V59, 1.5, total - front + 10 / FPS))
-    render(2, [gen], audio(2, pieces, total, fo=0.3), [(0, END, ov)], sub(a, b, segs, 0.3))
+    front, back = 9.0, 7.0
+    rest = total - front - back + 2 * 10 / FPS
+    side = full_after("IMG_6339", 120, 1180, 2100)               # ДО photos, the body from the neck
+    quarter = full_after("IMG_6332", 230, 1100, 2100)
+    gen = xfade(xfade(xfade(frames_video(V58, 0.0, front), frames_video(V59, 1.5, back)),
+                      stills_zoom(side, rest / 2 + 5 / FPS)), stills_zoom(quarter, rest / 2 + 5 / FPS))
+    render(2, [gen], audio(2, pieces, total, fo=0.12), [(0, END, ov)], subs)
 
 
 def st3():
@@ -519,7 +531,7 @@ HALF, NECK_Y, KNEE_Y = 960, 25, 935
 NECK = {"IMG_6325": (983, 242), "IMG_1590": (795, 205), "IMG_6332": (907, 230), "IMG_1593": (769, 590),
         "IMG_6344": (1134, 340), "IMG_1599": (769, 256)}
 KNEE = {"IMG_6325": 3165, "IMG_1590": 1890, "IMG_6332": 3250, "IMG_1593": 2140, "IMG_6344": 3375, "IMG_1599": 2000}
-SPOTS = {"IMG_6325": [(1637, 472, 62)], "IMG_1590": [(1068, 266, 40)], "IMG_6344": [(1462, 693, 225)], "IMG_1599": [(978, 340, 112)]}
+SPOTS = {"IMG_6339": [(700, 390, 120)], "IMG_6332": [(1595, 505, 60)], "IMG_6325": [(1637, 472, 62)], "IMG_1590": [(1068, 266, 40)], "IMG_6344": [(1462, 693, 225)], "IMG_1599": [(978, 340, 112)]}
 _seg = None
 
 
