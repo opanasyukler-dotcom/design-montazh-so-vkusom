@@ -511,14 +511,12 @@ def st3():
     #  …и через неделю я уже пришла на операцию.»
     a, b = 36.55, 66.72
     segs = tighten(V16, a, b, thr_db=-45, mind=0.25, keep=0.18)
-    at = 1.2
+    at = 0.5
     pieces, d = voice(segs, at); total = d + 0.4
     ov = lay_stack("год думала.", "А ПОТОМ ЗАПИСАЛАСЬ НА ОПЕРАЦИЮ ЗА НЕДЕЛЮ")
     base, _, _ = seq(V16, [(segs[0][0] - at, segs[0][0])] + segs + [(segs[-1][1], segs[-1][1] + 0.4)])
-    # on the operating table: ДО (the marked breast, 3 s), then a cross-fade to ПОСЛЕ (the breast with implants); then the interview
-    ins = [(0, 3.3, frames_video(V82, 0.2, 3.3)), (3.0, 6.6, frames_video(V18, 0.5, 3.6))]
-    tags = [(0, 3.15, tag_png("ДО")), (3.15, 6.45, tag_png("ПОСЛЕ"))]
-    render(3, [compose(base, ins)], audio(3, pieces, total, fo=0.3), [(0, END, ov)] + tags, sub(a, b, segs, at))
+    # only the interview (no operating-table footage)
+    render(3, [base], audio(3, pieces, total, fo=0.3), [(0, END, ov)], sub(a, b, segs, at))
 
 
 def tag_png(txt):
