@@ -6,7 +6,7 @@ import {Pill, Words} from './ui';
 import {Anat3D, Carousel3D, Cut3D, Split3D, Task3D} from './scenes3d';
 
 /* ------------------------------------------------------------------ fonts */
-const Fonts: React.FC = () => {
+export const Fonts: React.FC = () => {
   const [h] = useState(() => delayRender('fonts'));
   useEffect(() => {
     const css = `@font-face{font-family:'${BEBAS}';src:url('${staticFile('fonts/bebas-neue-700-normal.woff')}') format('woff');}
