@@ -150,7 +150,7 @@ put(pop(), SCN["round"] + 0.3, 0.06)
 for j in range(3): put(click(), SCN["result"] + 0.5 + j * 1.25, 0.05)
 put(chime(1760, 1.4), SCN["you"] + 0.3, 0.03); put(chime(2349, 1.4), SCN["doc"] + 0.3, 0.03)
 put(chime(1318, 2.2), SCN["end"] + 0.2, 0.035)
-mix = vo + fx; mix /= np.abs(mix).max() * 1.05
+mix = vo.copy(); mix /= np.abs(mix).max() * 1.05          # the voice only: the client asked for no sound effects (the accents above are not mixed in)
 rawf = os.path.join(PUB, "..", "imp_mix_raw.wav")
 with wave.open(rawf, "w") as o:
     o.setnchannels(1); o.setsampwidth(2); o.setframerate(SR); o.writeframes((mix * 32767).astype(np.int16).tobytes())
