@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import {AbsoluteFill, Audio, Img, OffthreadVideo, Sequence, continueRender, delayRender, staticFile, useCurrentFrame} from 'remotion';
 import {BEBAS, CHUNKS, DUR, FPS, K, MONT, NAVY, NAVY2, PINK, S, STRONG, WHITE, bare, clamp, eo, io, lerp, spr, win} from './lib';
 import {Pill, Words} from './ui';
-import {Anat3D, Carousel3D, Cut3D, Split3D, Task3D} from './scenes3d';
+import {Anat3D, Carousel3D, Cut3D, Split3D, Task3D, TorsoData, buildTorso} from './scenes3d';
 
 /* ------------------------------------------------------------------ fonts */
 export const Fonts: React.FC = () => {
@@ -26,6 +26,13 @@ const useTexs = (srcs: string[]) => {
       t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; res(t); }, undefined, () => res(null))))).then((ts) => { set(ts); continueRender(h); });
   }, []);
   return tex;
+};
+
+const useTorso = () => {
+  const [d, set] = useState<TorsoData | null>(null);
+  const [h] = useState(() => delayRender('torso'));
+  useEffect(() => { fetch(staticFile('torso.json')).then((r) => r.json()).then((j) => { set(buildTorso(j)); continueRender(h); }); }, []);
+  return d;
 };
 
 /* ------------------------------------------------------------------ the layers */
@@ -105,7 +112,7 @@ const Captions: React.FC<{t: number}> = ({t}) => {
 /* ------------------------------------------------------------------ the reel */
 export const Reel: React.FC = () => {
   const f = useCurrentFrame(); const t = f / FPS;
-  const tex = useTexs(['col_1.jpg', 'col_2.jpg', 'col_3.jpg']);
+  const tex = useTexs(['col_1.jpg', 'col_2.jpg', 'col_3.jpg']); const torso = useTorso();
   const L = (name: string, node: React.ReactNode, fi?: number) => <Layer t={t} a={S[name]} b={end(name)} fi={fi}>{node}</Layer>;
   const vis = (name: string) => t >= S[name] - 0.05 && t < end(name) + 0.35;
   return (
@@ -125,10 +132,10 @@ export const Reel: React.FC = () => {
       {L('anatv', <Clip src="anat.mp4" a={S.anatv} rate={1} />)}
       {L('round', <Clip src="round.mp4" a={S.round} rate={1} />)}
       {/* 3D */}
-      {vis('task') && L('task', <Task3D t={t} />)}
+      {vis('task') && L('task', <Task3D t={t} d={torso} />)}
       {vis('anat3d') && L('anat3d', <Anat3D t={t} />)}
-      {vis('anatx') && L('anatx', <Cut3D t={t} a={S.anatx} kind="anat" />)}
-      {vis('roundx') && L('roundx', <Cut3D t={t} a={S.roundx} kind="round" />)}
+      {vis('anatx') && L('anatx', <Cut3D t={t} a={S.anatx} kind="anat" d={torso} />)}
+      {vis('roundx') && L('roundx', <Cut3D t={t} a={S.roundx} kind="round" d={torso} />)}
       {vis('result') && L('result', <Carousel3D t={t} tex={tex} />)}
       {(vis('you') || vis('doc')) && <Layer t={t} a={S.you} b={S.final}><Split3D t={t} /></Layer>}
 

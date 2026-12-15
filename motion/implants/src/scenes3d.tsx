@@ -97,16 +97,55 @@ const Full: React.FC<{children: React.ReactNode; cam?: [number, number, number];
 );
 
 /** «Пациент ставит задачу»: the profile; a full upper pole, then a smooth contour */
-export const Task3D: React.FC<{t: number}> = ({t}) => {
+/* ------------------------------------------------------------------ the realistic torso (MakeHuman base mesh, CC0; tools/torso_mh.py) */
+export type TorsoData = {geo: THREE.BufferGeometry; info: Record<'smooth' | 'full', {nip: number[]; prof: number[][]}>};
+export const buildTorso = (d: any): TorsoData => {
+  const g = new THREE.BufferGeometry();
+  const base = new Float32Array(d.pos.smooth), full = new Float32Array(d.pos.full);
+  const delta = new Float32Array(full.length); for (let i = 0; i < full.length; i++) delta[i] = full[i] - base[i];
+  g.setAttribute('position', new THREE.BufferAttribute(base, 3)); g.setIndex(d.index);
+  g.morphAttributes.position = [new THREE.BufferAttribute(delta, 3)]; g.morphTargetsRelative = true;
+  g.computeVertexNormals();
+  // normals of the full state, so the morph shades right
+  const g2 = new THREE.BufferGeometry(); g2.setAttribute('position', new THREE.BufferAttribute(full, 3)); g2.setIndex(d.index); g2.computeVertexNormals();
+  const n0 = g.attributes.normal.array as Float32Array, n1 = g2.attributes.normal.array as Float32Array, dn = new Float32Array(n0.length);
+  for (let i = 0; i < n0.length; i++) dn[i] = n1[i] - n0[i];
+  g.morphAttributes.normal = [new THREE.BufferAttribute(dn, 3)];
+  return {geo: g, info: d.info};
+};
+const skin = {color: '#e9bba6', roughness: 0.52, metalness: 0, sheen: 0.7, sheenRoughness: 0.5, sheenColor: '#ffd8c8', clearcoat: 0.15, clearcoatRoughness: 0.5, envMapIntensity: 0.9};
+const xray = {color: '#9fc3ff', roughness: 0.3, metalness: 0, emissive: '#2c5aa8', emissiveIntensity: 0.55, clearcoat: 0.6, envMapIntensity: 1.2, transparent: true, depthWrite: false};
+/** the torso: full = 0 smooth upper pole, 1 full; x = 0 skin, 1 «X-ray» (bluish see-through, the implant glowing inside) */
+const Torso: React.FC<{d: TorsoData; full: number; x?: number; line?: number; implant?: 'anat' | 'round'; imp?: number}> = ({d, full, x = 0, line = 0, implant, imp = 0}) => {
+  const L = (a: number[], b: number[]) => a.map((v, i) => lerp(v, b[i], full));
+  const nip = L(d.info.smooth.nip, d.info.full.nip);
+  const n = Math.min(d.info.smooth.prof.length, d.info.full.prof.length);
+  const prof = Array.from({length: n}, (_, i) => L(d.info.smooth.prof[i], d.info.full.prof[i]))
+    .filter((p) => p[1] >= nip[1] - 0.02 && p[1] <= nip[1] + 1.35).map((p) => [p[0], p[1], p[2] + 0.025] as [number, number, number]);
+  const kq = Math.round(line * 40) / 40;
+  return (
+    <group>
+      <mesh geometry={d.geo} morphTargetInfluences={[full]} renderOrder={2}>
+        <meshPhysicalMaterial {...skin} transparent opacity={1 - 0.78 * x} depthWrite={x < 0.5} />
+      </mesh>
+      {x > 0.01 && <mesh geometry={d.geo} morphTargetInfluences={[full]} scale={1.002} renderOrder={3}><meshPhysicalMaterial {...xray} opacity={0.42 * x} /></mesh>}
+      {implant && imp > 0 && <group position={[nip[0], nip[1] + (implant === 'round' ? 0.12 : 0.02), lerp(nip[2] + 1.2, 0.42, imp)]} scale={[0.6, 0.6, 0.75]} renderOrder={1}>
+        <mesh geometry={implant === 'anat' ? GEO_ANAT : GEO_ROUND}><meshPhysicalMaterial {...gelSolid} emissiveIntensity={0.6} transparent opacity={clamp(imp * 2)} /></mesh>
+      </group>}
+    </group>
+  );
+};
+
+/** «Пациент ставит задачу»: the torso turning to profile; the upper pole fills, then becomes a smooth slope */
+export const Task3D: React.FC<{t: number; d: TorsoData | null}> = ({t, d}) => {
+  if (!d) return null;
   const a = S.task, sIn = spr(t, a, 14, 1, 90);
-  const upper = 0.5 + 0.5 * io(t, K.verh - 0.1, 0.9) - io(t, K.nat - 0.35, 1.0);
-  const line = io(t, K.verh, 0.7);
+  const full = 0.5 + 0.5 * io(t, K.verh - 0.1, 0.9) - io(t, K.nat - 0.35, 1.0);
   return (
     <Full cam={[0, 0, 9]}>
-      <group position={[-0.35, 0.02, 0]} rotation={[0.05, lerp(-1.4, -0.3, sIn) + 0.07 * Math.sin(t * 0.6), 0]} scale={lerp(0.35, 0.56, sIn)}>
-        <Bust upper={clamp(upper)} line={line} />
+      <group position={[-0.75, -0.15, 0]} rotation={[0.04, lerp(0.2, 1.22, sIn) + 0.05 * Math.sin(t * 0.6), 0]} scale={lerp(0.5, 0.62, sIn)}>
+        <Torso d={d} full={clamp(full)} line={io(t, K.verh, 0.7)} />
       </group>
-      <Floor y={-1.45} o={0.3} />
     </Full>
   );
 };
@@ -125,15 +164,16 @@ export const Anat3D: React.FC<{t: number}> = ({t}) => {
 };
 
 /** the cut: the anatomical implant in a smooth, natural profile; or the round one with a fuller upper pole */
-export const Cut3D: React.FC<{t: number; a: number; kind: 'anat' | 'round'}> = ({t, a, kind}) => {
-  const sIn = spr(t, a, 14, 1, 90), imp = io(t, a + 0.45, 0.8), line = io(t, a + 1.1, 0.7);
-  const upper = kind === 'anat' ? 0 : lerp(0.35, 0.95, io(t, a + 0.5, 0.9));
+/** the cut: the torso turns to X-ray, the anatomical implant (a smooth slope) or the round one (a fuller upper pole) inside */
+export const Cut3D: React.FC<{t: number; a: number; kind: 'anat' | 'round'; d: TorsoData | null}> = ({t, a, kind, d}) => {
+  if (!d) return null;
+  const sIn = spr(t, a, 14, 1, 90), x = io(t, a + 0.3, 0.6), imp = io(t, a + 0.55, 0.8);
+  const full = kind === 'anat' ? 0.1 : lerp(0.4, 1, io(t, a + 0.7, 0.9));
   return (
     <Full cam={[0, 0, 9]}>
-      <group position={[-0.35, 0.02, 0]} rotation={[0.04, lerp(-1.3, -0.28, sIn) + 0.06 * Math.sin(t * 0.7), 0]} scale={lerp(0.35, 0.56, sIn)}>
-        <Bust upper={upper} line={line} implant={kind} imp={imp} />
+      <group position={[-0.75, -0.15, 0]} rotation={[0.04, lerp(0.6, 1.3, sIn) + 0.04 * Math.sin(t * 0.7), 0]} scale={lerp(0.5, 0.62, sIn)}>
+        <Torso d={d} full={full} x={x} line={io(t, a + 1.2, 0.7)} implant={kind} imp={imp} />
       </group>
-      <Floor y={-1.45} o={0.3} />
     </Full>
   );
 };

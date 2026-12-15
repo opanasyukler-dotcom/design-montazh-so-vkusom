@@ -10,3 +10,8 @@
 
 3D: the implants (a lathe dome; the anatomical one deformed into a teardrop), the torso in profile whose upper pole
 morphs from full to smooth, the cut with the implant inside, the result collages on a turning ring, the ВЫ / ХИРУРГ tiles.
+
+The torso: `python3 tools/torso_mh.py <makehuman base.obj> <makehuman/data/targets> public/torso.json` (MakeHuman base mesh and
+targets, CC0, from github.com/makehumancommunity/makehuman): a young female body, the head and arms removed, the openings
+capped, the nipples smoothed away; two breast states (smooth / full upper pole) as a morph target. In the cut scenes it turns
+to «X-ray» (bluish see-through) with the implant inside.

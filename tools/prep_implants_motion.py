@@ -26,8 +26,8 @@ def run(*a): subprocess.run(list(a), check=True)
 #  P3 «Есть особенности у анатомических имплантов. Во-первых, это формообразующий имплант.»
 #  P4 «Если пациентка опять же хочет более естественный вид внешний, ... тогда тоже выбираем анатомический имплант.»
 #  P5 «Круглые же импланты, они помягче.»   P6 «Это тоже будет достаточно естественно, но всё-таки пуш-ап эффект будет немножко побольше.»
-#  P7 «Поэтому ваша задача – прийти на консультацию и рассказать, ... а задача уже моя –»   P8 «выбрать уже, какой имплант ставить ... в вашем воображении.»
-SPANS = [(7.38, 16.24), (21.12, 24.52), (39.32, 46.96), (72.04, 74.08), (85.56, 89.34), (90.50, 96.50), (98.12, 104.76)]
+#  P7 «Поэтому ваша задача – прийти на консультацию и рассказать, ... а задача уже моя –»   P8 «выбрать уже, какой имплант ставить ... в вашем воображении, который вы подставляете.»
+SPANS = [(7.38, 16.24), (21.12, 24.52), (39.32, 46.96), (72.04, 74.08), (85.56, 89.34), (90.50, 96.50), (98.12, 106.02)]
 GAPS = [0.20, 0.32, 0.30, 0.34, 0.30, 2.4, 0.16]          # silence before each part; 2.4 s before P7: the result collages
 PARTS, t = [], 0.0
 for (a, b), g in zip(SPANS, GAPS):
@@ -41,7 +41,7 @@ def src_t(x):
         if x >= t0: s = a - t0
     return x + s
 
-FIX = {"пушапи": "пуш-ап", "push": "пуш", "все": "всё", "воображении,": "воображении."}
+FIX = {"пушапи": "пуш-ап", "push": "пуш", "все": "всё", }
 raw = json.load(open(WORDS_JSON, encoding="utf-8"))
 WORDS = []
 for a, b, t0 in PARTS:
@@ -135,7 +135,8 @@ s48 = os.path.join(PUB, "..", "take48.wav")
 if not os.path.exists(s48): run("ffmpeg", "-v", "error", "-y", "-i", TAKE, "-ac", "1", "-ar", str(SR), s48)
 w = wave.open(s48); x = np.frombuffer(w.readframes(w.getnframes()), np.int16).astype(np.float64) / 32768
 for a, b, t0 in PARTS:
-    seg = x[int(a * SR):int(b * SR)].copy(); f = int(0.03 * SR); seg[:f] *= np.linspace(0, 1, f); seg[-f:] *= np.linspace(1, 0, f)
+    seg = x[int(a * SR):int(b * SR)].copy(); f = int(0.03 * SR); g = int((0.15 if b == SPANS[-1][1] else 0.03) * SR)
+    seg[:f] *= np.linspace(0, 1, f); seg[-g:] *= np.linspace(1, 0, g)          # the last word dies away
     i = int(t0 * SR); vo[i:i + len(seg)] += seg[:n - i]
 vo /= np.abs(vo).max()
 def put(s, tt, g):
