@@ -222,7 +222,8 @@ def audio(n, pieces, total, fo=0.03, fi=0.02):
     ins, fl = [], []
     for i, (v, a, d, at) in enumerate(pieces):
         ins += ["-ss", f"{a}", "-t", f"{d}", "-i", v]
-        fl.append(f"[{i}:a]asetpts=PTS-STARTPTS,afade=in:d={fi},afade=out:st={max(0, d - fo)}:d={fo},adelay={int(at * 1000)}:all=1[a{i}]")
+        fo_ = min(fo if i == len(pieces) - 1 else 0.03, d / 2)        # the long fade-out only at the very end
+        fl.append(f"[{i}:a]asetpts=PTS-STARTPTS,afade=in:d={fi},afade=out:st={max(0, d - fo_)}:d={fo_},adelay={int(at * 1000)}:all=1[a{i}]")
     mix = "".join(f"[a{i}]" for i in range(len(pieces))) + \
         f"amix=inputs={len(pieces)}:normalize=0,loudnorm=I=-15:TP=-1.5,apad,atrim=0:{total}[a]"
     out = os.path.join(TMP, f"a{n}.m4a")
@@ -501,9 +502,9 @@ def st3():
 
 # ---- ДО/ПОСЛЕ collages as always: ПОСЛЕ on top, ДО below, 960 px each, neck at the top, knees at the bottom, black background
 HALF, NECK_Y, KNEE_Y = 960, 25, 935
-NECK = {"IMG_6325": (983, 242), "IMG_1590": (795, 205), "IMG_6332": (907, 242), "IMG_1593": (769, 590),
+NECK = {"IMG_6325": (983, 242), "IMG_1590": (795, 205), "IMG_6332": (907, 230), "IMG_1593": (769, 590),
         "IMG_6344": (1134, 340), "IMG_1599": (769, 256)}
-KNEE = {"IMG_6325": 3100, "IMG_1590": 1846, "IMG_6332": 3100, "IMG_1593": 2051, "IMG_6344": 3363, "IMG_1599": 1949}
+KNEE = {"IMG_6325": 3165, "IMG_1590": 1890, "IMG_6332": 3250, "IMG_1593": 2140, "IMG_6344": 3375, "IMG_1599": 2000}
 SPOTS = {"IMG_6325": [(1637, 472, 62)], "IMG_1590": [(1068, 266, 40)], "IMG_6344": [(1462, 693, 225)], "IMG_1599": [(978, 340, 112)]}
 _seg = None
 
@@ -548,7 +549,7 @@ def label(d, x, y, txt):
 def collage_layers():
     """labels ДО / ПОСЛЕ, the headline and the text on the seam, the small note at the bottom"""
     im, d = canvas()
-    label(d, X, 40, "ПОСЛЕ"); label(d, X, HALF + 40, "ДО")
+    label(d, X, 40, "ПОСЛЕ")
     fh, fp = mont(52, BOLD), mont(TXT, THIN); tw = W - 2 * 100
     hr = wrap("4,5 МЕСЯЦА ПОСЛЕ ОПЕРАЦИИ", fh, tw)
     pr = wrap("Выполнили увеличение груди имплантами и липофилинг ягодиц собственной жировой тканью.", fp, tw)
@@ -559,6 +560,7 @@ def collage_layers():
     im.alpha_composite(Image.fromarray(v, "RGBA").resize((W * S, H * S))); d = ImageDraw.Draw(im)
     y = put(d, hr, fh, 52, 1.12, W / 2, HALF - hgt / 2, "c") + 16
     put(d, pr, fp, TXT, 1.3, W / 2, y, "c")
+    label(d, X, HALF + hgt / 2 + 46, "ДО")                  # under the seam text, on the ДО half
     fs = mont(26, THIN)
     d.text((W / 2 * S, 1872 * S), "Результат ещё может меняться по мере восстановления.", font=fs, fill=WHITE + (215,), anchor="mm")
     return finish(im, 1745)
