@@ -2,7 +2,7 @@
 
 1 — straight from the operating room: IMG_6395 (buttocks) + IMG_6382 (marked breast, stickered) (silent): «СПОРТОМ ЭТИ ЯМКИ УБРАТЬ НЕ ПОЛУЧАЛОСЬ…»;
 2 — НАШЕ ДО: IMG_6358 (lifting the breast) + IMG_6359 (back), the patient's voice from the interview IMG_1616;
-3 — how she decided: voice-over from the interview, picture alternates the operating room (IMG_6418) and the interview;
+3 — how she decided: on the operating table ДО (IMG_6382, 3 s) -> ПОСЛЕ (IMG_6418), then the interview; her voice throughout;
 4 — the result: three ДО/ПОСЛЕ collages (front, three-quarter, back) as always — ПОСЛЕ on top, ДО below, neck to knees,
     black background — sliding in, the patient's voice;
 5 — what she feared most: interview alternating with ПОСЛЕ photos, consultation call and a button.
@@ -78,7 +78,7 @@ def put(d, rows, f, size, lh, x, y, align="l", col=WHITE, a=255):
     for r in rows:
         tw = f.getlength(r) / S
         xx = x if align == "l" else (x - tw / 2 if align == "c" else x - tw)
-        d.text((xx * S, y * S), r, font=f, fill=col + (a,)); y += size * lh
+        d.text((xx * S, y * S), r, font=f, fill=col + (a,) if isinstance(col, tuple) else col); y += size * lh
     return y
 
 
@@ -104,7 +104,7 @@ def lay_bubble(quote, small, y=210):
     rows = wrap(quote, fb, 760); bw = max(fb.getlength(r) / S for r in rows) + 92; bh = lines_h(rows, 44, 1.2) + 66
     pr = wrap(small, fp, 640); ph = lines_h(pr, TXT, 1.32)
     bot = 1640                                            # above the Instagram reply bar
-    im, d = shade([(0, 520, 0.35), (H, bot - ph - 380, 0.8)])
+    im, d = shade([(0, 520, 0.35)] + ([(H, bot - ph - 380, 0.8)] if small else []))
     x0 = X - 10
     d.rounded_rectangle((x0 * S, y * S, (x0 + bw) * S, (y + bh) * S), 46 * S, fill=WHITE + (242,))
     d.polygon([((x0 + 40) * S, (y + bh - 2) * S), ((x0 + 18) * S, (y + bh + 34) * S), ((x0 + 92) * S, (y + bh - 2) * S)], fill=WHITE + (242,))
@@ -415,6 +415,14 @@ def lay_stack(small, big, bottom=1780, size=56):
     return finish(im, top - 100)
 
 
+def lay_note(text, bot=1640):
+    """thin note bottom-left over a light bottom shade (same place as lay_bubble's note)"""
+    fp = mont(TXT, THIN); pr = wrap(text, fp, 640); ph = lines_h(pr, TXT, 1.32)
+    im, d = shade([(H, bot - ph - 380, 0.8)])
+    put(d, pr, fp, TXT, 1.32, X, bot - ph)
+    return finish(im, bot - ph - 150)
+
+
 def cta_overlay(text, button, bottom=1700):
     """bottom-left call + powder button over a bottom shade (no full-screen veil)"""
     fp, fb = mont(TXT, THIN), mont(32, 600)
@@ -495,9 +503,15 @@ def st3():
     pieces, d = voice(segs, at); total = d + 0.4
     ov = lay_stack("год думала.", "А ПОТОМ ЗАПИСАЛАСЬ НА ОПЕРАЦИЮ ЗА НЕДЕЛЮ")
     base, _, _ = seq(V16, [(segs[0][0] - at, segs[0][0])] + segs + [(segs[-1][1], segs[-1][1] + 0.4)])
-    ins = [(0, 3.4, frames_video(V18, 0.5, 3.6)),                  # operating-room cut-in at the start
-           (11.0, 15.4, frames_video(V18, 5.6, 4.6))]               # and once more in the middle
-    render(3, [compose(base, ins)], audio(3, pieces, total, fo=0.3), [(0, END, ov)], sub(a, b, segs, at))
+    # on the operating table: ДО (the marked breast, 3 s), then a cross-fade to ПОСЛЕ (the breast with implants); then the interview
+    ins = [(0, 3.3, frames_video(V82, 0.2, 3.3)), (3.0, 6.6, frames_video(V18, 0.5, 3.6))]
+    tags = [(0, 3.15, tag_png("ДО")), (3.15, 6.45, tag_png("ПОСЛЕ"))]
+    render(3, [compose(base, ins)], audio(3, pieces, total, fo=0.3), [(0, END, ov)] + tags, sub(a, b, segs, at))
+
+
+def tag_png(txt):
+    """a powder ДО / ПОСЛЕ pill, top-left"""
+    im, d = canvas(); label(d, X, 140, txt); return im.resize((W, H), Image.LANCZOS)
 
 
 # ---- ДО/ПОСЛЕ collages as always: ПОСЛЕ on top, ДО below, 960 px each, neck at the top, knees at the bottom, black background
@@ -554,10 +568,11 @@ def collage_layers():
     hr = wrap("4,5 МЕСЯЦА ПОСЛЕ ОПЕРАЦИИ", fh, tw)
     pr = wrap("Выполнили увеличение груди имплантами и липофилинг ягодиц собственной жировой тканью.", fp, tw)
     hgt = lines_h(hr, 52, 1.12) + 16 + lines_h(pr, TXT, 1.3)
-    ys = np.arange(H, dtype=np.float32)
-    a = np.clip(1 - (np.abs(ys - HALF) - hgt / 2 - 30) / 120, 0, 1) ** 1.3 * 0.72      # soft dark band on the seam
-    v = np.zeros((H, W, 4), np.uint8); v[..., 3] = (a * 255)[:, None]
-    im.alpha_composite(Image.fromarray(v, "RGBA").resize((W * S, H * S))); d = ImageDraw.Draw(im)
+    gl = Image.new("L", (W * S, H * S), 0); dg = ImageDraw.Draw(gl)        # soft shadow under the letters only, no band
+    y = put(dg, hr, fh, 52, 1.12, W / 2, HALF - hgt / 2, "c", col=255) + 16
+    put(dg, pr, fp, TXT, 1.3, W / 2, y, "c", col=255)
+    gl = gl.filter(ImageFilter.GaussianBlur(14 * S)).point(lambda v: min(255, int(v * 1.6)))
+    dark = Image.new("RGBA", gl.size, (0, 0, 0, 0)); dark.putalpha(gl); im.alpha_composite(dark); d = ImageDraw.Draw(im)
     y = put(d, hr, fh, 52, 1.12, W / 2, HALF - hgt / 2, "c") + 16
     put(d, pr, fp, TXT, 1.3, W / 2, y, "c")
     label(d, X, HALF + hgt / 2 + 46, "ДО")                  # under the seam text, on the ДО half
@@ -597,12 +612,12 @@ def collage_frames(each, xf=0.4):
 def st4():
     # «Мне очень нравится сейчас грудь, как я хотела.» … «мне вот как раз хотелось сверху объёмчика, он как раз присутствует.
     #  Муж тоже всё смотрит, не нарадуется.»
-    parts = [(111.10, 115.30), (123.85, 126.12), (126.32, 130.55)]       # «этот,» between the 2nd and 3rd part left out
+    parts = [(111.10, 115.12), (123.85, 130.95)]           # whole phrases, cut in the pauses after «хотела» and «нарадуется»
     segs = []
     for a_, b_ in parts: segs += tighten(V16, a_, b_, thr_db=-45, mind=0.25, keep=0.18)
     at = 0.6
     pieces, d = voice(segs, at)
-    each = 4.6; total = 3 * each - 2 * 0.4
+    each = max(4.6, (d + 1.2 + 0.8) / 3); total = 3 * each - 2 * 0.4
     subs = []
     for a_, b_ in parts:
         sg = [s for s in segs if a_ - 0.01 <= s[0] < b_]
@@ -631,8 +646,8 @@ def st5():
     at = 0.4
     pieces, d = voice(segs, at)
     end = 6.5; total = d + end
-    ov = lay_bubble("А ЗНАЕТЕ, ЧЕГО ОНА БОЯЛАСЬ БОЛЬШЕ ВСЕГО?",
-                    "Это личный опыт моей пациентки. Реабилитация у всех проходит по-разному.")
+    ov = lay_bubble("А ЗНАЕТЕ, ЧЕГО ОНА БОЯЛАСЬ БОЛЬШЕ ВСЕГО?", "")
+    note = lay_note("Это личный опыт моей пациентки. Реабилитация у всех проходит по-разному.")
     subs = []
     for a_, b_ in parts:
         sg = [s for s in segs if a_ - 0.01 <= s[0] < b_]
@@ -648,7 +663,9 @@ def st5():
            (d + 0.2, total + 0.5, stills_zoom(p3, end + 0.5, 1.0, 1.04))]
     cta = cta_overlay("Если вы тоже давно думаете об операции, но пока не решаетесь, приходите на консультацию. "
                       "Обсудим ваши пожелания, возможности коррекции и восстановление.", "Записаться на консультацию")
-    render(5, [compose(base, ins)], audio(5, pieces, total, fo=0.3), [(0, d + 0.2, ov), (d + 0.4, END, cta)], subs)
+    # the question bubble goes before the first ПОСЛЕ photo, so it never covers the result
+    render(5, [compose(base, ins)], audio(5, pieces, total, fo=0.3),
+           [(0, d + 0.2, note), (0, t1 - 0.3, ov), (d + 0.4, END, cta)], subs)
 
 
 END = 1e9
