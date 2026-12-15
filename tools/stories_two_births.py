@@ -5,7 +5,7 @@
 3 — how she decided: on the operating table ДО (IMG_6382, 3 s) -> ПОСЛЕ (IMG_6418), then the interview; her voice throughout;
 4 — the result: three ДО/ПОСЛЕ collages (front, three-quarter, back) as always — ПОСЛЕ on top, ДО below, neck to knees,
     black background — sliding in, the patient's voice;
-5 — what she feared most: interview alternating with ПОСЛЕ photos, consultation call and a button.
+5 — what she feared most: interview alternating with ПОСЛЕ photos (body from the neck), ends on the last photo.
 Voice: only silent pauses are shortened (cuts inside the pause, on the frame grid); one-word subtitles of her real words.
 Face blurred in the interview, tattoos smoothed out (anon_births.py); collages are cut at the neck (no face).
 Words: stories_two_births_words.json (faster-whisper turbo). Montserrat bold + thin, every story its own text layout.
@@ -441,7 +441,7 @@ def stills_zoom(im, dur, z0=1.0, z1=1.05):
     n = int(round(dur * FPS)); base = Image.fromarray(im)
     for i in range(n):
         z = z0 + (z1 - z0) * i / max(1, n - 1); cw, ch = W / z, H / z
-        yield np.asarray(base.resize((W, H), Image.BILINEAR, box=((W - cw) / 2, (H - ch) / 2, (W + cw) / 2, (H + ch) / 2)))
+        yield np.asarray(base.resize((W, H), Image.BILINEAR, box=((W - cw) / 2, 0, (W + cw) / 2, ch)))
 
 
 def compose(base, inserts, xf=8):
@@ -633,7 +633,7 @@ def full_after(name, top_y, x_c, width):
         a = np.asarray(im).copy(); blur_spot(a, x, y, r); blur_spot(a, x, y, r); im = Image.fromarray(a)
     fr = np.asarray(im.resize((W, H), Image.LANCZOS, box=(x_c - width / 2, top_y, x_c + width / 2, top_y + hgt))).astype(np.float32)
     ys = np.arange(H, dtype=np.float32)[:, None, None]
-    return (fr * np.clip(ys / 90, 0, 1) ** 1.2).astype(np.uint8)                # soft black over the cut at the neck
+    return (fr * np.clip(ys / 40, 0, 1) ** 1.2).astype(np.uint8)                # a touch of black over the cut at the neck
 
 
 def st5():
@@ -645,7 +645,7 @@ def st5():
     for a_, b_ in parts: segs += tighten(V16, a_, b_, thr_db=-45, mind=0.25, keep=0.18)
     at = 0.4
     pieces, d = voice(segs, at)
-    end = 6.5; total = d + end
+    end = 3.0; total = d + end
     ov = lay_bubble("А ЗНАЕТЕ, ЧЕГО ОНА БОЯЛАСЬ БОЛЬШЕ ВСЕГО?", "")
     note = lay_note("Это личный опыт моей пациентки. Реабилитация у всех проходит по-разному.")
     subs = []
@@ -654,18 +654,16 @@ def st5():
         off = at + sum(s1 - s0 for s0, s1 in segs if s0 < sg[0][0])
         subs += retime([(s, e, w) for s, e, w in words(KI, a_, b_, a_, first_cap=True)], sg, off)
     base, _, _ = seq(V16, [(segs[0][0] - at, segs[0][0])] + segs + [(segs[-1][1], segs[-1][1] + end + 0.5)])
-    p1 = full_after("IMG_1590", 215, 795, 1180)
-    p2 = full_after("IMG_1593", 600, 790, 1180)
-    p3 = full_after("IMG_1599", 270, 769, 1150)
+    p1 = full_after("IMG_1590", 150, 795, 1180)               # top edge just under the chin: the body from the neck
+    p2 = full_after("IMG_1593", 470, 790, 1180)
+    p3 = full_after("IMG_1599", 170, 769, 1150)
     t1 = at + sum(s1 - s0 for s0, s1 in segs if s0 < parts[1][0])          # where the second thought starts
     ins = [(t1 - 0.2, t1 + 3.4, stills_zoom(p1, 3.8)),
            (t1 + 6.6, d + 0.2, stills_zoom(p2, d - t1 - 6.2)),
            (d + 0.2, total + 0.5, stills_zoom(p3, end + 0.5, 1.0, 1.04))]
-    cta = cta_overlay("Если вы тоже давно думаете об операции, но пока не решаетесь, приходите на консультацию. "
-                      "Обсудим ваши пожелания, возможности коррекции и восстановление.", "Записаться на консультацию")
     # the question bubble goes before the first ПОСЛЕ photo, so it never covers the result
     render(5, [compose(base, ins)], audio(5, pieces, total, fo=0.3),
-           [(0, d + 0.2, note), (0, t1 - 0.3, ov), (d + 0.4, END, cta)], subs)
+           [(0, END, note), (0, t1 - 0.3, ov)], subs)
 
 
 END = 1e9
