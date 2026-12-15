@@ -624,7 +624,7 @@ def collage_frames(each, xf=0.4):
 def st4():
     # «Мне очень нравится сейчас грудь, как я хотела.» … «мне вот как раз хотелось сверху объёмчика, он как раз присутствует.
     #  Муж тоже всё смотрит, не нарадуется.»
-    parts = [(111.10, 115.12), (123.85, 130.95)]           # whole phrases, cut in the pauses after «хотела» and «нарадуется»
+    parts = [(111.10, 136.25)]          # her whole answer about the result, up to «В общем, я не пожалела» (ends in the pause)
     segs = []
     for a_, b_ in parts: segs += tighten(V16, a_, b_, thr_db=-45, mind=0.25, keep=0.18)
     at = 0.6
