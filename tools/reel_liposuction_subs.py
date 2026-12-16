@@ -1,10 +1,12 @@
-"""Liposuction clip: cut pauses / «а» / «ну» / «вот», burn thin Montserrat subtitles (bottom centre).
+"""Liposuction clip: cut pauses / «а» / «ну» / «вот», blur the patient's body, soft dark gradient at the bottom,
+thin Montserrat subtitles (bottom centre, no outline).
 
 usage: python3 tools/reel_liposuction_subs.py SRC.mov OUT.mp4 [WORDS.json]
 WORDS.json = word timestamps from faster-whisper large-v3 (tools/liposuction_words.json);
 cut points were refined with a wav2vec2 CTC pass and the loudness envelope.
 """
 import json, os, subprocess, sys, tempfile
+import cv2, numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -91,7 +93,7 @@ ScaledBorderAndShadow: yes
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Sub,Montserrat Sub,66,&H00FFFFFF,&H00FFFFFF,&H64000000,&H8C000000,0,0,0,0,100,100,1,0,1,1.2,2.5,2,80,80,330,1
+Style: Sub,Montserrat Sub,66,&H00FFFFFF,&H00FFFFFF,&H64000000,&H8C000000,0,0,0,0,100,100,1,0,1,0,0,2,80,80,420,1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
@@ -99,7 +101,26 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     with open(path, "w") as f:
         f.write(hdr)
         for a, b, t in phrases():
-            f.write(f"Dialogue: 0,{ts(a)},{ts(b)},Sub,,0,0,0,,{{\\blur0.8\\fad(60,40)}}{t}\n")
+            f.write(f"Dialogue: 0,{ts(a)},{ts(b)},Sub,,0,0,0,,{{\\fad(60,40)}}{t}\n")
+
+
+def body_mask(bgr):
+    """patient's skin: warm tan, below the surgeon's face (gloves are pale and mostly stay out)"""
+    h, w = bgr.shape[:2]
+    H, S, V = cv2.split(cv2.cvtColor(bgr, cv2.COLOR_BGR2HSV))
+    m = ((H >= 3) & (H <= 22) & (S >= 70) & (V >= 60)).astype(np.uint8) * 255
+    m[:int(h * 0.42)] = 0
+    m = cv2.morphologyEx(m, cv2.MORPH_OPEN, np.ones((5, 5), np.uint8))
+    m = cv2.morphologyEx(m, cv2.MORPH_CLOSE, np.ones((25, 25), np.uint8))
+    n, lab, st, _ = cv2.connectedComponentsWithStats(m)
+    keep = np.isin(lab, [i for i in range(1, n) if st[i, 4] > h * w * 0.004]).astype(np.uint8) * 255
+    keep = cv2.dilate(keep, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (31, 31)))
+    return cv2.GaussianBlur(keep, (0, 0), 9).astype(np.float32) / 255
+
+
+W, H = 1080, 1920
+_r = np.clip((np.arange(H) - 1150) / (H - 1150), 0, 1)
+SHADE = (1 - 0.55 * _r * _r * (3 - 2 * _r))[:, None, None].astype(np.float32)   # light gradient under the text
 
 
 if __name__ == "__main__":
@@ -110,8 +131,22 @@ if __name__ == "__main__":
         fc.append(f"[0:a]atrim={a}:{b},asetpts=PTS-STARTPTS,afade=t=in:d={FADE},afade=t=out:st={b - a - FADE:.3f}:d={FADE}[a{i}]")
         parts.append(f"[v{i}][a{i}]")
     fc.append(f"{''.join(parts)}concat=n={len(KEEP)}:v=1:a=1[vc][ac]")
-    fc.append(f"[vc]scale=1080:1920:flags=lanczos,subtitles='{sub}':fontsdir='{fd}'[vo]")
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", SRC, "-filter_complex", ";".join(fc), "-map", "[vo]", "-map", "[ac]",
-                    "-c:v", "libx264", "-crf", "17", "-preset", "medium", "-pix_fmt", "yuv420p", "-r", "30",
-                    "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", OUT], check=True)
+    cut = os.path.join(tmp, "cut.mkv")                 # 1) the edit, near-lossless
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", SRC, "-filter_complex", ";".join(fc), "-map", "[vc]", "-map", "[ac]",
+                    "-c:v", "libx264", "-crf", "8", "-preset", "fast", "-r", "30", "-c:a", "pcm_s16le", cut], check=True)
+    cap = cv2.VideoCapture(cut)                        # 2) blur + gradient per frame, 3) subtitles on top
+    enc = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{W}x{H}", "-r", "30", "-i", "-",
+                            "-i", cut, "-map", "0:v", "-map", "1:a", "-vf", f"subtitles='{sub}':fontsdir='{fd}'",
+                            "-c:v", "libx264", "-crf", "17", "-preset", "medium", "-pix_fmt", "yuv420p",
+                            "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", OUT], stdin=subprocess.PIPE)
+    prev = None
+    while True:
+        ok, f = cap.read()
+        if not ok: break
+        m = body_mask(f); prev = m if prev is None else np.maximum(m, 0.6 * prev + 0.4 * m)   # no flicker, never lets skin through
+        bl = cv2.GaussianBlur(f, (0, 0), 22).astype(np.float32)
+        f = f * (1 - prev[..., None]) + bl * prev[..., None]
+        f = cv2.resize(f, (W, H), interpolation=cv2.INTER_LANCZOS4) * SHADE
+        enc.stdin.write(np.clip(f, 0, 255).astype(np.uint8).tobytes())
+    enc.stdin.close(); assert enc.wait() == 0
     print(open(sub).read().split("[Events]")[1])
