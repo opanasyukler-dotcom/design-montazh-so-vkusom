@@ -5,7 +5,7 @@ chest, never over the face) or at the top of UI scenes, UI moments (chat, a week
 strip, the choice cards, before/after wipes) and medical 3D scenes on plain navy (MakeHuman figure, CC0): the figure, then one calm camera glide to the spot, with round windows opened through skin, fat/gland
 and muscle, labels on small navy plates and arrows — the breast losing volume, the hip dips, the implant under
 the gland. Patient footage and photos untouched (own framing, nothing cut or blacked out): only the face and the tattoos blurred;
-the interview with the whole head blurred, brand stickers on nipples in the operating-room shot; ends on before/after collages (the two whole photos side by side on navy).
+the interview with the whole head blurred, brand stickers on nipples in the operating-room shot; ends on before/after collages as always: ПОСЛЕ on top, ДО below, aligned by the shoulders, any text on the seam.
 
 Prepare the media (not in git: patient material), then render:
 

@@ -58,25 +58,22 @@ const Photo: React.FC<{src: string}> = ({src}) => (
 );
 /** a collage: before on the left, after on the right, each body whole */
 export const Collage: React.FC<{t: number; a: number; v: string}> = ({t, a, v}) => {
-  // the two whole photos side by side (each 540x960, nothing cut), on navy; ДО / ПОСЛЕ above them
-  const half = (k: 'before' | 'after', x: number, at: number) => {
-    const p = eo(t, at, 0.6);
-    return <Img src={staticFile(`ph_${v}_${k}.jpg`)} style={{position: 'absolute', left: x, top: 440, width: 540, height: 960, opacity: clamp(p * 1.5), transform: `translateY(${(1 - p) * 30}px)`}} />;
-  };
+  // as always: ПОСЛЕ on top, ДО below, the two halves aligned by the shoulders (tools/prep_mirror_motion.py); any text goes on the seam
+  const pa = eo(t, a, 0.6), pb = eo(t, a + 0.3, 0.6);
   return (
-    <AbsoluteFill style={{background: `radial-gradient(120% 70% at 50% 45%, ${NAVY2} 0%, ${NAVY} 75%)`}}>
-      {half('before', 0, a)}
-      {half('after', 540, a + 0.3)}
-      <div style={{position: 'absolute', left: 539, top: 440, width: 2, height: 960, background: 'rgba(255,255,255,0.5)'}} />
-      <Tag t={t} a={a + 0.15} text="ДО" x={270} />
-      <Tag t={t} a={a + 0.45} text="ПОСЛЕ" x={810} pink />
+    <AbsoluteFill style={{background: NAVY}}>
+      <Img src={staticFile(`hb_${v}_after.jpg`)} style={{position: 'absolute', left: 0, top: 0, width: 1080, height: 960, opacity: clamp(pa * 1.5), transform: `translateY(${(1 - pa) * -40}px)`}} />
+      <Img src={staticFile(`hb_${v}_before.jpg`)} style={{position: 'absolute', left: 0, top: 960, width: 1080, height: 960, opacity: clamp(pb * 1.5), transform: `translateY(${(1 - pb) * 40}px)`}} />
+      <div style={{position: 'absolute', left: 0, top: 957, width: 1080, height: 6, background: NAVY}} />
+      <Tag t={t} a={a + 0.2} text="ПОСЛЕ" y={250} />
+      <Tag t={t} a={a + 0.5} text="ДО" y={1060} />
     </AbsoluteFill>
   );
 };
-const Tag: React.FC<{t: number; a: number; text: string; x: number; pink?: boolean}> = ({t, a, text, x, pink}) => {
+const Tag: React.FC<{t: number; a: number; text: string; y: number}> = ({t, a, text, y}) => {
   const s = spr(t, a, 12, 0.7, 180);
-  return <div style={{position: 'absolute', left: x - 200, width: 400, top: 372, textAlign: "center", fontFamily: BEBAS, fontSize: 60, color: pink ? PINK : WHITE,
-    opacity: clamp(s * 2), transform: `scale(${lerp(0.6, 1, s)})`}}>{text}</div>;
+  return <div style={{position: 'absolute', left: 72, top: y, padding: '6px 30px 2px', borderRadius: 40, background: PINK, fontFamily: BEBAS, fontSize: 60, lineHeight: 1.05, color: NAVY,
+    opacity: clamp(s * 2), transform: `scale(${lerp(0.6, 1, s)})`, transformOrigin: '0% 50%'}}>{text}</div>;
 };
 /** a short white flash on some hard cuts (CapCut «flash») */
 const Flash: React.FC<{t: number; at: number[]}> = ({t, at}) => {
@@ -87,15 +84,15 @@ const Flash: React.FC<{t: number; at: number[]}> = ({t, at}) => {
 /* ------------------------------------------------------------------ the headlines: the whole phrase, word after word (*word* = pink).
    On the body they sit low, a little below the middle (the thighs), never over the face or the chest; on the UI scenes at the top;
    in the 3D scenes in the top right corner, beside the figure. Only a barely-there soft shade under the low ones. */
-type Pos = 'low' | 'top' | 'r3d';
+type Pos = 'low' | 'top' | 'r3d' | 'mid';
 const Head: React.FC<{t: number; a: number; b: number; text: string; pos?: Pos; size?: number; sub?: string; subA?: number}> =
   ({t, a, b, text, pos = 'low', size = 76, sub, subA}) => {
   if (t < a - 0.02 || t >= b) return null;                          // gone before the next one comes: never two on top of each other
   const o = 1 - io(t, b - 0.2, 0.2), s = spr(t, a, 12, 0.8, 160);
-  const box: React.CSSProperties = pos === 'low' ? {left: 90, width: 900, bottom: 1920 - 1330} : {left: 90, width: 900, top: 262};
+  const box: React.CSSProperties = pos === 'low' ? {left: 90, width: 900, bottom: 1920 - 1330} : pos === 'mid' ? {left: 90, width: 900, top: 960, translate: '0 -50%'} : {left: 90, width: 900, top: 262};
   return (
     <div style={{position: 'absolute', ...box, opacity: o, transform: `scale(${lerp(0.92, 1, s)})`, transformOrigin: '50% 100%'}}>
-      {pos === 'low' && <div style={{position: 'absolute', left: -120, right: -120, top: -90, bottom: -90, opacity: 0.5 * eo(t, a, 0.3),
+      {(pos === 'low' || pos === 'mid') && <div style={{position: 'absolute', left: -120, right: -120, top: -90, bottom: -90, opacity: 0.5 * eo(t, a, 0.3),
         background: 'radial-gradient(50% 50% at 50% 50%, rgba(0,12,40,0.45) 0%, rgba(0,12,40,0.2) 55%, rgba(0,12,40,0) 100%)'}} />}
       {pos === 'r3d' && <div style={{position: 'absolute', left: -30, right: -30, top: -18, bottom: -18, borderRadius: 28, background: 'rgba(0,12,40,0.6)', opacity: eo(t, a, 0.3)}} />}
       <div style={{position: 'relative'}}><Words t={t} a={a} text={text} size={size} align="center" stagger={0.11} /></div>
@@ -125,10 +122,11 @@ const HEADS = (t: number): React.ReactElement<any>[] => [
     <Head t={t} a={S.or82 + 0.1} b={S.choice} text="ДЕНЬ *ОПЕРАЦИИ*" size={90} />,
     <Head t={t} a={S.choice + 0.05} b={S.xray} pos="top" text="*ЛИПОФИЛИНГ* ИЛИ *ИМПЛАНТЫ?*" size={96} />,
     <Head t={t} a={S.xray + 0.05} b={S.col0} pos="r3d" text="УВЕЛИЧЕНИЕ ГРУДИ *ИМПЛАНТАМИ*" size={72} />,
-    <Head t={t} a={K.progad - 0.1} b={S.int3} pos="r3d" text="И *НЕ ПРОГАДАЛИ*" size={90} />,
+    <Head t={t} a={K.progad - 0.1} b={S.col0} pos="r3d" text="И *НЕ ПРОГАДАЛИ*" size={90} />,
+    <Head t={t} a={S.col0 + 0.4} b={S.int3} pos="mid" text="*4,5 МЕСЯЦА* ПОСЛЕ ОПЕРАЦИИ" size={76} />,
     <Head t={t} a={K.nado2 - 0.3} b={S.yes} text="А НАДО БЫЛО?.." size={100} />,
     <Head t={t} a={K.da - 0.1} b={S.res1} text="*ДА.* КОНЕЧНО, *НАДО БЫЛО*" size={90} />,
-    <Head t={t} a={S.res1 + 0.05} b={S.end} pos="top" text="*4,5 МЕСЯЦА* ПОСЛЕ ОПЕРАЦИИ" size={64} />,
+    <Head t={t} a={S.res1 + 0.4} b={S.end} pos="mid" text="*4,5 МЕСЯЦА* ПОСЛЕ ОПЕРАЦИИ" size={76} />,
     <Head t={t} a={S.end + 0.1} b={DUR + 1} text="Я СНОВА ВИЖУ В ЗЕРКАЛЕ ТО, ЧТО *ХОТЕЛА ВИДЕТЬ*" size={76} />
 ];
 
