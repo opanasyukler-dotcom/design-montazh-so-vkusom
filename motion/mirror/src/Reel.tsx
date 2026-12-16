@@ -58,13 +58,13 @@ const Photo: React.FC<{src: string}> = ({src}) => (
 );
 /** a collage: before on the left, after on the right, each body whole */
 export const Collage: React.FC<{t: number; a: number; v: string}> = ({t, a, v}) => {
-  // as always: ПОСЛЕ on top, ДО below, the two halves aligned by the shoulders (tools/prep_mirror_motion.py); any text goes on the seam
+  // as always: on black, neck to knees, ПОСЛЕ on top, ДО below, centred and aligned by the shoulders (tools/collage_halves.py); text on the seam
   const pa = eo(t, a, 0.6), pb = eo(t, a + 0.3, 0.6);
   return (
-    <AbsoluteFill style={{background: NAVY}}>
+    <AbsoluteFill style={{background: '#000'}}>
       <Img src={staticFile(`hb_${v}_after.jpg`)} style={{position: 'absolute', left: 0, top: 0, width: 1080, height: 960, opacity: clamp(pa * 1.5), transform: `translateY(${(1 - pa) * -40}px)`}} />
       <Img src={staticFile(`hb_${v}_before.jpg`)} style={{position: 'absolute', left: 0, top: 960, width: 1080, height: 960, opacity: clamp(pb * 1.5), transform: `translateY(${(1 - pb) * 40}px)`}} />
-      <div style={{position: 'absolute', left: 0, top: 957, width: 1080, height: 6, background: NAVY}} />
+      <div style={{position: 'absolute', left: 0, top: 959, width: 1080, height: 2, background: 'rgba(255,255,255,0.18)'}} />
       <Tag t={t} a={a + 0.2} text="ПОСЛЕ" y={250} />
       <Tag t={t} a={a + 0.5} text="ДО" y={1060} />
     </AbsoluteFill>

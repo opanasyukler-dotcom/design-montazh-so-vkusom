@@ -126,25 +126,11 @@ for k, f in PH.items():
     for fx, fy, fr in TAT.get(k, []): a = soft_blur(a, fx * 1080, fy * 1920, fr * 1080, fr * 1080 * 1.15, fr * 1080 * 0.4)
     if k in FACE: fx, fy, rx, ry = FACE[k]; a = soft_blur(a, fx * 1080, fy * 1920, rx * 1080, ry * 1920, 38)
     cv2.imwrite(o, a, [cv2.IMWRITE_JPEG_QUALITY, 93])
-# ---- the before/after collage halves (1080x960; ПОСЛЕ on top, ДО below), aligned by the shoulders: the shoulder line at
-#      the same height and the shoulder-to-crotch length the same in both; the photo's own background carried out to the sides
-LM = {"front_before": (0.062, 0.640, 0.50), "front_after": (0.092, 0.520, 0.50), "q_before": (0.060, 0.622, 0.50),
-      "q_after": (0.185, 0.62, 0.55), "back_before": (0.080, 0.665, 0.50), "back_after": (0.060, 0.552, 0.50)}
-HS, HT = 150, 640                                                  # the shoulders at y 150 of the half, the crotch 640 px lower
-for k, (ys, yc, cx) in LM.items():
-    o = os.path.join(PUB, f"hb_{k}.jpg")
-    if os.path.exists(o): continue
-    a = cv2.imread(os.path.join(PUB, f"ph_{k}.jpg"))
-    sc = HT / ((yc - ys) * 1920)
-    M = np.float32([[sc, 0, 540 - cx * 1080 * sc], [0, sc, HS - ys * 1920 * sc]])
-    h = cv2.warpAffine(a, M, (1080, 960), flags=cv2.INTER_AREA, borderMode=cv2.BORDER_REPLICATE)
-    # soften the carried-out background so its streaks do not show
-    x0, x1 = 540 - cx * 1080 * sc, 540 + (1 - cx) * 1080 * sc
-    xx = np.arange(1080, dtype=np.float32)[None, :, None]
-    y0 = HS - ys * 1920 * sc; yy = np.arange(960, dtype=np.float32)[:, None, None]
-    m = np.clip(np.minimum(xx - x0, x1 - xx) / 40 + 0.5, 0, 1) * np.clip((yy - y0) / 30 + 0.5, 0, 1)
-    h = (h * m + cv2.GaussianBlur(h, (0, 0), 30) * (1 - m)).astype(np.uint8)
-    cv2.imwrite(o, h, [cv2.IMWRITE_JPEG_QUALITY, 93])
+# ---- the before/after collage halves (1080x960) as we always make them: cut out on black, neck to knees, strictly centred
+#      and aligned by the shoulders (tools/collage_halves.py; MediaPipe models next to yunet.onnx)
+MD = os.path.dirname(YUNET)
+if not all(os.path.exists(os.path.join(PUB, f"hb_{v}_{k}.jpg")) for v in ("front", "q", "back") for k in ("before", "after")):
+    run("python3", os.path.join(HERE, "collage_halves.py"), os.path.join(MD, "pose.task"), os.path.join(MD, "seg.tflite"), PUB, "front", "q", "back")
 # ---- the before videos at their own framing, the face blurred (tools/body_clip.py), the tattoos blurred
 D = SRC
 for o, args in (("b58n.mp4", ["IMG_6358.MOV", "0", "21.7", "0.075", "915,200,55"]),
