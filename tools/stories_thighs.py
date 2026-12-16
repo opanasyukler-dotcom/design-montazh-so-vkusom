@@ -4,11 +4,11 @@ All text stays inside Instagram's safe area (y 270–1600: the profile bar on to
 1 — first dressing, live dialogue: IMG_2668 whole (anonymised by anon_thighs.py: head blurred from the crown to the neck,
     nipple under the brand sticker, pubic area blurred), original sound, one-word subtitles of the real words;
     headline in a narrow column top-left (beside the head, off the body), subtitles and a small note over the shins;
-2 — ДО: IMG_2634 (three-quarter back) and IMG_2636 (profile), each full-screen 9:16 with the whole body in frame;
+2 — ДО: IMG_2627 (straight back), IMG_2634 (three-quarter back) and IMG_2636 (profile), each full-screen 9:16 with the whole body in frame;
     headline and text bottom-left, the second text bottom-right — over the shins, off the hips and thighs;
 3 — ready-made ДО/ПОСЛЕ collages (back, three-quarter, profile), 960 wide on black: centred headline, the thin text
     changes with the angle, ДО / ПОСЛЕ pills above the halves, the bodies right under them;
-4 — the result in motion: IMG_3742 22.0–38.4 s (she turns on the stand), silent (asked), headline and note over the upper back;
+4 — the result in motion: IMG_3742 22.0–38.4 s (she turns on the stand), silent (asked), headline and note at the bottom over the shins;
     ends on the live video, no CTA.
 Text never lies over the face or the buttocks/thighs; no ellipses or "typing dots".
 
@@ -274,9 +274,10 @@ def st2():
     shade(b_im, (-100, top - 80, W + 100, BOT + 60), 0.6)
     d.rounded_rectangle(((W - X - 120) * S, top * S, (W - X) * S, (top + 5) * S), 3 * S, fill=POWDER + (255,))
     put(d, pr, fp, TXT, 1.32, W - X, top + 30, "r")
-    A, B = full("IMG_2634", 1315), full("IMG_2636", 1512)     # full-screen 9:16, the whole body in frame
-    total, t1 = 9.6, 4.9
-    render(2, stills([(A, t1), (B, total - t1)]), silence(2, total),
+    # full-screen 9:16, the whole body in frame: straight back, three-quarter, profile
+    A0, A, B = full("IMG_2627", 1600), full("IMG_2634", 1315), full("IMG_2636", 1512)
+    secs = [4.6, 4.0, 4.6]; t1 = secs[0] + secs[1]
+    render(2, stills([(A0, secs[0]), (A, secs[1]), (B, secs[2])]), silence(2, sum(secs)),
            [(0, t1 - 0.2, done(a_im)), (t1 - 0.3, 99, done(b_im))])
 
 
@@ -309,12 +310,11 @@ def st4():
     im, dr = canvas(); fh, fn = mont(54, BOLD), mont(36, THIN)
     hr = wrap("КОГДА РЕЗУЛЬТАТ\nХОЧЕТСЯ РАССМОТРЕТЬ\nСО ВСЕХ СТОРОН", fh, W - 2 * X)
     nr = wrap("Показываю результат коррекции\nбёдер и ягодиц в движении.", fn, W - 2 * X)
-    # headline and note on the upper back / bra (off the buttocks and thighs), subtitles over the shins
-    end = TOP + lines_h(hr, 54, 1.12) + 20 + lines_h(nr, 36, 1.3)
-    shade(im, (-100, TOP - 160, W + 100, end + 60), 0.55)
-    y = put(dr, hr, fh, 54, 1.12, X, TOP) + 20
+    # headline and note at the bottom, over the shins (off the buttocks and thighs)
+    top = BOT - lines_h(hr, 54, 1.12) - 20 - lines_h(nr, 36, 1.3)
+    shade(im, (-100, top - 80, W + 100, BOT + 120), 0.6)
+    y = put(dr, hr, fh, 54, 1.12, X, top) + 20
     put(dr, nr, fn, 36, 1.3, X, y, a=240)
-    shade(im, (200, BOT - 110, W - 200, BOT + 10), 0.35, 70)
     ws = [(30.9, 30.98, "Всё"), (30.98, 31.76, "прекрасно,"), (31.76, 32.04, "у вас"), (32.04, 32.5, "вообще"), (32.5, 34.56, "фигура"),
           (34.58, 34.94, "просто"), (34.94, 35.6, "пушка!"), (35.62, 35.78, "У вас"), (35.78, 36.02, "ещё"), (36.02, 36.52, "талия"),
           (36.52, 36.76, "такая"), (36.76, 37.5, "узкая.")]
