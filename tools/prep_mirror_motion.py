@@ -104,7 +104,7 @@ vclip("b59.mp4", "IMG_6359.MOV", 0.17)
 for n, f in (("or82.mp4", "IMG_6382.MP4"), ("or18.mp4", "IMG_6418.MP4")):
     vclip(n, f, 0.0, ",eq=brightness=0.03:saturation=1.05")
 
-# ---- the photos in aligned pairs: (file, shoulder line, crotch line, body centre x, chin) as fractions of the photo;
+# ---- the photos (two versions, see below) in aligned pairs: (file, shoulder line, crotch line, body centre x, chin) as fractions of the photo;
 #      the whole body from the neck to the feet: the shoulders at y 270, the crotch at y 1060; above the chin everything goes black
 LM = {"front_before": ("IMG_6325.heic", 0.062, 0.640, 0.50, 0.0), "front_after": ("IMG_1590.JPG", 0.092, 0.520, 0.50, 0.072),
       "q_before": ("IMG_6332.heic", 0.060, 0.622, 0.50, 0.0), "q_after": ("IMG_1593.JPG", 0.185, 0.62, 0.55, 0.175),
@@ -112,11 +112,12 @@ LM = {"front_before": ("IMG_6325.heic", 0.062, 0.640, 0.50, 0.0), "front_after":
       "side_after": ("IMG_1595.JPG", 0.090, 0.560, 0.50, 0.06)}
 # her tattoos, blurred: (x, y, radius) as fractions of the photo width / height / width
 TAT = {"front_before": [(0.72, 0.137, 0.045)], "front_after": [(0.70, 0.112, 0.04)],
-       "back_before": [(0.64, 0.208, 0.11)], "back_after": [(0.64, 0.154, 0.10)]}
+       "back_before": [(0.645, 0.172, 0.095)], "back_after": [(0.64, 0.154, 0.10)]}
 YS, YC = 250, 1150
 for k, (f, ys, yc, cx, chin) in LM.items():
-    o = os.path.join(PUB, f"ph_{k}.jpg")
-    if os.path.exists(o): continue
+    o = os.path.join(PUB, f"pc_{k}.jpg")                           # pc_: aligned in pairs, for the before/after collages
+    of = os.path.join(PUB, f"ph_{k}.jpg")                          # ph_: the body filling the whole screen, from the chin down
+    if os.path.exists(o) and os.path.exists(of): continue
     im = ImageOps.exif_transpose(Image.open(os.path.join(SRC, f))).convert("RGB"); W0, H0 = im.size
     src = np.asarray(im)[:, :, ::-1].copy()
     for fx, fy, fr in TAT.get(k, []):
@@ -134,6 +135,14 @@ for k, (f, ys, yc, cx, chin) in LM.items():
     ramp = ramp * np.clip((ybot - np.arange(1920)) / 70.0, 0, 1)[:, None, None]
     a = (a * ramp).astype(np.uint8)
     cv2.imwrite(o, a, [cv2.IMWRITE_JPEG_QUALITY, 93])
+    # full screen: the photo from just below the chin to its lower edge, filling 1080x1920 (only background trimmed at the sides)
+    y0 = int(((chin + 0.012) if chin > 0 else ys - 0.012) * H0)     # no chin mark: just above the shoulder line
+    hc = H0 - y0; wc = hc * 9 / 16
+    if wc > W0: wc = W0; hc = wc * 16 / 9
+    x0 = int(np.clip(cx * W0 - wc / 2, 0, W0 - wc))
+    full = cv2.resize(src[y0:y0 + int(hc), x0:x0 + int(wc)], (1080, 1920), interpolation=cv2.INTER_AREA)
+    rt = np.clip(np.arange(1920) / 50.0, 0, 1)[:, None, None]       # a short soft edge at the cut
+    cv2.imwrite(of, (full * rt).astype(np.uint8), [cv2.IMWRITE_JPEG_QUALITY, 93])
 # the operating-table clip: her nipples under the clinic's round stickers (tracked; the right one placed by hand)
 o = os.path.join(PUB, "or82s.mp4")
 if not os.path.exists(o):

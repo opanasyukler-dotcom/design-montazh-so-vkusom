@@ -1,7 +1,7 @@
 import React, {useEffect, useState} from 'react';
 import {AbsoluteFill, Audio, Img, OffthreadVideo, Sequence, continueRender, delayRender, staticFile, useCurrentFrame} from 'remotion';
 import {BEBAS, CHUNKS, DUR, FPS, INT0, K, MONT, NAVY, NAVY2, PARTS, PINK, S, STRONG, WHITE, bare, clamp, eo, io, lerp, spr} from './lib';
-import {Check, Glass} from './ui';
+import {Check, Glass, Words} from './ui';
 import {BodyData, Deflate3D, Dips3D, Implant3D, buildBody} from './scenes3d';
 
 /* ------------------------------------------------------------------ fonts, the body */
@@ -62,7 +62,7 @@ export const Collage: React.FC<{t: number; a: number; v: string}> = ({t, a, v}) 
     const p = eo(t, at, 0.45);
     return (
       <div style={{position: 'absolute', left: x, top: 0, width: 540, height: 1920, overflow: 'hidden', opacity: clamp(p * 2), transform: `translateY(${(1 - p) * 40}px)`}}>
-        <Img src={staticFile(`ph_${v}_${k}.jpg`)} style={{position: 'absolute', left: -270 + 540 * 0.04, top: 1920 * 0.04, width: 1080 * 0.92, height: 1920 * 0.92}} />
+        <Img src={staticFile(`pc_${v}_${k}.jpg`)} style={{position: 'absolute', left: -270 + 540 * 0.04, top: 1920 * 0.04, width: 1080 * 0.92, height: 1920 * 0.92}} />
       </div>
     );
   };
@@ -87,66 +87,48 @@ const Flash: React.FC<{t: number; at: number[]}> = ({t, at}) => {
   return o > 0 ? <AbsoluteFill style={{background: WHITE, opacity: o}} /> : null;
 };
 
-/* ------------------------------------------------------------------ kinetic words: one or two at a time, beside the body, never over a face or the chest.
-   L = the strip left of the body (right-aligned), R = right of it (left-aligned), C = centred (a barely-there soft shade under it) */
-type Item = {w: string; t: number; side: 'L' | 'R' | 'C'; y: number; size?: number; font?: 'b' | 'm'};
-type Beat = {a: number; b: number; items: Item[]; lx?: number; rx?: number};
-const fit = (w: string, size: number, width: number) => Math.min(size, width / (w.replace(/\*/g, '').length * 0.43 + 0.2));
-const KWord: React.FC<{t: number; it: Item; b: number; lx: number; rx: number}> = ({t, it, b, lx, rx}) => {
-  if (t < it.t - 0.02 || t >= b + 0.15) return null;
-  const s = spr(t, it.t - 0.02, 11, 0.6, 210), o = t >= b ? 1 - io(t, b, 0.15) : 1;
-  const pink = it.w.includes('*'), text = it.w.replace(/\*/g, '');
-  const mont = it.font === 'm';
-  const W0 = it.side === 'C' ? 900 : it.side === 'L' ? lx - 72 : 1018 - rx;
-  const size = mont ? it.size ?? 30 : fit(text, it.size ?? 80, W0);
-  const left = it.side === 'C' ? 90 : it.side === 'L' ? 72 : rx;
-  const style: React.CSSProperties = {position: 'absolute', left, width: W0, top: it.y, textAlign: it.side === 'C' ? 'center' : it.side === 'L' ? 'right' : 'left',
-    fontFamily: mont ? MONT : BEBAS, fontWeight: mont ? 400 : 400, fontSize: size, lineHeight: 1, color: pink ? PINK : WHITE, opacity: clamp(s * 2.5) * o,
-    transform: `translateY(${(1 - s) * 26}px) scale(${lerp(0.7, 1, s)})`, transformOrigin: it.side === 'L' ? '100% 50%' : it.side === 'R' ? '0% 50%' : '50% 50%'};
+/* ------------------------------------------------------------------ the headlines: the whole phrase, word after word (*word* = pink).
+   On the body they sit low, a little below the middle (the thighs), never over the face or the chest; on the UI scenes at the top;
+   in the 3D scenes in the top right corner, beside the figure. Only a barely-there soft shade under the low ones. */
+type Pos = 'low' | 'top' | 'r3d';
+const Head: React.FC<{t: number; a: number; b: number; text: string; pos?: Pos; size?: number; sub?: string; subA?: number}> =
+  ({t, a, b, text, pos = 'low', size = 76, sub, subA}) => {
+  if (t < a - 0.02 || t >= b + 0.15) return null;
+  const o = t >= b ? 1 - io(t, b, 0.15) : 1, s = spr(t, a, 12, 0.7, 200);
+  const box: React.CSSProperties = pos === 'low' ? {left: 90, width: 900, bottom: 1920 - 1400} : pos === 'top' ? {left: 90, width: 900, top: 262} : {left: 560, width: 458, top: 250};
   return (
-    <>
-      {it.side === 'C' && <div style={{position: 'absolute', left: 140, width: 800, top: it.y - size * 0.6, height: size * 2.2, opacity: 0.55 * clamp(s * 2) * o,
-        background: 'radial-gradient(50% 50% at 50% 50%, rgba(0,12,40,0.55) 0%, rgba(0,12,40,0.25) 55%, rgba(0,12,40,0) 100%)'}} />}
-      <div style={style}>{text}</div>
-    </>
+    <div style={{position: 'absolute', ...box, opacity: o, transform: `scale(${lerp(0.92, 1, s)})`, transformOrigin: pos === 'r3d' ? '0% 0%' : '50% 100%'}}>
+      {pos === 'low' && <div style={{position: 'absolute', left: -120, right: -120, top: -90, bottom: -90, opacity: 0.5 * eo(t, a, 0.3),
+        background: 'radial-gradient(50% 50% at 50% 50%, rgba(0,12,40,0.45) 0%, rgba(0,12,40,0.2) 55%, rgba(0,12,40,0) 100%)'}} />}
+      <div style={{position: 'relative'}}><Words t={t} a={a} text={text} size={size} align={pos === 'r3d' ? 'left' : 'center'} stagger={0.06} /></div>
+      {sub && <div style={{position: 'relative', marginTop: 12, fontFamily: MONT, fontWeight: 300, fontSize: 34, lineHeight: 1.3, color: WHITE, textAlign: pos === 'r3d' ? 'left' : 'center',
+        opacity: eo(t, subA ?? a + 0.3, 0.4), transform: `translateY(${(1 - eo(t, subA ?? a + 0.3, 0.4)) * 20}px)`}}>{sub}</div>}
+    </div>
   );
 };
-const T = (w: string, t: number, side: Item['side'], y: number, size?: number, font?: Item['font']): Item => ({w, t, side, y, size, font});
-const BEATS: Beat[] = [
-  // the hook, beside her (the before video, the front photo)
-  {a: 0, b: S.bv1, lx: 285, rx: 805, items: [T('Я *ГОД*', 0.05, 'L', 380, 110), T('ДУМАЛА', 0.25, 'R', 470, 80), T('ОБ', 0.4, 'L', 610, 80), T('ОПЕРАЦИИ', 0.5, 'R', 640, 70),
-    T('А ПОТОМ', 0.8, 'L', 860, 70), T('ЗАПИСАЛАСЬ', 0.95, 'R', 900, 70), T('*ЗА НЕДЕЛЮ*', 1.15, 'L', 1060, 80),
-    T('история моей пациентки после двух родов', 1.4, 'C', 1290, 30, 'm')]},
-  {a: S.bv1 + 0.05, b: S.int1, lx: 270, rx: 810, items: [T('А ВЫ', S.bv1 + 0.1, 'L', 400, 90), T('ТОЖЕ', S.bv1 + 0.3, 'R', 470, 90), T('ИНОГДА', S.bv1 + 0.55, 'L', 600, 80),
-    T('*СКУЧАЕТЕ*', S.bv1 + 0.8, 'R', 680, 80), T('ПО СВОЕМУ', S.bv1 + 1.2, 'L', 850, 70), T('ТЕЛУ', S.bv1 + 1.4, 'R', 900, 90), T('ДО', S.bv1 + 1.7, 'L', 1060, 90), T('*РОДОВ?*', S.bv1 + 1.85, 'R', 1060, 90)]},
-  // the interview: the left strip (the plant), the right one (the sofa)
-  {a: K.rodov - 0.9, b: S.b59, lx: 250, rx: 830, items: [T('ПОСЛЕ', K.rodov - 0.85, 'L', 820, 80), T('*2*', K.rodov - 0.1, 'R', 760, 150), T('РОДОВ', K.rodov + 0.1, 'R', 920, 70)]},
-  {a: K.kach - 0.1, b: S.chest, lx: 285, rx: 805, items: [T('КАЧЕСТВО', K.kach, 'L', 520, 70), T('ТЕЛА', K.kach + 0.3, 'L', 610, 70), T('*ДРУГОЕ*', 10.16, 'R', 700, 90)]},
-  {a: K.grud - 0.05, b: S.deflate, items: [T('*ГРУДЬ*', K.grud, 'C', 1180, 120)]},
-  // the 3D scenes: the top right corner
-  {a: S.deflate + 0.05, b: S.backv, lx: 560, rx: 560, items: [T('ПОТЕРЯЛА', K.poter, 'R', 280, 90), T('*ФОРМУ*', 13.99, 'R', 380, 110)]},
-  {a: K.vseg - 0.05, b: S.dips, lx: 260, rx: 820, items: [T('ВСЕГДА', K.vseg, 'L', 500, 70), T('БЕСПОКОИЛА', 15.51, 'R', 560, 70), T('*ПОПА*', K.popa, 'L', 720, 110)]},
-  {a: S.dips + 0.05, b: S.int2, lx: 560, rx: 560, items: [T('*ЯМКИ*', K.yamki, 'R', 270, 130), T('не уходили даже со спортом', K.yamki + 0.4, 'R', 410, 28, 'm')]},
-  {a: 19.8, b: S.fear, lx: 250, rx: 830, items: [T('СМОТРЕЛА', 19.85, 'L', 760, 60), T('*ПОЛГОДА*', K.polg, 'L', 850, 90)]},
-  {a: S.fear + 0.05, b: S.chat, items: [T('ХОЧУ СДЕЛАТЬ.', S.fear + 0.1, 'C', 1000, 80), T('НО *СТРАШНО.*', S.fear + 0.7, 'C', 1090, 80),
-    T('А ВДРУГ ПОТОМ *ПОЖАЛЕЮ?*', K.mysl + 0.4, 'C', 1180, 68)]},
-  // the UI scenes: the top
-  {a: K.gotova - 0.2, b: S.week, items: [T('ВСЁ, Я *ГОТОВА*', K.gotova - 0.15, 'C', 270, 100)]},
-  {a: S.week + 0.05, b: S.or82, items: [T('ГОД СОМНЕВАЛАСЬ.', S.week + 0.1, 'C', 270, 80), T('А КОГДА РЕШИЛАСЬ,', S.week + 0.6, 'C', 370, 70),
-    T('УЖЕ *ЧЕРЕЗ НЕДЕЛЮ*', K.nedeli, 'C', 460, 80), T('БЫЛА НА ОПЕРАЦИИ', K.nedeli + 0.5, 'C', 560, 70)]},
-  {a: S.or82 + 0.05, b: S.choice, items: [T('ДЕНЬ *ОПЕРАЦИИ*', S.or82 + 0.1, 'C', 1180, 90)]},
-  {a: S.choice + 0.05, b: S.xray, items: [T('*ЛИПОФИЛИНГ*', K.lipo - 0.1, 'C', 300, 100), T('ИЛИ *ИМПЛАНТЫ?*', K.impl - 0.15, 'C', 410, 100)]},
-  {a: S.xray + 0.05, b: S.orbr, lx: 560, rx: 560, items: [T('УВЕЛИЧЕНИЕ', S.xray + 0.1, 'R', 280, 80), T('ГРУДИ', S.xray + 0.3, 'R', 360, 80), T('*ИМПЛАНТАМИ*', S.xray + 0.5, 'R', 440, 80)]},
-  {a: S.orbr + 0.05, b: S.col0, items: [T('И *НЕ ПРОГАДАЛИ*', 41.0, 'C', 1180, 90)]},
-  {a: K.nado2 - 0.3, b: S.yes, lx: 250, rx: 830, items: [T('А НАДО', K.nado2 - 0.25, 'L', 780, 80), T('*БЫЛО?..*', K.nado2 + 0.2, 'R', 860, 80)]},
-  {a: K.da - 0.1, b: S.res1, lx: 300, rx: 790, items: [T('*ДА.*', K.da, 'L', 520, 140), T('КОНЕЧНО,', 49.1, 'R', 600, 70), T('НАДО', 49.38, 'L', 760, 90), T('*БЫЛО*', 49.6, 'R', 840, 90)]},
-  {a: S.res1 + 0.05, b: S.end, items: [T('*4,5 МЕСЯЦА* ПОСЛЕ ОПЕРАЦИИ', S.res1 + 0.5, 'C', 1290, 54)]},
-  {a: S.end + 0.1, b: DUR + 1, lx: 270, rx: 810, items: [T('Я СНОВА', S.end + 0.1, 'L', 420, 80), T('ВИЖУ', S.end + 0.3, 'R', 470, 90), T('В ЗЕРКАЛЕ', S.end + 0.5, 'L', 600, 70),
-    T('ТО, ЧТО', S.end + 0.8, 'R', 680, 80), T('*ХОТЕЛА*', S.end + 1.05, 'L', 820, 90), T('*ВИДЕТЬ*', S.end + 1.3, 'R', 880, 90)]},
-];
-const Kinetic: React.FC<{t: number}> = ({t}) => (
+const Heads: React.FC<{t: number}> = ({t}) => (
   <>
-    {BEATS.filter((B) => t >= B.a - 0.05 && t < B.b + 0.2).map((B, i) => B.items.map((it, j) => <KWord key={`${i}-${j}`} t={t} it={it} b={B.b} lx={B.lx ?? 270} rx={B.rx ?? 810} />))}
+    <Head t={t} a={0} b={S.bv1} text="Я *ГОД* ДУМАЛА ОБ ОПЕРАЦИИ. А ПОТОМ ЗАПИСАЛАСЬ *ЗА НЕДЕЛЮ*" size={72} sub="История моей пациентки после двух родов" subA={0.6} />
+    <Head t={t} a={S.bv1 + 0.05} b={S.int1} text="А ВЫ ТОЖЕ ИНОГДА *СКУЧАЕТЕ* ПО СВОЕМУ ТЕЛУ ДО РОДОВ?" size={72} />
+    <Head t={t} a={K.rodov - 0.9} b={S.b59} text="ПОСЛЕ *ВТОРЫХ* РОДОВ" size={80} />
+    <Head t={t} a={K.kach - 0.1} b={S.chest} text="КАЧЕСТВО ТЕЛА *ДРУГОЕ*" size={80} />
+    <Head t={t} a={K.grud - 0.05} b={S.deflate} text="*ГРУДЬ*" size={110} />
+    <Head t={t} a={S.deflate + 0.05} b={S.backv} pos="r3d" text="ПОТЕРЯЛА *ФОРМУ*" size={84} />
+    <Head t={t} a={K.vseg - 0.05} b={S.dips} text="ВСЕГДА БЕСПОКОИЛА *ПОПА*" size={80} />
+    <Head t={t} a={S.dips + 0.05} b={S.int2} pos="r3d" text="*ЯМКИ*" size={110} sub="не уходили даже со спортом" subA={K.yamki + 0.4} />
+    <Head t={t} a={19.8} b={S.fear} text="СМОТРЕЛА *ПОЛГОДА*" size={80} />
+    <Head t={t} a={S.fear + 0.05} b={K.mysl + 0.3} text="ХОЧУ СДЕЛАТЬ. НО *СТРАШНО.*" size={84} />
+    <Head t={t} a={K.mysl + 0.3} b={S.chat} text="А ВДРУГ ПОТОМ *ПОЖАЛЕЮ?*" size={84} />
+    <Head t={t} a={K.gotova - 0.15} b={S.week} pos="top" text="ВСЁ, Я *ГОТОВА*" size={100} />
+    <Head t={t} a={S.week + 0.05} b={S.or82} pos="top" text="ГОД СОМНЕВАЛАСЬ. А КОГДА РЕШИЛАСЬ, УЖЕ *ЧЕРЕЗ НЕДЕЛЮ* БЫЛА НА ОПЕРАЦИИ" size={76} />
+    <Head t={t} a={S.or82 + 0.1} b={S.choice} text="ДЕНЬ *ОПЕРАЦИИ*" size={90} />
+    <Head t={t} a={S.choice + 0.05} b={S.xray} pos="top" text="*ЛИПОФИЛИНГ* ИЛИ *ИМПЛАНТЫ?*" size={96} />
+    <Head t={t} a={S.xray + 0.05} b={S.orbr} pos="r3d" text="УВЕЛИЧЕНИЕ ГРУДИ *ИМПЛАНТАМИ*" size={62} />
+    <Head t={t} a={S.orbr + 0.05} b={S.col0} text="И *НЕ ПРОГАДАЛИ*" size={90} />
+    <Head t={t} a={K.nado2 - 0.3} b={S.yes} text="А НАДО БЫЛО?.." size={100} />
+    <Head t={t} a={K.da - 0.1} b={S.res1} text="*ДА.* КОНЕЧНО, *НАДО БЫЛО*" size={90} />
+    <Head t={t} a={S.res1 + 0.05} b={S.end} text="*4,5 МЕСЯЦА* ПОСЛЕ ОПЕРАЦИИ" size={64} />
+    <Head t={t} a={S.end + 0.1} b={DUR + 1} text="Я СНОВА ВИЖУ В ЗЕРКАЛЕ ТО, ЧТО *ХОТЕЛА ВИДЕТЬ*" size={76} />
   </>
 );
 
@@ -293,7 +275,7 @@ export const Reel: React.FC = () => {
       {L('end', <Photo src="ph_front_after.jpg" />)}
       <Flash t={t} at={[S.int1, S.chest, S.fear, S.or82, S.col0, S.res1]} />
 
-      <Kinetic t={t} />
+      <Heads t={t} />
       <Captions t={t} />
       <Img src={staticFile('logo.png')} style={{position: 'absolute', left: 390, top: 1545, width: 300, opacity: 0.92, filter: 'brightness(0) invert(1)'}} />
     </AbsoluteFill>

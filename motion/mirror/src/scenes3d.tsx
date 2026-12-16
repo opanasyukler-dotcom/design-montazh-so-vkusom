@@ -133,7 +133,7 @@ const Lights: React.FC = () => (
 
 /* ------------------------------------------------------------------ the composition: the whole body (neck to feet) on the left,
    a round magnified callout of the opened layers on the right, joined by a thin line; labels name the layers */
-const FOV = 32, CAMZ = 10, SCALE = 0.30;
+const FOV = 32, CAMZ = 10, SCALE = 0.42;   // the figure from the neck to the knees (below them it fades into the navy)
 /** sets the camera where it should be and points it (R3F would otherwise aim every camera at the origin) */
 const Look: React.FC<{p: number[]; at: number[]}> = ({p, at}) => {
   const {camera} = useThree(); camera.position.set(p[0], p[1], p[2]); camera.lookAt(at[0], at[1], at[2]); camera.updateMatrixWorld(); return null;
@@ -146,7 +146,7 @@ const project = (v: View, p: number[], camPos = [0, 0, CAMZ], scale = SCALE) => 
   const cam = new THREE.PerspectiveCamera(FOV, W / H, 0.1, 100); cam.position.set(camPos[0], camPos[1], camPos[2]); cam.updateMatrixWorld(); cam.updateProjectionMatrix();
   const s = w.clone().project(cam); return {x: (s.x + 1) / 2 * W, y: (1 - s.y) / 2 * H, w};
 };
-const CALL = {x: 790, y: 760, r: 230};                               // the callout circle on screen
+const CALL = {x: 805, y: 650, r: 205};                               // the callout circle on screen
 export type Label = {text: string; at: number[]; side: 'l' | 'r'; a: number; dy?: number};
 const Medical: React.FC<{t: number; a: number; view: View; props: BodyProps; focus: number[]; zoomZ?: number; arrows?: React.ReactNode; callArrows?: React.ReactNode;
   labels?: Label[]; callIn?: number}> = ({t, a, view, props, focus, zoomZ = 2.4, arrows, callArrows, labels = [], callIn = 0.35}) => {
@@ -165,6 +165,8 @@ const Medical: React.FC<{t: number; a: number; view: View; props: BodyProps; foc
           {arrows}
         </group>
       </ThreeCanvas>
+      {/* cut at the knees: the legs fade into the background */}
+      <div style={{position: 'absolute', left: 0, top: 1560, width: W, height: H - 1560, background: `linear-gradient(180deg, rgba(0,12,40,0) 0%, ${NAVY} 45%, ${NAVY} 100%)`}} />
       {/* the line from the spot to the callout */}
       <svg width={W} height={H} style={{position: 'absolute', left: 0, top: 0, opacity: c}}>
         <circle cx={f.x} cy={f.y} r={34} fill="none" stroke={WHITE} strokeWidth={2.5} strokeOpacity={0.9} />
@@ -192,15 +194,15 @@ const Medical: React.FC<{t: number; a: number; view: View; props: BodyProps; foc
         const cam = new THREE.PerspectiveCamera(FOV, 1, 0.1, 100); cam.position.set(camC[0], camC[1], camC[2]); cam.updateMatrixWorld(); cam.updateProjectionMatrix();
         const s = q.w.clone().project(cam); const px = CALL.x - CALL.r + (s.x + 1) / 2 * CALL.r * 2, py = CALL.y - CALL.r + (1 - s.y) / 2 * CALL.r * 2;
         const ty = CALL.y + CALL.r + 40 + i * 64 + (L.dy ?? 0);
-        const tx = L.side === 'l' ? 120 : 590;
+        const tx = L.side === 'l' ? 120 : 660;
         return (
           <React.Fragment key={i}>
             <svg width={W} height={H} style={{position: 'absolute', left: 0, top: 0, opacity: p}}>
               <circle cx={px} cy={py} r={6} fill={WHITE} />
-              <polyline points={`${px},${py} ${px},${lerp(py, ty, 0.5)} ${tx + (L.side === 'l' ? 420 : 0)},${ty}`} fill="none" stroke={WHITE} strokeWidth={2} strokeOpacity={0.85} />
+              <polyline points={`${px},${py} ${px},${lerp(py, ty, 0.5)} ${tx + (L.side === 'l' ? 360 : 0)},${ty}`} fill="none" stroke={WHITE} strokeWidth={2} strokeOpacity={0.85} />
             </svg>
-            <div style={{position: 'absolute', left: tx, top: ty - 22, width: 420, whiteSpace: 'nowrap', textAlign: L.side === 'l' ? 'right' : 'left', paddingLeft: L.side === 'r' ? 12 : 0, paddingRight: L.side === 'l' ? 12 : 0,
-              fontFamily: MONT, fontWeight: 500, fontSize: 26, letterSpacing: 2, color: WHITE, opacity: p, transform: `translateX(${(1 - p) * (L.side === 'l' ? -20 : 20)}px)`}}>{L.text}</div>
+            <div style={{position: 'absolute', left: tx, top: ty - 22, width: 360, whiteSpace: 'nowrap', textAlign: L.side === 'l' ? 'right' : 'left', paddingLeft: L.side === 'r' ? 12 : 0, paddingRight: L.side === 'l' ? 12 : 0,
+              fontFamily: MONT, fontWeight: 500, fontSize: 24, letterSpacing: 1.5, color: WHITE, opacity: p, transform: `translateX(${(1 - p) * (L.side === 'l' ? -20 : 20)}px)`}}>{L.text}</div>
           </React.Fragment>
         );
       })}
@@ -215,7 +217,7 @@ export const Deflate3D: React.FC<{t: number; d: BodyData | null}> = ({t, d}) => 
   if (!d) return null;
   const a = S.deflate, b = 1 - io(t, a + 0.3, 1.3);
   const nip = nipOf(d, b), sw = eo(t, a + 0.15, 0.4);
-  const view = {pos: [-0.7, 0.05, 0], rotY: -0.35};
+  const view = {pos: [-0.63, -0.91, 0], rotY: -0.35};
   const arr = eo(t, a + 0.5, 0.6);
   const arrows = <>
     {[1, -1].map((sg) => <Arrow key={sg} from={[nip[0] * sg * 1.25, nip[1] + 0.55, nip[2] + 0.2]} to={[nip[0] * sg * 1.25, nip[1] - 0.45, nip[2] + 0.2]} p={arr} r={0.03} />)}
@@ -232,7 +234,7 @@ export const Deflate3D: React.FC<{t: number; d: BodyData | null}> = ({t, d}) => 
 export const Dips3D: React.FC<{t: number; a: number; d: BodyData | null}> = ({t, a, d}) => {
   if (!d) return null;
   const dip = d.anchors.base_dip, sw = eo(t, a + 0.15, 0.4);
-  const view = {pos: [-0.7, 0.05, 0], rotY: Math.PI - 0.42};
+  const view = {pos: [-0.63, -0.91, 0], rotY: Math.PI - 0.42};
   const arr = eo(t, a + 0.4, 0.5);
   const D = (sg: number) => [dip[0] * sg * 0.97, dip[1], dip[2] - 0.12];
   const arrows = <>{[1, -1].map((sg) => <Arrow key={sg} from={[dip[0] * sg + sg * 0.9, dip[1] + 0.25, -0.7]} to={[dip[0] * sg + sg * 0.12, dip[1], -0.25]} p={arr} r={0.035} />)}</>;
@@ -248,7 +250,7 @@ export const Implant3D: React.FC<{t: number; d: BodyData | null}> = ({t, d}) => 
   if (!d) return null;
   const a = S.xray, imp = io(t, a + 0.25, 0.55), b = io(t, a + 0.45, 0.8);
   const nip = nipOf(d, b), sw = eo(t, a + 0.05, 0.35);
-  const view = {pos: [-0.7, 0.05, 0], rotY: -0.35};
+  const view = {pos: [-0.63, -0.91, 0], rotY: -0.35};
   const impC = [nip[0] * 0.9, nip[1] + 0.12, 0.62];
   const arr = eo(t, a + 0.7, 0.5);
   const arrows = <>{[1, -1].map((sg) => <Arrow key={sg} from={[nip[0] * sg * 1.3, nip[1] - 0.45, nip[2] + 0.25]} to={[nip[0] * sg * 1.3, nip[1] + 0.45, nip[2] + 0.25]} p={arr} r={0.03} />)}</>;

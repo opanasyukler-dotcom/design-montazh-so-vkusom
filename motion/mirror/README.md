@@ -1,10 +1,11 @@
 # «Я год думала об операции» — reel
 
-Remotion (+ @remotion/three) project for the patient-story reel: fast cuts, kinetic headlines, UI moments (chat, a week
-strip, the choice cards, before/after wipes) and medical 3D scenes on plain navy (MakeHuman figure, CC0): a full body with round windows opened through skin, fat/gland
+Remotion (+ @remotion/three) project for the patient-story reel: fast cuts, word-by-word headlines placed low (below the
+chest, never over the face) or at the top of UI scenes, UI moments (chat, a week
+strip, the choice cards, before/after wipes) and medical 3D scenes on plain navy (MakeHuman figure, CC0): the body from the neck to the knees with round windows opened through skin, fat/gland
 and muscle, a magnified callout, labelled layers and arrows — the breast losing volume, the hip dips, the implant under
 the gland. Patient footage: native framing (body clip with a black band over the face, shoulder tattoo blurred), the
-interview with the whole head blurred, brand stickers on nipples in the operating-room shot; ends on before/after collages.
+interview with the whole head blurred, photos full screen from the chin down (ph_*) and aligned pairs for collages (pc_*), brand stickers on nipples in the operating-room shot; ends on before/after collages.
 
 Prepare the media (not in git: patient material), then render:
 
