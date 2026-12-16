@@ -1,14 +1,15 @@
 """4 stories 9:16 «коррекция бёдер и ягодиц» (Drive folder 1qI-bAadBqlwcIBZmB1KsxJDI5m-13Mqc).
 
+All text stays inside Instagram's safe area (y 270–1600: the profile bar on top and the reply bar at the bottom cover the rest).
 1 — first dressing, live dialogue: IMG_2668 whole (anonymised by anon_thighs.py: head blurred from the crown to the neck,
     nipple under the brand sticker, pubic area blurred), original sound, one-word subtitles of the real words;
-    headline in a narrow column top-left (beside the head, off the body), subtitles over the shins, small note at the bottom;
-2 — ДО: IMG_2634 (three-quarter back) placed low with the headline and text above it on the black wall, then IMG_2636 (profile)
-    placed high with the second text under it, right-aligned;
-3 — ready-made ДО/ПОСЛЕ collages (back, three-quarter, profile) on black: centred headline, the thin text changes with the
-    angle, ДО / ПОСЛЕ pills above the halves;
-4 — the result in motion: IMG_3742 22.0–38.4 s (she turns on the stand), the surgeon's real words off-screen as subtitles
-    over the upper back, headline and note at the bottom (over the shins and the floor); ends on the live video, no CTA.
+    headline in a narrow column top-left (beside the head, off the body), subtitles and a small note over the shins;
+2 — ДО: IMG_2634 (three-quarter back, a bit smaller) placed low with the headline and text above it on the black wall,
+    then IMG_2636 (profile) placed high with the second text under it, right-aligned;
+3 — ready-made ДО/ПОСЛЕ collages (back, three-quarter, profile), 960 wide on black: centred headline, the thin text
+    changes with the angle, ДО / ПОСЛЕ pills above the halves, the bodies right under them;
+4 — the result in motion: IMG_3742 22.0–38.4 s (she turns on the stand), headline and note over the upper back, the surgeon's
+    real words off-screen as subtitles over the shins; ends on the live video, no CTA.
 Text never lies over the face or the buttocks/thighs; no ellipses or "typing dots".
 
 usage: python3 stories_thighs.py MEDIA_DIR OUT_DIR [story numbers]
@@ -202,18 +203,25 @@ def stills(plates, xf=0.6, z=0.035):
 def img(name): return Image.open(P("im", name + ".jpg")).convert("RGB")
 
 
-def place(name, y, fade_top=160, fade_bot=220):
-    """a 3:4 photo at full width on a canvas of its own wall colour, at height `y`; soft edges into the canvas"""
-    ph = np.asarray(img(name).resize((W, W * 4 // 3), Image.LANCZOS)).astype(np.float32)
+def place(name, y, w=W, fade_top=160, fade_bot=220, fade_side=90):
+    """a 3:4 photo `w` px wide, centred, on a canvas of its own wall colour, at height `y`; soft edges into the canvas"""
+    h = w * 4 // 3; x = (W - w) // 2
+    ph = np.asarray(img(name).resize((w, h), Image.LANCZOS)).astype(np.float32)
     wall = np.median(ph[:40].reshape(-1, 3), 0)
     cv = np.tile(wall, (H, W, 1)).astype(np.float32)
-    h = ph.shape[0]; ys = np.arange(h, dtype=np.float32)[:, None, None]
-    a = np.ones((h, 1, 1), np.float32)
+    ys = np.arange(h, dtype=np.float32)[:, None, None]; xs = np.arange(w, dtype=np.float32)[None, :, None]
+    a = np.ones((h, w, 1), np.float32)
     if y > 0: a = np.minimum(a, np.clip(ys / fade_top, 0, 1))
     if y + h < H: a = np.minimum(a, np.clip((h - ys) / fade_bot, 0, 1))
+    if w < W: a = np.minimum(a, np.clip(np.minimum(xs, w - xs) / fade_side, 0, 1))
     y0, y1 = max(0, y), min(H, y + h)
-    cv[y0:y1] = cv[y0:y1] * (1 - a[y0 - y:y1 - y]) + ph[y0 - y:y1 - y] * a[y0 - y:y1 - y]
+    sl = cv[y0:y1, x:x + w]
+    cv[y0:y1, x:x + w] = sl * (1 - a[y0 - y:y1 - y]) + ph[y0 - y:y1 - y] * a[y0 - y:y1 - y]
     return cv.astype(np.uint8)
+
+
+# Instagram covers the top ~250 px (profile bar) and the bottom ~300 px (reply bar): every text stays between these lines
+TOP, BOT = 270, 1600
 
 
 # ------------------------------------------------------------------ stories
@@ -222,33 +230,34 @@ def st1():
     im, dr = canvas()
     fh, fn = mont(48, BOLD), mont(28, THIN)
     hr = wrap("НУ ЧТО, ТЕПЕРЬ МОЖНО И НЕМНОГО ПОЗАВИДОВАТЬ ЭТИМ ФОРМАМ?", fh, 400)
-    hb = 120 + lines_h(hr, 48, 1.12)
-    shade(im, (0, 0, 560, hb + 80), 0.42)
-    put(dr, hr, fh, 48, 1.12, X, 120)
-    nr = wrap("Первая перевязка после коррекции бёдер и ягодиц.", fn, 700); ny = 1760
-    shade(im, (0, 1560, W, H + 200), 0.5)
+    hb = TOP + lines_h(hr, 48, 1.12)
+    shade(im, (0, TOP - 120, 560, hb + 80), 0.42)
+    put(dr, hr, fh, 48, 1.12, X, TOP)
+    nr = wrap("Первая перевязка после коррекции бёдер и ягодиц.", fn, 700); ny = BOT - lines_h(nr, 28, 1.3)
+    shade(im, (0, ny - 200, W, BOT + 120), 0.5)
     put(dr, nr, fn, 28, 1.3, X, ny, a=235)
     # her and the surgeon's real words (faster-whisper; the last line as the clinic heard it)
     ws = [(0.72, 1.26, "Попа"), (1.26, 1.46, "стала"), (1.46, 2.56, "покрасивше,"), (2.56, 2.9, "да?"),
           (2.98, 3.32, "Это"), (3.32, 3.6, "вообще"), (3.6, 3.9, "не то"), (3.9, 4.4, "слово."),
           (4.6, 4.88, "Вон"), (4.88, 5.16, "какая"), (5.16, 5.72, "попочка"), (5.72, 6.38, "хорошенькая."),
           (6.4, 6.6, "Судя"), (6.6, 6.92, "по всему,"), (6.92, 7.45, "на пляж!"), (7.62, 8.0, "Да.")]
-    render(1, frames_video(v, 0, d), sound(1, v, 0, d), [(0, 99, done(im))], subs_from(ws), (W / 2, 1640))
+    render(1, frames_video(v, 0, d), sound(1, v, 0, d), [(0, 99, done(im))], subs_from(ws), (W / 2, ny - 70))
 
 
 def st2():
-    A = place("IMG_2634", 480)                      # photo low: headline and text on the black wall above it
-    B = place("IMG_2636", -40)                      # photo high: the second text on the floor-coloured strip under it
-    total = 9.6
     a_im, d = canvas(); fh, fp = mont(60, BOLD), mont(TXT, THIN)
-    pill(d, X, 116, "ДО")
+    pill(d, X, TOP, "ДО")
     hr = wrap("А ВОТ С ЧЕГО МЫ НАЧИНАЛИ", fh, W - 2 * X)
-    y = put(d, hr, fh, 60, 1.1, X, 200) + 22
-    put(d, wrap("Обратите внимание на область «галифе», боковую линию бёдер и форму ягодиц.", fp, 860), fp, TXT, 1.32, X, y)
+    y = put(d, hr, fh, 60, 1.1, X, TOP + 82) + 22
+    y = put(d, wrap("Обратите внимание на область «галифе», боковую линию бёдер и форму ягодиц.", fp, 860), fp, TXT, 1.32, X, y)
+    A = place("IMG_2634", int(y) + 10, 930)          # photo low and a bit smaller: the whole body under the text
+    B = place("IMG_2636", -60, 1080)                 # photo high: the second text under it
+    total = 9.6
     b_im, d = canvas()
-    pill(d, X, 116, "ДО")
+    pill(d, X, TOP, "ДО")
     pr = wrap("Именно с этими зонами мы работали, чтобы получить более плавные контуры.", fp, 700)
-    top = 1880 - 70 - lines_h(pr, TXT, 1.32)
+    top = BOT - 30 - lines_h(pr, TXT, 1.32)
+    shade(b_im, (W / 2, top - 60, W + 100, BOT + 60), 0.45)
     d.rounded_rectangle(((W - X - 120) * S, top * S, (W - X) * S, (top + 5) * S), 3 * S, fill=POWDER + (255,))
     put(d, pr, fp, TXT, 1.32, W - X, top + 30, "r")
     t1 = 4.9
@@ -256,25 +265,27 @@ def st2():
            [(0, t1 - 0.2, done(a_im)), (t1 - 0.3, 99, done(b_im))])
 
 
-TOPS = {"c_817": 140, "c_9BF": 140, "c_D1C": 440}      # back / three-quarter have ~300 px of their own black on top
+CW = 960                                               # collage width; back / three-quarter have their own black on top
+OWN_TOP = {"c_817": 280, "c_9BF": 275, "c_D1C": 0}     # px of that black at 960 wide
 
 
 def st3():
     names = ["c_817", "c_9BF", "c_D1C"]; secs = [4.2, 4.2, 5.2]; total = sum(secs)
+    base, d = canvas(); fh, fp = mont(56, BOLD), mont(TXT, THIN)
+    y = put(d, wrap("А ТЕПЕРЬ ПОСМОТРИТЕ НА ЭТУ РАЗНИЦУ", fh, W - 2 * X - 40), fh, 56, 1.12, W / 2, TOP, "c")
+    t_a, da = canvas(); t_b, db = canvas()
+    ya = put(da, wrap("Посмотрите, как изменились очертания бёдер и ягодиц.", fp, 860), fp, TXT, 1.32, W / 2, y + 18, "c")
+    yb = put(db, wrap("Особенно заметен переход от талии к бёдрам и округлость ягодиц в профиль.", fp, 860), fp, TXT, 1.32, W / 2, y + 18, "c")
+    py = max(ya, yb) + 22; x0 = (W - CW) // 2
+    pill(d, x0 + CW / 4, py, "ДО", "c"); pill(d, x0 + CW * 3 / 4, py, "ПОСЛЕ", "c")
+    body_top = int(py + 58 + 18)                        # the bodies start right under the pills
     plates = []
     for nm in names:
-        cv = np.zeros((H, W, 3), np.uint8); y = TOPS[nm]            # the bodies always start right under the pills
-        c = np.asarray(img(nm).resize((W, 1440), Image.LANCZOS)); c0 = max(0, -y)
-        cv[max(0, y):y + 1440] = c[c0:]; plates.append(cv)
-    plates = list(zip(plates, secs))
-    base, d = canvas(); fh, fp = mont(56, BOLD), mont(TXT, THIN)
-    y = put(d, wrap("А ТЕПЕРЬ ПОСМОТРИТЕ НА ЭТУ РАЗНИЦУ", fh, W - 2 * X - 40), fh, 56, 1.12, W / 2, 96, "c")
-    pill(d, W / 4, 366, "ДО", "c"); pill(d, W * 3 / 4, 366, "ПОСЛЕ", "c")
-    t_a, da = canvas(); t_b, db = canvas()
-    put(da, wrap("Посмотрите, как изменились очертания бёдер и ягодиц.", fp, 860), fp, TXT, 1.32, W / 2, y + 18, "c")
-    put(db, wrap("Особенно заметен переход от талии к бёдрам и округлость ягодиц в профиль.", fp, 860), fp, TXT, 1.32, W / 2, y + 18, "c")
+        cv = np.zeros((H, W, 3), np.uint8); yy = body_top - OWN_TOP[nm]; ch = CW * 4 // 3
+        c = np.asarray(img(nm).resize((CW, ch), Image.LANCZOS)); c0 = max(0, -yy); c1 = min(ch, H - yy)
+        cv[max(0, yy):yy + c1, x0:x0 + CW] = c[c0:c1]; plates.append(cv)
     tc = secs[0] + secs[1]
-    render(3, stills(plates, xf=0.5, z=0.025), silence(3, total),
+    render(3, stills(list(zip(plates, secs)), xf=0.5, z=0.025), silence(3, total),
            [(0, 99, done(base)), (0, tc - 0.15, done(t_a)), (tc - 0.25, 99, done(t_b))])
 
 
@@ -283,15 +294,17 @@ def st4():
     im, dr = canvas(); fh, fn = mont(54, BOLD), mont(28, THIN)
     hr = wrap("КОГДА РЕЗУЛЬТАТ ХОЧЕТСЯ РАССМОТРЕТЬ СО ВСЕХ СТОРОН", fh, W - 2 * X)
     nr = wrap("Показываю результат коррекции бёдер и ягодиц в движении.", fn, 760)
-    top = 1850 - lines_h(nr, 28, 1.3) - 24 - lines_h(hr, 54, 1.12)
-    shade(im, (0, top - 60, W, H + 200), 0.62)
-    y = put(dr, hr, fh, 54, 1.12, X, top) + 24
+    # headline and note on the upper back / bra (off the buttocks and thighs), subtitles over the shins
+    end = TOP + lines_h(hr, 54, 1.12) + 20 + lines_h(nr, 28, 1.3)
+    shade(im, (-100, TOP - 160, W + 100, end + 60), 0.55)
+    y = put(dr, hr, fh, 54, 1.12, X, TOP) + 20
     put(dr, nr, fn, 28, 1.3, X, y, a=235)
+    shade(im, (200, BOT - 110, W - 200, BOT + 10), 0.35, 70)
     ws = [(30.9, 30.98, "Всё"), (30.98, 31.76, "прекрасно,"), (31.76, 32.04, "у вас"), (32.04, 32.5, "вообще"), (32.5, 34.56, "фигура"),
           (34.58, 34.94, "просто"), (34.94, 35.6, "пушка!"), (35.62, 35.78, "У вас"), (35.78, 36.02, "ещё"), (36.02, 36.52, "талия"),
           (36.52, 36.76, "такая"), (36.76, 37.5, "узкая.")]
     render(4, frames_video(v, a, d), sound(4, v, a, d, mute=[(28.55, 30.86)], tone=24.0, fo=0.4), [(0, 99, done(im))],
-           subs_from(ws, a), (W / 2, 330))
+           subs_from(ws, a), (W / 2, BOT - 60))
 
 
 for n, f in [(1, st1), (2, st2), (3, st3), (4, st4)]:
