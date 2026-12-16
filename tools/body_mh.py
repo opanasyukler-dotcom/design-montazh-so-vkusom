@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """A realistic female figure for the «зеркало» reel, from the MakeHuman base mesh and targets (both CC0,
-github.com/makehumancommunity/makehuman): a young woman after two births, from the base of the neck to mid-thigh,
+github.com/makehumancommunity/makehuman): a young woman after two births, from the base of the neck to the feet,
 without the head and the arms (a sculpture, nothing identifiable), the nipples smoothed away.
 
   base  (before): the breast emptied and lower (min firmness), the buttocks flatter, the hip dips («ямки») pressed in
   morph «breast» : the breast after augmentation (fuller cup, max firmness, a full upper pole)
   morph «glutes» : the buttocks after lipofilling (more volume, the hip dips filled)
+  morph «flat»   : no breast (the pectoral muscle surface, drawn as the muscle layer under the gland)
 
 Writes JSON {index, pos (base), d: {breast, glutes} (deltas), anchors} for three.js.
 usage: python3 tools/body_mh.py <base.obj> <makehuman/data/targets dir> <out.json> [debug.png]
@@ -42,9 +43,11 @@ AFTER_BR = B + target(br + 'maxcup-maxfirmness', 0.95)                          
 AFTER_GL = B + target('buttocks/buttocks-volume-incr', 0.45)                      # the buttocks after (no dips)
 S = {'base': BEFORE,
      'breast': BEFORE + (AFTER_BR - (B + target(br + 'maxcup-minfirmness', 0.7))),
-     'glutes': BEFORE + (dips(AFTER_GL, 0.0) - dips(B + target('buttocks/buttocks-volume-decr', 0.35), 0.16))}
+     'glutes': BEFORE + (dips(AFTER_GL, 0.0) - dips(B + target('buttocks/buttocks-volume-decr', 0.35), 0.16)),
+     # the muscle layer under the breast: the chest with no breast at all (a flat pectoral surface)
+     'flat': BEFORE + (B + target(br + 'mincup-maxfirmness', 1.0) - (B + target(br + 'maxcup-minfirmness', 0.7)))}
 # the figure: mid-thigh to the base of the neck, the arms off at the shoulders; openings capped
-Y0, Y1 = -2.7, 5.55
+Y0, Y1 = -9.0, 5.55
 def keep(p): return Y0 < p[1] < Y1 and abs(p[0]) < 1.52 + 0.6 * max(0.0, p[1] - 3.85) + (9 if p[1] < 2.6 else 0)
 ok = np.array([keep(p) for p in B])
 tris = []
@@ -111,14 +114,14 @@ print('caps', [len(L) for L in caps], 'verts', len(St['base']))
 out = {}
 for k, P in St.items():
     v2, f2 = trimesh.remesh.subdivide_loop(P, T, iterations=1); out[k] = v2
-c = out['base'].mean(0); c[1] = 1.5
+c = out['base'].mean(0); c[1] = (Y0 + Y1) / 2
 anch = {}
 for k, P in out.items():
-    Q = P - c; band = Q[(np.abs(Q[:, 0] - 0.95) < 0.1) & (Q[:, 1] > 0.5) & (Q[:, 1] < 3.0)]
+    Q = P - c; band = Q[(np.abs(Q[:, 0] - 0.95) < 0.1) & (Q[:, 1] + c[1] > 2.0) & (Q[:, 1] + c[1] < 4.5)]
     anch[k + '_nip'] = band[np.argmax(band[:, 2])].round(3).tolist()
-    side = Q[(Q[:, 1] > -1.8) & (Q[:, 1] < -0.9)]
-    anch[k + '_dip'] = [float(side[:, 0].max()), -1.35, -0.15]
+    side = Q[(Q[:, 1] + c[1] > -0.3) & (Q[:, 1] + c[1] < 0.6)]
+    anch[k + '_dip'] = [float(side[:, 0].max()), 0.15 - c[1], -0.15]
 json.dump({'index': f2.astype(int).ravel().tolist(), 'pos': np.round(out['base'] - c, 4).ravel().tolist(),
-           'd': {k: np.round(out[k] - out['base'], 4).ravel().tolist() for k in ('breast', 'glutes')}, 'anchors': anch},
+           'd': {k: np.round(out[k] - out['base'], 4).ravel().tolist() for k in ('breast', 'glutes', 'flat')}, 'anchors': anch},
           open(OUT, 'w'))
 print('out', len(out['base']), 'verts', len(f2), 'tris', anch)

@@ -1,6 +1,6 @@
 """Cut segments from a phone video, blur ONE tracked face (the patient) and write a clean intermediate clip.
 
-usage: python3 face_blur_track.py MODEL.onnx SRC OUT pick a0-b0 [a1-b1 ...]
+usage: [BLUR_HEAD=1] python3 face_blur_track.py MODEL.onnx SRC OUT pick a0-b0 [a1-b1 ...]
   pick: "top" = start from the highest face in the first frame (standing patient next to a seated doctor),
         "big" = start from the largest face.
 Segments are joined in order; audio is cut the same way.  Missed detections hold the last box.
@@ -10,6 +10,8 @@ import numpy as np, cv2
 
 MODEL, SRC, OUT, PICK = sys.argv[1:5]
 SEGS = [tuple(map(float, s.split("-"))) for s in sys.argv[5:]]
+import os
+HEAD = os.environ.get('BLUR_HEAD') == '1'                         # BLUR_HEAD=1: blur the whole head, crown to neck
 
 
 def probe(path):
@@ -49,8 +51,12 @@ for a, b in SEGS:
             misses += 1
         if prev is not None:
             x, y, bw, bh = prev
-            cx, cy = x + bw / 2, y + bh / 2.1
-            ax, ay = bw * 0.62, bh * 0.82                                 # the face itself, not the whole head
+            if HEAD:                                                      # the whole head: from the crown to the neck
+                cx, cy = x + bw / 2, y + bh * 0.42
+                ax, ay = bw * 0.95, bh * 1.25
+            else:
+                cx, cy = x + bw / 2, y + bh / 2.1
+                ax, ay = bw * 0.62, bh * 0.82                             # the face itself, not the whole head
             R = int(max(ax, ay) * 1.9)                                    # room for a long soft edge
             x0, y0, x1, y1 = max(int(cx - R), 0), max(int(cy - R), 0), min(int(cx + R), w), min(int(cy + R), h)
             if x1 > x0 and y1 > y0:

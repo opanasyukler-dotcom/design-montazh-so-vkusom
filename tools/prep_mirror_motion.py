@@ -13,14 +13,14 @@ Writes to <pub>:
   timeline.json (scenes, keys, words), audio.wav (her voice and quiet CapCut-style accents: pops, clicks, a ding, a
   shutter, typing; no music, no whooshes)
 
-usage: python3 tools/prep_mirror_motion.py <drive dir> <words json of IMG_1616> <yunet.onnx> <pub dir>
+usage: python3 tools/prep_mirror_motion.py <drive dir> <words json of IMG_1616> <yunet.onnx> <pub dir> <sticker.png>
 """
 import os, sys, json, subprocess, wave, numpy as np, cv2
 from PIL import Image, ImageOps
 import pillow_heif
 pillow_heif.register_heif_opener()
 
-SRC, WORDS_JSON, YUNET, PUB = [os.path.abspath(a) for a in sys.argv[1:5]]
+SRC, WORDS_JSON, YUNET, PUB, STICKER = [os.path.abspath(a) for a in sys.argv[1:6]]   # STICKER: the clinic's round sticker (RGBA png)
 os.makedirs(PUB, exist_ok=True)
 HERE = os.path.dirname(os.path.abspath(__file__))
 SR, FPS = 48000, 30
@@ -38,7 +38,7 @@ GROUPS = [  # (name, [(src a, src b), ...]) — the pieces of one sentence play 
     ("G", [(101.34, 102.60), (104.10, 106.14), (106.18, 109.40)]), # Первые дни, конечно, думаю: а надо было, а надо было? А потом, как я всё легче стала, говорю: да, конечно, надо было.
     ("H", [(112.14, 115.20)]),                                     # Мне очень нравится сейчас грудь, как я хотела.
 ]
-GAP = {"A": 0.2, "B": 0.35, "C": 0.25, "D": 0.3, "E": 0.3, "F": 0.3, "G": 2.2, "H": 0.3}   # 2.2 s before G: the lipofilling shots
+GAP = {"A": 0.2, "B": 0.35, "C": 0.25, "D": 0.3, "E": 0.3, "F": 0.3, "G": 1.6, "H": 0.3}   # 1.6 s before G: the first before/after collage
 INNER = 0.06
 PARTS, t = [], 0.0
 for name, pieces in GROUPS:
@@ -80,16 +80,16 @@ K = {**{"g" + n: v for n, v in GS.items()}, "zerk": wt("зеркале"), "krasi
      "dumali": wt("думали"), "lipo": wt("липофилинг"), "impl": wt("импланты"), "sdelali": wt("сделали"), "progad": wt("прогадали"),
      "pervye": wt("первые"), "nado1": wt("надо"), "nado2": wt("надо", 1), "apotom": wt("потом", 0, GS["G"]), "da": wt("да"),
      "nado3": wt("надо", 2), "nrav": wt("нравится"), "hotela": wt("хотела", 0, GS["H"]), "vend": VEND}
-SCN = {"hook": 0.0, "back": 1.15, "mirror": K["zerk"] + 0.45, "int1": GS["B"] - 0.1, "b59": K["kach"] + 0.2,
+SCN = {"hook": 0.0, "back": 1.15, "bv1": K["zerk"] + 0.45, "bv2": K["krasiv"] - 0.9, "int1": GS["B"] - 0.1, "b59": K["kach"] + 0.2,
        "chest": K["grud"] - 0.15, "deflate": K["poter"] - 0.05, "backv": K["vseg"] - 0.1, "dips": K["yamki"] - 0.55,
-       "int2": GS["D"] - 0.1, "fear": K["polg"] + 0.9, "chat": GS["E"] - 0.15, "week": K["techen"] - 0.25, "or82": K["nedeli"] + 0.25,
-       "or18": K["organ"] + 0.15, "choice": GS["F"] - 0.15, "xray": K["sdelali"] - 0.2, "orbr": K["progad"] - 0.45,
-       "fat": K["progad"] + 0.55, "or95": GS["G"] - 0.95, "int3": GS["G"] - 0.1, "yes": K["apotom"] - 0.1,
+       "int2": GS["D"] - 0.1, "fear": K["polg"] + 0.9, "chat": GS["E"] - 0.15, "week": K["techen"] - 0.25, "or82": K["organ"] - 0.15,
+       "choice": GS["F"] - 0.15, "xray": K["sdelali"] - 0.2, "orbr": K["progad"] - 0.45,
+       "col0": K["progad"] + 0.6, "int3": GS["G"] - 0.1, "yes": K["apotom"] - 0.1,
        "res1": GS["H"] - 0.15, "res2": GS["H"] + 1.55, "res3": GS["H"] + 3.1, "end": VEND + 1.6}
 
 # ---- the interview with her face blurred
 out = os.path.join(PUB, "int.mp4")
-if not os.path.exists(out): run("python3", os.path.join(HERE, "face_blur_track.py"), YUNET, INT, out, "big", f"{INT0}-151.0")
+if not os.path.exists(out): run("env", "BLUR_HEAD=1", "python3", os.path.join(HERE, "face_blur_track.py"), YUNET, INT, out, "big", f"{INT0}-151.0")
 
 # ---- the before videos, the top cut off (her chin and face), 1080x1920
 def vclip(name, src, top, extra=""):
@@ -99,30 +99,46 @@ def vclip(name, src, top, extra=""):
     h = 1920 * (1 - top); k = 1920 / h
     vf = f"scale=1080:1920,crop=1080:{int(h)}:0:{int(1920 * top)},scale={int(1080 * k) // 2 * 2}:1920:flags=lanczos,crop=1080:1920{extra}"
     run("ffmpeg", "-v", "error", "-y", "-i", os.path.join(SRC, src), "-an", "-vf", vf + ",fps=30", "-c:v", "libx264", "-crf", "17", "-pix_fmt", "yuv420p", o)
-vclip("b58.mp4", "IMG_6358.MOV", 0.07)
-vclip("b59.mp4", "IMG_6359.MOV", 0.13)
-for n, f in (("or82.mp4", "IMG_6382.MP4"), ("or95.mp4", "IMG_6395.MP4"), ("or18.mp4", "IMG_6418.MP4")):
+vclip("b58.mp4", "IMG_6358.MOV", 0.11)                               # the chin, and the tattoo on her shoulder, stay above the cut
+vclip("b59.mp4", "IMG_6359.MOV", 0.17)
+for n, f in (("or82.mp4", "IMG_6382.MP4"), ("or18.mp4", "IMG_6418.MP4")):
     vclip(n, f, 0.0, ",eq=brightness=0.03:saturation=1.05")
 
-# ---- the photos in aligned pairs: (file, shoulder line, crotch line, body centre x) as fractions of the photo;
-#      in the frame the shoulders sit at y 430 and the crotch at y 1250; above the chin everything goes black
+# ---- the photos in aligned pairs: (file, shoulder line, crotch line, body centre x, chin) as fractions of the photo;
+#      the whole body from the neck to the feet: the shoulders at y 270, the crotch at y 1060; above the chin everything goes black
 LM = {"front_before": ("IMG_6325.heic", 0.062, 0.640, 0.50, 0.0), "front_after": ("IMG_1590.JPG", 0.092, 0.520, 0.50, 0.072),
-      "q_before": ("IMG_6332.heic", 0.060, 0.622, 0.50, 0.0), "q_after": ("IMG_1593.JPG", 0.185, 0.565, 0.55, 0.175),
+      "q_before": ("IMG_6332.heic", 0.060, 0.622, 0.50, 0.0), "q_after": ("IMG_1593.JPG", 0.185, 0.62, 0.55, 0.175),
       "back_before": ("IMG_6344.heic", 0.080, 0.665, 0.50, 0.0), "back_after": ("IMG_1599.JPG", 0.060, 0.552, 0.50, 0.03),
       "side_after": ("IMG_1595.JPG", 0.090, 0.560, 0.50, 0.06)}
-YS, YC = 360, 1300
+# her tattoos, blurred: (x, y, radius) as fractions of the photo width / height / width
+TAT = {"front_before": [(0.72, 0.137, 0.045)], "front_after": [(0.70, 0.112, 0.04)],
+       "back_before": [(0.64, 0.208, 0.11)], "back_after": [(0.64, 0.154, 0.10)]}
+YS, YC = 250, 1150
 for k, (f, ys, yc, cx, chin) in LM.items():
     o = os.path.join(PUB, f"ph_{k}.jpg")
     if os.path.exists(o): continue
     im = ImageOps.exif_transpose(Image.open(os.path.join(SRC, f))).convert("RGB"); W0, H0 = im.size
+    src = np.asarray(im)[:, :, ::-1].copy()
+    for fx, fy, fr in TAT.get(k, []):
+        r = int(fr * W0); bl = cv2.GaussianBlur(src, (0, 0), r * 0.35)
+        m = np.zeros(src.shape[:2], np.float32); cv2.ellipse(m, (int(fx * W0), int(fy * H0)), (r, int(r * 1.15)), 0, 0, 360, 1, -1)
+        m = cv2.GaussianBlur(m, (0, 0), r * 0.25)[..., None]; m = np.clip(m * 1.4, 0, 1)
+        src = (src * (1 - m) + bl * m).astype(np.uint8)
     s = (YC - YS) / ((yc - ys) * H0)                               # photo px -> frame px
     M = np.float32([[s, 0, 540 - cx * W0 * s], [0, s, YS - ys * H0 * s]])
-    a = cv2.warpAffine(np.asarray(im)[:, :, ::-1], M, (1080, 1920), flags=cv2.INTER_LANCZOS4, borderValue=(0, 0, 0))
+    a = cv2.warpAffine(src, M, (1080, 1920), flags=cv2.INTER_LANCZOS4, borderValue=(0, 0, 0))
     ycut = int(YS + (chin + 0.012 - ys) * H0 * s) if chin > 0 else int(YS - 0.03 * H0 * s)   # the chin line (with a margin)
     ycut = max(0, ycut)
     ramp = np.clip((np.arange(1920) - ycut) / 60.0, 0, 1)[:, None, None]
+    ybot = int(YS + (1 - ys) * H0 * s)                             # the photo's lower edge: a soft fade to black
+    ramp = ramp * np.clip((ybot - np.arange(1920)) / 70.0, 0, 1)[:, None, None]
     a = (a * ramp).astype(np.uint8)
     cv2.imwrite(o, a, [cv2.IMWRITE_JPEG_QUALITY, 93])
+# the operating-table clip: her nipples under the clinic's round stickers (tracked; the right one placed by hand)
+o = os.path.join(PUB, "or82s.mp4")
+if not os.path.exists(o):
+    run("env", f"STICKER={STICKER}", "python3", os.path.join(HERE, "sticker_track.py"), os.path.join(PUB, "or82.mp4"), o, "2.0", "150,745,70",
+        "0:840:730/0.4:810:740/0.8:800:780/1.2:850:820/1.6:950:920/2.0:1010:980@62")
 run("cp", os.path.join(os.path.dirname(PUB), "pub_imp", "logo.png"), os.path.join(PUB, "logo.png")) if not os.path.exists(os.path.join(PUB, "logo.png")) else None
 
 json.dump({"dur": DUR, "fps": FPS, "scenes": SCN, "keys": K, "vend": VEND, "int0": INT0,
@@ -171,16 +187,17 @@ def put(s, tt, g):
     i = int(tt * SR)
     if 0 <= i < n: fx[i:i + len(s)] += s[:n - i] * g
 S = SCN
-put(pop(), 0.15, 0.10); put(click(), S["back"], 0.08); put(ding(2093), S["mirror"] + 0.3, 0.035)
+put(pop(), 0.15, 0.10); put(click(), S["back"], 0.08); put(click(), S["bv1"], 0.07); put(click(), S["bv2"], 0.07)
 put(pop(), S["int1"] + 0.35, 0.08); put(click(), S["b59"], 0.07)
 put(pop(), S["chest"] + 0.3, 0.08); put(click(), S["backv"], 0.07); put(pop(), S["dips"] + 0.45, 0.08); put(pop(), S["dips"] + 0.65, 0.07)
 put(click(), K["polg"], 0.08); put(click(), K["god"], 0.08); put(pop(), S["fear"] + 0.3, 0.08)
-put(typing(1.4), S["chat"] + 0.5, 0.05); put(sent(), K["gotova"] + 0.45, 0.10)
-for j in range(7): put(click(), S["week"] + 0.2 + j * 0.09, 0.06)
-put(shutter(), S["or82"], 0.08); put(shutter(), S["or18"], 0.07)
+put(typing(1.2), K["sobr"], 0.05); put(sent(), K["napis"] + 0.55, 0.09); put(typing(0.8), K["napis"] + 0.8, 0.05)
+put(sent(), K["nado1"] - 0.05, 0.08); put(sent(), K["gotova"] + 0.45, 0.10)
+for j in range(7): put(click(), S["week"] + 0.25 + j * 0.2, 0.06)
+put(shutter(), S["or82"], 0.08)
 put(pop(), S["choice"] + 0.3, 0.07); put(pop(), S["choice"] + 0.55, 0.07); put(ding(1760), K["impl"] + 0.15, 0.03)
-put(pop(), S["xray"] + 0.4, 0.07); put(pop(), S["fat"] + 0.3, 0.07)
-put(pop(), K["nado1"], 0.06); put(pop(), K["nado2"], 0.06); put(ding(2349), K["da"], 0.035)
+put(pop(), S["xray"] + 0.4, 0.07); put(shutter(), S["col0"], 0.07)
+put(pop(), K["nado2"], 0.06); put(ding(2349), K["da"], 0.035)
 put(shutter(), S["res1"], 0.07); put(click(), S["res2"], 0.07); put(click(), S["res3"], 0.07); put(ding(1568), S["end"] + 0.2, 0.035)
 mix = vo + fx; mix /= np.abs(mix).max() * 1.05
 rawf = os.path.join(os.path.dirname(PUB), "mir_mix_raw.wav")
