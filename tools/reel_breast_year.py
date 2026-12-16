@@ -7,7 +7,7 @@ and angle: the photos are aligned on the shoulder line and the shoulder-to-elbow
 An operating-room opening with the headline. No voice-over, no music: quiet sound effects only, and one live exchange from the one-year clip (subtitled, speaker chips).
 The patient's face is never readable: everything above the neck is heavily blurred (no dark patches, no outlines on the text).
 
-usage: REEL_SRC=<dir: logo.png, music.wav, tick.wav, keys/, sfx_ref/, IMG_*.png (the photos, upright),
+usage: REEL_SRC=<dir: logo.png, music.wav, tick.wav, keys/, sfx_ref/, IMG_*.png (the photos, upright; IMG_6060/6063/6065 = the clinic's retouched first-days shots, registered onto the originals by tools/register_retouched.py),
                  _work/IMG_{5863,5871,6071,2289}.mp4 (1080x1920 30 fps) + IMG_2289.wav>  REEL_OUT=<dir>
        python3 tools/reel_breast_year.py [--preview t1,t2 | --cover | --audio-only]
 """
@@ -549,7 +549,8 @@ def head_blur(fr, y_cut, feather):
 # per photo, on the photo scaled to 900 px high: the cut (below the chin), the knees (or the photo's foot), the chest from side to side (profile: back to breast)
 FIT = {"5847": (80, 760, 240, 525), "6060": (95, 900, 155, 580), "2272": (150, 900, 95, 440),
        "5850": (70, 790, 175, 430), "2284": (50, 760, 125, 370),
-       "5854": (75, 800, 197, 432), "6065": (105, 900, 172, 467), "2282": (50, 760, 133, 328)}
+       "5854": (75, 800, 197, 432), "6065": (105, 900, 172, 467), "2282": (50, 760, 133, 328),
+       "6063": (55, 900, 50, 495)}
 _FR = {}
 def fit(n, w=W, h=H):
     """neck to knees filling the frame, the whole chest always inside, the face cut off above the neck;
@@ -573,7 +574,7 @@ def fit(n, w=W, h=H):
 def full_photo(n, cx=None): return fit(n, W, H)
 # shoulder line y and shoulder-to-elbow length (900-px photo): every photo of a collage on one shoulder line, at one body scale
 LM = {"5847": (88, 252), "6060": (103, 345), "2272": (165, 287), "5850": (70, 260), "2284": (60, 260),
-      "5854": (95, 270), "6065": (115, 340), "2282": (50, 235)}
+      "5854": (95, 270), "6065": (115, 340), "2282": (50, 235), "6063": (100, 410)}
 SH = 0.06                                             # the shoulder line sits this many spans under the card's top edge (the cut: below the chin)
 def aligned(n, s, w, h, yb):
     """shoulder line at SH*s, body scale s px per shoulder-to-elbow, the chest centred and never cut; the foot fades out at yb"""
@@ -609,7 +610,7 @@ INTRO = 4.6                                          # the operating room with t
 HK = [INTRO + x for x in (0.0, 1.5, 5.5, 11.5)]    # the stages: ДО, несколько дней (signed), через год (signed, held), then all three
 T_S = HK[3] + 1.0; T_D, T_Y = T_S + 5.0, T_S + 10.5
 Y0, Y1 = 15.6, 22.9                                  # the one-year clip, source seconds: «Потрогаем?» … «Нет, боюсь…» (cut before «А вы в бюстгальтере?»)
-T_C = T_Y + (Y1 - Y0); CD = 2.2; T_F = T_C + 3 * CD; T_E = T_F + 3.3; ED = 2.2; DUR = T_E + 3 * ED + 0.2
+T_C = T_Y + (Y1 - Y0); CD = 2.2; T_F = T_C + 3 * CD; T_E = T_F + 3.3; ED = 2.2; DUR = T_E + 2 * ED + 0.2
 def Ry(src): return T_Y + src - Y0
 
 # ---------------- the hook: three stages, a cut on every beat, then all three side by side
@@ -699,7 +700,7 @@ CAP_Y = 1470
 
 # ---------------- comparison: ДО | через год, the same scale and angle (profile: all three stages)
 HC = center_drop(Drop(["250 И 270 МЛ.", "*РЕЗУЛЬТАТ ЧЕРЕЗ ГОД*"], 80, LX, 0, maxw=920)); HC.y = 1420
-PAIRS = [(("5847", "2272"), ("ДО", "ЧЕРЕЗ ГОД"), "АНФАС"), (("5850", "2284"), ("ДО", "ЧЕРЕЗ ГОД"), "ТРИ ЧЕТВЕРТИ"),
+PAIRS = [(("5847", "2272"), ("ДО", "ЧЕРЕЗ ГОД"), "АНФАС"), (("5850", "6063", "2284"), ("ДО", "ПЕРВЫЕ ДНИ", "ЧЕРЕЗ ГОД"), "ТРИ ЧЕТВЕРТИ"),
          (("5854", "6065", "2282"), ("ДО", "ПЕРВЫЕ ДНИ", "ЧЕРЕЗ ГОД"), "ПРОФИЛЬ")]
 def s_c(t):
     u = t - T_C; k = min(2, int(u / CD)); v = u - k * CD; names, labs, ang = PAIRS[k]
@@ -717,7 +718,7 @@ def s_f(t):
 # ---------------- the very end: ПОСЛЕ on top, ДО below, on black — as the clinic's own collage; one shoulder line and one scale
 BLACK_PG = np.float32([0, 0, 0])
 CAPE = Track(["Результат спустя год", "после операции"], 44, W // 2, 0, 500, WHITE, center=True)
-STACK = [("2272", "5847"), ("2284", "5850"), ("2282", "5854")]
+STACK = [("2284", "5850"), ("2282", "5854")]          # no straight-on (front) collage at the end: the client's call
 R0, RH = 0, 960                                       # two rows, edge to edge
 _CUT = {}
 def cutout(n):
@@ -745,7 +746,7 @@ def body_row(n, s):
         _FR[k_] = (rgba[..., :3] * m + BLACK_PG * (1 - m)).astype(np.float32)
     return _FR[k_]
 def s_e(t):
-    u = t - T_E; k = min(2, int(u / ED)); t0 = T_E + k * ED; a, b = STACK[k]; s = stack_s(a, b)
+    u = t - T_E; k = min(len(STACK) - 1, int(u / ED)); t0 = T_E + k * ED; a, b = STACK[k]; s = stack_s(a, b)
     fr = np.zeros((H, W, 3), np.float32) + BLACK_PG
     for j, (n, lab, cy) in enumerate(((a, "ПОСЛЕ", 420), (b, "ДО", 1060))):
         p = eo(0.25 + 0.75 * (t - t0 - j * 0.2) / 0.35) if t >= t0 + j * 0.2 else 0
@@ -787,7 +788,7 @@ def SFX_HOOK(put, U):
     put(U["ratchet"], T_Y - 1.0, 0.45); put(U["whoosh"], T_Y - 0.1, 0.4)          # the year wound forward
     for k in range(3): s0 = T_C + k * CD; put(U["whoosh" if k == 0 else "card"], s0 - 0.08, 0.4); put(U["roll"], s0 + 0.05, 0.4)
     put(U["whoosh"], T_F - 0.1, 0.4); put(U["snap"], T_F + 1.0, 0.4)
-    for k in range(3): s0 = T_E + k * ED; put(U["whoosh" if k == 0 else "card"], s0 - 0.08, 0.4); put(U["snap"], s0 + 0.3, 0.35)
+    for k in range(len(STACK)): s0 = T_E + k * ED; put(U["whoosh" if k == 0 else "card"], s0 - 0.08, 0.4); put(U["snap"], s0 + 0.3, 0.35)
 MUSIC = os.path.join(SRC, "music.wav"); M0 = 0.5; G_VO, G_GAP = 0.022, 0.075
 USE_MUSIC = False                                     # the client asked: no music, the sound pack only
 def track(n):
