@@ -7,9 +7,9 @@ IMG_6382 / 6395 / 6418.MP4 the operating room, IMG_63xx.heic before photos, IMG_
 
 Writes to <pub>:
   int.mp4     the interview 14.5-151 s with the patient's face blurred (tools/face_blur_track.py), 720x1280
-  b58.mp4, b59.mp4  the before videos, 1080x1920, the top cut off (no face)
-  or82.mp4, or95.mp4, or18.mp4  the operating room clips, 1080x1920
-  ph_<view>_<before|after>.jpg  the photos aligned in pairs (shoulders and crotch on the same lines), the face masked off
+  b58n.mp4, b59n.mp4  the before videos at their own framing, face and tattoos blurred (tools/body_clip.py)
+  or82.mp4, or18.mp4, or82s.mp4  the operating room clips, 1080x1920 (or82s: the clinic's stickers on the nipples)
+  ph_<view>_<before|after>.jpg  the whole photos, face and tattoos blurred
   timeline.json (scenes, keys, words), audio.wav (her voice and quiet CapCut-style accents: pops, clicks, a ding, a
   shutter, typing; no music, no whooshes)
 
@@ -31,22 +31,23 @@ def run(*a): subprocess.run(list(a), check=True)
 GROUPS = [  # (name, [(src a, src b), ...]) — the pieces of one sentence play back to back
     ("A", [(143.96, 150.25)]),                                     # Очень хотела видеть себя в зеркале такой, какой я раньше видела, с красивой грудью.
     ("B", [(15.10, 16.58), (17.86, 20.58)]),                       # После вторых родов, качество тела совершенно другое стало,
-    ("C", [(20.60, 22.12), (22.50, 24.22), (24.74, 29.45)]),       # грудь немножечко потеряла форму, и всегда меня беспокоила попа. У меня были такие ямки глубокие.
+    ("C", [(20.60, 22.12), (22.50, 24.22), (24.74, 29.45, 1.6)]),      # грудь немножечко потеряла форму, и всегда меня беспокоила попа. У меня были такие ямки глубокие.
     ("D", [(39.62, 41.50), (47.88, 49.34), (50.24, 52.30)]),       # Смотрела, наверное, где-то полгода, потом с этой мыслью выхаживала, где-то год.
     ("E", [(55.36, 60.18), (60.26, 64.00)]),                       # Всё собралась, написала, говорю: наверное, надо, всё, я готова. И в течение недели мы всё организовали уже.
     ("F", [(115.68, 116.85), (117.30, 120.45), (120.62, 123.70)]), # Мы ещё думали, как сделать липофилинг или импланты. И всё-таки сделали импланты и не прогадали.
     ("G", [(101.34, 102.60), (104.10, 106.14), (106.18, 109.40)]), # Первые дни, конечно, думаю: а надо было, а надо было? А потом, как я всё легче стала, говорю: да, конечно, надо было.
     ("H", [(112.14, 115.20)]),                                     # Мне очень нравится сейчас грудь, как я хотела.
 ]
-GAP = {"A": 0.2, "B": 0.35, "C": 0.25, "D": 0.3, "E": 0.3, "F": 0.3, "G": 1.6, "H": 0.3}   # 1.6 s before G: the first before/after collage
+GAP = {"A": 0.2, "B": 0.35, "C": 0.25, "D": 1.3, "E": 0.3, "F": 1.0, "G": 2.8, "H": 0.3}   # pauses that let the 3D scenes and the first collage breathe
 INNER = 0.06
 PARTS, t = [], 0.0
 for name, pieces in GROUPS:
     t += GAP[name]
-    for i, (a, b) in enumerate(pieces):
-        if i: t += INNER
+    for i, pc in enumerate(pieces):
+        a, b = pc[:2]
+        if i: t += pc[2] if len(pc) > 2 else INNER                 # a third number: a longer pause before this piece (a 3D scene holds)
         PARTS.append((a, b, round(t, 3), name)); t += b - a
-VEND = t; DUR = round(VEND + 4.3, 2)                               # the end card holds after the last words
+VEND = t; DUR = round(VEND + 5.6, 2)                               # the end card holds after the last words
 
 FIX = {"видеться": "видеть себя", "попом.": "попа.", "яминки": "ямки", "немножечко": "немножечко", "все": "всё", "еще": "ещё",
        "все-таки": "всё-таки", "думаю,": "думаю:", "говорю,": "говорю:", "было.": "было?", "беспокоило": "беспокоила", "все,": "всё,"}
@@ -80,12 +81,12 @@ K = {**{"g" + n: v for n, v in GS.items()}, "zerk": wt("зеркале"), "krasi
      "dumali": wt("думали"), "lipo": wt("липофилинг"), "impl": wt("импланты"), "sdelali": wt("сделали"), "progad": wt("прогадали"),
      "pervye": wt("первые"), "nado1": wt("надо"), "nado2": wt("надо", 1), "apotom": wt("потом", 0, GS["G"]), "da": wt("да"),
      "nado3": wt("надо", 2), "nrav": wt("нравится"), "hotela": wt("хотела", 0, GS["H"]), "vend": VEND}
-SCN = {"hook": 0.0, "back": 1.15, "bv1": K["zerk"] + 0.45, "bv2": K["krasiv"] - 0.9, "int1": GS["B"] - 0.1, "b59": K["kach"] + 0.2,
-       "chest": K["grud"] - 0.15, "deflate": K["poter"] - 0.05, "backv": K["vseg"] - 0.1, "dips": K["yamki"] - 0.55,
-       "int2": GS["D"] - 0.1, "fear": K["polg"] + 0.9, "chat": GS["E"] - 0.15, "week": K["techen"] - 0.25, "or82": K["organ"] - 0.15,
-       "choice": GS["F"] - 0.15, "xray": K["sdelali"] - 0.2, "orbr": K["progad"] - 0.45,
-       "col0": K["progad"] + 0.6, "int3": GS["G"] - 0.1, "yes": K["apotom"] - 0.1,
-       "res1": GS["H"] - 0.15, "res2": GS["H"] + 1.55, "res3": GS["H"] + 3.1, "end": VEND + 1.6}
+SCN = {"hook": 0.0, "bv1": K["zerk"] + 0.45, "int1": GS["B"] - 0.1, "b59": K["kach"] + 0.2,
+       "deflate": K["poter"] - 0.05, "backv": K["vseg"] - 0.1, "dips": K["yamki"] - 0.55,
+       "int2": GS["D"] - 0.1, "fear": K["polg"] + 0.9, "chat": GS["E"] - 0.15, "week": K["techen"] - 0.25, "or82": K["organ"] + 0.35,
+       "choice": GS["F"] - 0.15, "xray": K["sdelali"] - 0.2,
+       "col0": K["progad"] + 1.5, "int3": GS["G"] - 0.1, "yes": K["apotom"] - 0.1,
+       "res1": GS["H"] - 0.15, "res2": GS["H"] + 2.2, "res3": VEND + 1.2, "end": VEND + 3.4}
 
 # ---- the interview with her face blurred
 out = os.path.join(PUB, "int.mp4")
@@ -99,50 +100,38 @@ def vclip(name, src, top, extra=""):
     h = 1920 * (1 - top); k = 1920 / h
     vf = f"scale=1080:1920,crop=1080:{int(h)}:0:{int(1920 * top)},scale={int(1080 * k) // 2 * 2}:1920:flags=lanczos,crop=1080:1920{extra}"
     run("ffmpeg", "-v", "error", "-y", "-i", os.path.join(SRC, src), "-an", "-vf", vf + ",fps=30", "-c:v", "libx264", "-crf", "17", "-pix_fmt", "yuv420p", o)
-vclip("b58.mp4", "IMG_6358.MOV", 0.11)                               # the chin, and the tattoo on her shoulder, stay above the cut
-vclip("b59.mp4", "IMG_6359.MOV", 0.17)
 for n, f in (("or82.mp4", "IMG_6382.MP4"), ("or18.mp4", "IMG_6418.MP4")):
     vclip(n, f, 0.0, ",eq=brightness=0.03:saturation=1.05")
 
-# ---- the photos (two versions, see below) in aligned pairs: (file, shoulder line, crotch line, body centre x, chin) as fractions of the photo;
-#      the whole body from the neck to the feet: the shoulders at y 270, the crotch at y 1060; above the chin everything goes black
-LM = {"front_before": ("IMG_6325.heic", 0.062, 0.640, 0.50, 0.0), "front_after": ("IMG_1590.JPG", 0.092, 0.520, 0.50, 0.072),
-      "q_before": ("IMG_6332.heic", 0.060, 0.622, 0.50, 0.0), "q_after": ("IMG_1593.JPG", 0.185, 0.62, 0.55, 0.175),
-      "back_before": ("IMG_6344.heic", 0.080, 0.665, 0.50, 0.0), "back_after": ("IMG_1599.JPG", 0.060, 0.552, 0.50, 0.03),
-      "side_after": ("IMG_1595.JPG", 0.090, 0.560, 0.50, 0.06)}
-# her tattoos, blurred: (x, y, radius) as fractions of the photo width / height / width
-TAT = {"front_before": [(0.72, 0.137, 0.045)], "front_after": [(0.70, 0.112, 0.04)],
-       "back_before": [(0.645, 0.172, 0.095)], "back_after": [(0.64, 0.154, 0.10)]}
-YS, YC = 250, 1150
-for k, (f, ys, yc, cx, chin) in LM.items():
-    o = os.path.join(PUB, f"pc_{k}.jpg")                           # pc_: aligned in pairs, for the before/after collages
-    of = os.path.join(PUB, f"ph_{k}.jpg")                          # ph_: the body filling the whole screen, from the chin down
-    if os.path.exists(o) and os.path.exists(of): continue
-    im = ImageOps.exif_transpose(Image.open(os.path.join(SRC, f))).convert("RGB"); W0, H0 = im.size
-    src = np.asarray(im)[:, :, ::-1].copy()
-    for fx, fy, fr in TAT.get(k, []):
-        r = int(fr * W0); bl = cv2.GaussianBlur(src, (0, 0), r * 0.35)
-        m = np.zeros(src.shape[:2], np.float32); cv2.ellipse(m, (int(fx * W0), int(fy * H0)), (r, int(r * 1.15)), 0, 0, 360, 1, -1)
-        m = cv2.GaussianBlur(m, (0, 0), r * 0.25)[..., None]; m = np.clip(m * 1.4, 0, 1)
-        src = (src * (1 - m) + bl * m).astype(np.uint8)
-    s = (YC - YS) / ((yc - ys) * H0)                               # photo px -> frame px
-    M = np.float32([[s, 0, 540 - cx * W0 * s], [0, s, YS - ys * H0 * s]])
-    a = cv2.warpAffine(src, M, (1080, 1920), flags=cv2.INTER_LANCZOS4, borderValue=(0, 0, 0))
-    ycut = int(YS + (chin + 0.012 - ys) * H0 * s) if chin > 0 else int(YS - 0.03 * H0 * s)   # the chin line (with a margin)
-    ycut = max(0, ycut)
-    ramp = np.clip((np.arange(1920) - ycut) / 60.0, 0, 1)[:, None, None]
-    ybot = int(YS + (1 - ys) * H0 * s)                             # the photo's lower edge: a soft fade to black
-    ramp = ramp * np.clip((ybot - np.arange(1920)) / 70.0, 0, 1)[:, None, None]
-    a = (a * ramp).astype(np.uint8)
+# ---- the photos as they are (all 9:16: the whole photo fills the screen, nothing cut, nothing blacked out);
+#      only her face is blurred (generously, hair to chin) and her tattoos
+PH = {"front_before": "IMG_6325.heic", "front_after": "IMG_1590.JPG", "q_before": "IMG_6332.heic", "q_after": "IMG_1593.JPG",
+      "back_before": "IMG_6344.heic", "back_after": "IMG_1599.JPG", "side_after": "IMG_1595.JPG"}
+# her face: (x, y, rx, ry) as fractions of the photo width / height (the backs show only her hair)
+FACE = {"front_before": (0.48, 0.0, 0.16, 0.055), "front_after": (0.43, 0.025, 0.15, 0.075), "q_before": (0.47, 0.0, 0.16, 0.05),
+        "q_after": (0.56, 0.10, 0.16, 0.095), "side_after": (0.54, 0.03, 0.16, 0.075)}
+# her tattoos: (x, y, radius) as fractions of the photo width / height / width
+TAT = {"front_before": [(0.72, 0.125, 0.06)], "front_after": [(0.71, 0.11, 0.05)],
+       "back_before": [(0.645, 0.172, 0.095)], "back_after": [(0.64, 0.13, 0.085)]}
+def soft_blur(src, cx, cy, rx, ry, sigma):
+    bl = cv2.GaussianBlur(src, (0, 0), sigma)
+    m = np.zeros(src.shape[:2], np.float32); cv2.ellipse(m, (int(cx), int(cy)), (int(rx), int(ry)), 0, 0, 360, 1, -1)
+    m = np.clip(cv2.GaussianBlur(m, (0, 0), max(rx, ry) * 0.2) * 1.5, 0, 1)[..., None]
+    return (src * (1 - m) + bl * m).astype(np.uint8)
+for k, f in PH.items():
+    o = os.path.join(PUB, f"ph_{k}.jpg")
+    if os.path.exists(o): continue
+    im = ImageOps.exif_transpose(Image.open(os.path.join(SRC, f))).convert("RGB").resize((1080, 1920), Image.LANCZOS)
+    a = np.asarray(im)[:, :, ::-1].copy()
+    for fx, fy, fr in TAT.get(k, []): a = soft_blur(a, fx * 1080, fy * 1920, fr * 1080, fr * 1080 * 1.15, fr * 1080 * 0.4)
+    if k in FACE: fx, fy, rx, ry = FACE[k]; a = soft_blur(a, fx * 1080, fy * 1920, rx * 1080, ry * 1920, 38)
     cv2.imwrite(o, a, [cv2.IMWRITE_JPEG_QUALITY, 93])
-    # full screen: the photo from just below the chin to its lower edge, filling 1080x1920 (only background trimmed at the sides)
-    y0 = int(((chin + 0.012) if chin > 0 else ys - 0.012) * H0)     # no chin mark: just above the shoulder line
-    hc = H0 - y0; wc = hc * 9 / 16
-    if wc > W0: wc = W0; hc = wc * 16 / 9
-    x0 = int(np.clip(cx * W0 - wc / 2, 0, W0 - wc))
-    full = cv2.resize(src[y0:y0 + int(hc), x0:x0 + int(wc)], (1080, 1920), interpolation=cv2.INTER_AREA)
-    rt = np.clip(np.arange(1920) / 50.0, 0, 1)[:, None, None]       # a short soft edge at the cut
-    cv2.imwrite(of, (full * rt).astype(np.uint8), [cv2.IMWRITE_JPEG_QUALITY, 93])
+# ---- the before videos at their own framing, the face blurred (tools/body_clip.py), the tattoos blurred
+D = SRC
+for o, args in (("b58n.mp4", ["IMG_6358.MOV", "0", "21.7", "0.075", "915,200,55"]),
+                ("b59n.mp4", ["IMG_6359.MOV", "13.5", "24.5", "0.11", "2.5:812:288/4.0:832:280/5.0:840:280/6.0:820:280/7.0:800:282/8.0:760:300/9.0:680:300/10.0:660:300/11.0:600:300@60"])):
+    if not os.path.exists(os.path.join(PUB, o)):
+        run("python3", os.path.join(HERE, "body_clip.py"), os.path.join(D, args[0]), os.path.join(PUB, o), *args[1:])
 # the operating-table clip: her nipples under the clinic's round stickers (tracked; the right one placed by hand)
 o = os.path.join(PUB, "or82s.mp4")
 if not os.path.exists(o):
@@ -196,16 +185,16 @@ def put(s, tt, g):
     i = int(tt * SR)
     if 0 <= i < n: fx[i:i + len(s)] += s[:n - i] * g
 S = SCN
-put(pop(), 0.15, 0.10); put(click(), S["back"], 0.08); put(click(), S["bv1"], 0.07); put(click(), S["bv2"], 0.07)
+put(pop(), 0.15, 0.10); put(click(), S["bv1"], 0.07)
 put(pop(), S["int1"] + 0.35, 0.08); put(click(), S["b59"], 0.07)
-put(pop(), S["chest"] + 0.3, 0.08); put(click(), S["backv"], 0.07); put(pop(), S["dips"] + 0.45, 0.08); put(pop(), S["dips"] + 0.65, 0.07)
+put(click(), S["backv"], 0.07); put(pop(), S["dips"] + 1.6, 0.07); put(pop(), S["deflate"] + 1.6, 0.07)
 put(click(), K["polg"], 0.08); put(click(), K["god"], 0.08); put(pop(), S["fear"] + 0.3, 0.08)
 put(typing(1.2), K["sobr"], 0.05); put(sent(), K["napis"] + 0.55, 0.09); put(typing(0.8), K["napis"] + 0.8, 0.05)
 put(sent(), K["nado1"] - 0.05, 0.08); put(sent(), K["gotova"] + 0.45, 0.10)
-for j in range(7): put(click(), S["week"] + 0.25 + j * 0.2, 0.06)
+for j in range(7): put(click(), S["week"] + 0.25 + j * 0.22, 0.06)
 put(shutter(), S["or82"], 0.08)
 put(pop(), S["choice"] + 0.3, 0.07); put(pop(), S["choice"] + 0.55, 0.07); put(ding(1760), K["impl"] + 0.15, 0.03)
-put(pop(), S["xray"] + 0.4, 0.07); put(shutter(), S["col0"], 0.07)
+put(pop(), S["xray"] + 1.5, 0.07); put(shutter(), S["col0"], 0.07)
 put(pop(), K["nado2"], 0.06); put(ding(2349), K["da"], 0.035)
 put(shutter(), S["res1"], 0.07); put(click(), S["res2"], 0.07); put(click(), S["res3"], 0.07); put(ding(1568), S["end"] + 0.2, 0.035)
 mix = vo + fx; mix /= np.abs(mix).max() * 1.05

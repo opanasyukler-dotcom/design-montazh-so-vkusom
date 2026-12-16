@@ -131,78 +131,60 @@ const Lights: React.FC = () => (
   </>
 );
 
-/* ------------------------------------------------------------------ the composition: the whole body (neck to feet) on the left,
-   a round magnified callout of the opened layers on the right, joined by a thin line; labels name the layers */
-const FOV = 32, CAMZ = 10, SCALE = 0.42;   // the figure from the neck to the knees (below them it fades into the navy)
+/* ------------------------------------------------------------------ the composition, one calm camera move: first the figure
+   (neck to knees) on plain navy, then the camera glides in to the opened spot, which settles left of centre; the labels
+   (small navy plates, so they read over skin too) stand in a column on the right with thin leader lines */
+const FOV = 32, CAMZ = 10, SCALE = 0.42;
 /** sets the camera where it should be and points it (R3F would otherwise aim every camera at the origin) */
 const Look: React.FC<{p: number[]; at: number[]}> = ({p, at}) => {
   const {camera} = useThree(); camera.position.set(p[0], p[1], p[2]); camera.lookAt(at[0], at[1], at[2]); camera.updateMatrixWorld(); return null;
 };
 type View = {pos: number[]; rotY: number};
-/** where a body-space point lands on the 1080x1920 screen for the main camera */
-const project = (v: View, p: number[], camPos = [0, 0, CAMZ], scale = SCALE) => {
-  const m = new THREE.Matrix4().compose(new THREE.Vector3(...v.pos), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, v.rotY, 0)), new THREE.Vector3(scale, scale, scale));
-  const w = new THREE.Vector3(...p).applyMatrix4(m);
-  const cam = new THREE.PerspectiveCamera(FOV, W / H, 0.1, 100); cam.position.set(camPos[0], camPos[1], camPos[2]); cam.updateMatrixWorld(); cam.updateProjectionMatrix();
-  const s = w.clone().project(cam); return {x: (s.x + 1) / 2 * W, y: (1 - s.y) / 2 * H, w};
+const toWorld = (v: View, p: number[]) => {
+  const m = new THREE.Matrix4().compose(new THREE.Vector3(...v.pos), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, v.rotY, 0)), new THREE.Vector3(SCALE, SCALE, SCALE));
+  return new THREE.Vector3(...p).applyMatrix4(m);
 };
-const CALL = {x: 805, y: 650, r: 205};                               // the callout circle on screen
-export type Label = {text: string; at: number[]; side: 'l' | 'r'; a: number; dy?: number};
-const Medical: React.FC<{t: number; a: number; view: View; props: BodyProps; focus: number[]; zoomZ?: number; arrows?: React.ReactNode; callArrows?: React.ReactNode;
-  labels?: Label[]; callIn?: number}> = ({t, a, view, props, focus, zoomZ = 2.4, arrows, callArrows, labels = [], callIn = 0.35}) => {
+const toScreen = (w: THREE.Vector3, camPos: number[], at: number[]) => {
+  const cam = new THREE.PerspectiveCamera(FOV, W / H, 0.1, 100); cam.position.set(camPos[0], camPos[1], camPos[2]); cam.lookAt(at[0], at[1], at[2]);
+  cam.updateMatrixWorld(); cam.updateProjectionMatrix();
+  const s = w.clone().project(cam); return {x: (s.x + 1) / 2 * W, y: (1 - s.y) / 2 * H};
+};
+export type Label = {text: string; at: number[]; a: number};
+const Medical: React.FC<{t: number; a: number; view: View; props: BodyProps; focus: number[]; dist?: number; arrows?: React.ReactNode; labels?: Label[];
+  zoomAt?: number; spot?: {x: number; y: number}}> = ({t, a, view, props, focus, dist = 5.0, arrows, labels = [], zoomAt = 0.5, spot = {x: 400, y: 1000}}) => {
   const sIn = spr(t, a, 16, 1, 90);
-  const v = {...view, rotY: view.rotY + 0.03 * Math.sin((t - a) * 0.6)};
-  const f = project(v, focus);
-  const camC = [f.w.x, f.w.y, f.w.z + zoomZ];
-  const c = eo(t, a + callIn, 0.5);
+  const v = {...view, rotY: view.rotY + 0.025 * Math.sin((t - a) * 0.5)};
+  const fw = toWorld(v, focus);
+  // the close camera: straight in front of the spot, shifted so the spot lands at `spot` on the screen
+  const ppu = H / (2 * dist * Math.tan((FOV / 2) * Math.PI / 180));
+  const ox = (540 - spot.x) / ppu, oy = (spot.y - 960) / ppu;
+  const k = io(t, a + zoomAt, 1.0);
+  const at = [lerp(0, fw.x + ox, k), lerp(0, fw.y + oy, k), lerp(0, fw.z, k)];
+  const cp = [lerp(0, fw.x + ox, k), lerp(0, fw.y + oy, k), lerp(CAMZ, fw.z + dist, k)];
   return (
     <>
       <ThreeCanvas width={W} height={H} camera={{position: [0, 0, CAMZ], fov: FOV}} gl={{antialias: true}} style={{position: 'absolute', left: 0, top: 0}}>
         <Lights />
-        <Look p={[0, 0, CAMZ]} at={[0, 0, 0]} />
+        <Look p={cp} at={at} />
         <group position={v.pos as any} rotation={[0, v.rotY, 0]} scale={SCALE * lerp(0.96, 1, sIn)}>
           <Layered {...props} />
           {arrows}
         </group>
       </ThreeCanvas>
-      {/* cut at the knees: the legs fade into the background */}
-      <div style={{position: 'absolute', left: 0, top: 1560, width: W, height: H - 1560, background: `linear-gradient(180deg, rgba(0,12,40,0) 0%, ${NAVY} 45%, ${NAVY} 100%)`}} />
-      {/* the line from the spot to the callout */}
-      <svg width={W} height={H} style={{position: 'absolute', left: 0, top: 0, opacity: c}}>
-        <circle cx={f.x} cy={f.y} r={34} fill="none" stroke={WHITE} strokeWidth={2.5} strokeOpacity={0.9} />
-        <line x1={f.x + 34 * Math.cos(Math.atan2(CALL.y - f.y, CALL.x - f.x))} y1={f.y + 34 * Math.sin(Math.atan2(CALL.y - f.y, CALL.x - f.x))}
-          x2={lerp(f.x, CALL.x - CALL.r * Math.cos(Math.atan2(CALL.y - f.y, CALL.x - f.x)), c)} y2={lerp(f.y, CALL.y - CALL.r * Math.sin(Math.atan2(CALL.y - f.y, CALL.x - f.x)), c)}
-          stroke={WHITE} strokeWidth={2.5} strokeOpacity={0.9} />
-      </svg>
-      {/* the callout: the same scene, close */}
-      <div style={{position: 'absolute', left: CALL.x - CALL.r, top: CALL.y - CALL.r, width: CALL.r * 2, height: CALL.r * 2, borderRadius: '50%', overflow: 'hidden',
-        border: `3px solid ${WHITE}`, opacity: c, transform: `scale(${lerp(0.6, 1, c)})`, boxShadow: '0 20px 50px rgba(0,5,20,0.45)'}}>
-        <ThreeCanvas width={CALL.r * 2} height={CALL.r * 2} camera={{position: camC as any, fov: FOV}} gl={{antialias: true}} style={{position: 'absolute', left: 0, top: 0}}>
-          <Lights />
-          <Look p={camC} at={[f.w.x, f.w.y, f.w.z]} />
-          <group position={v.pos as any} rotation={[0, v.rotY, 0]} scale={SCALE * lerp(0.96, 1, sIn)}>
-            <Layered {...props} />
-            {callArrows ?? arrows}
-          </group>
-        </ThreeCanvas>
-      </div>
-      {/* the labels, with thin leader lines into the callout */}
+      {/* cut at the knees: the legs fade into the background (only while the whole figure is in view) */}
+      <div style={{position: 'absolute', left: 0, top: 1560, width: W, height: H - 1560, opacity: 1 - k, background: `linear-gradient(180deg, rgba(0,12,40,0) 0%, ${NAVY} 45%, ${NAVY} 100%)`}} />
       {labels.map((L, i) => {
-        const p = eo(t, L.a, 0.35); if (p <= 0) return null;
-        const q = project(v, L.at, camC, SCALE);
-        // callout camera has the callout's own aspect (1:1): map into the circle
-        const cam = new THREE.PerspectiveCamera(FOV, 1, 0.1, 100); cam.position.set(camC[0], camC[1], camC[2]); cam.updateMatrixWorld(); cam.updateProjectionMatrix();
-        const s = q.w.clone().project(cam); const px = CALL.x - CALL.r + (s.x + 1) / 2 * CALL.r * 2, py = CALL.y - CALL.r + (1 - s.y) / 2 * CALL.r * 2;
-        const ty = CALL.y + CALL.r + 40 + i * 64 + (L.dy ?? 0);
-        const tx = L.side === 'l' ? 120 : 660;
+        const p = eo(t, L.a, 0.45); if (p <= 0) return null;
+        const q = toScreen(toWorld(v, L.at), cp, at);
+        const ty = spot.y - 70 * (labels.length - 1) + i * 140, tx = 700;
         return (
           <React.Fragment key={i}>
             <svg width={W} height={H} style={{position: 'absolute', left: 0, top: 0, opacity: p}}>
-              <circle cx={px} cy={py} r={6} fill={WHITE} />
-              <polyline points={`${px},${py} ${px},${lerp(py, ty, 0.5)} ${tx + (L.side === 'l' ? 360 : 0)},${ty}`} fill="none" stroke={WHITE} strokeWidth={2} strokeOpacity={0.85} />
+              <circle cx={q.x} cy={q.y} r={7} fill={WHITE} stroke={NAVY} strokeWidth={2} />
+              <polyline points={`${q.x},${q.y} ${lerp(q.x, tx - 10, 0.6)},${ty} ${tx - 10},${ty}`} fill="none" stroke={WHITE} strokeWidth={2.5} />
             </svg>
-            <div style={{position: 'absolute', left: tx, top: ty - 22, width: 360, whiteSpace: 'nowrap', textAlign: L.side === 'l' ? 'right' : 'left', paddingLeft: L.side === 'r' ? 12 : 0, paddingRight: L.side === 'l' ? 12 : 0,
-              fontFamily: MONT, fontWeight: 500, fontSize: 24, letterSpacing: 1.5, color: WHITE, opacity: p, transform: `translateX(${(1 - p) * (L.side === 'l' ? -20 : 20)}px)`}}>{L.text}</div>
+            <div style={{position: 'absolute', left: tx, top: ty - 26, padding: '10px 18px', borderRadius: 14, background: 'rgba(0,12,40,0.72)', whiteSpace: 'nowrap',
+              fontFamily: MONT, fontWeight: 500, fontSize: 26, letterSpacing: 1.5, color: WHITE, opacity: p, transform: `translateX(${(1 - p) * 24}px)`}}>{L.text}</div>
           </React.Fragment>
         );
       })}
@@ -212,51 +194,46 @@ const Medical: React.FC<{t: number; a: number; view: View; props: BodyProps; foc
 
 const nipOf = (d: BodyData, b: number) => d.anchors.base_nip.map((v, i) => lerp(v, d.anchors.breast_nip[i], b));
 
-/** «грудь немножечко потеряла форму»: the breast lets go of its shape; the layers show the tissue thinned and sagging */
+/** «грудь немножечко потеряла форму»: the figure, the camera glides to the breast, the layers open, the breast lets go of its shape */
 export const Deflate3D: React.FC<{t: number; d: BodyData | null}> = ({t, d}) => {
   if (!d) return null;
-  const a = S.deflate, b = 1 - io(t, a + 0.3, 1.3);
-  const nip = nipOf(d, b), sw = eo(t, a + 0.15, 0.4);
+  const a = S.deflate, b = 1 - io(t, a + 1.5, 1.4);
+  const nip = nipOf(d, b), sw = eo(t, a + 1.1, 0.5);
   const view = {pos: [-0.63, -0.91, 0], rotY: -0.35};
-  const arr = eo(t, a + 0.5, 0.6);
-  const arrows = <>
-    {[1, -1].map((sg) => <Arrow key={sg} from={[nip[0] * sg * 1.25, nip[1] + 0.55, nip[2] + 0.2]} to={[nip[0] * sg * 1.25, nip[1] - 0.45, nip[2] + 0.2]} p={arr} r={0.03} />)}
-  </>;
-  return <Medical t={t} a={a} view={view} focus={nip} zoomZ={2.2}
+  const arr = eo(t, a + 1.6, 0.7);
+  const arrows = <Arrow from={[nip[0] * 1.3, nip[1] + 0.5, nip[2] + 0.2]} to={[nip[0] * 1.3, nip[1] - 0.45, nip[2] + 0.2]} p={arr} r={0.03} />;
+  return <Medical t={t} a={a} view={view} focus={nipOf(d, 1)} arrows={arrows}
     props={{d, breast: b, skinWin: [{c: nip, r: 0.62 * sw}], fatWin: [{c: [nip[0] - 0.05, nip[1] + 0.05, nip[2]], r: 0.3 * sw}], fib: [1, 0.3, 0]}}
-    arrows={arrows}
-    labels={[{text: 'КОЖА', at: [nip[0] + 0.55, nip[1] + 0.2, nip[2] - 0.05], side: 'r', a: a + 0.7},
-      {text: 'ЖИР И ЖЕЛЕЗА', at: [nip[0] + 0.3, nip[1] - 0.05, nip[2] - 0.05], side: 'r', a: a + 0.85},
-      {text: 'МЫШЦА', at: [nip[0] - 0.05, nip[1] + 0.05, nip[2] - 0.35], side: 'r', a: a + 1.0}]} />;
+    labels={[{text: 'КОЖА', at: [nip[0] + 0.5, nip[1] + 0.25, nip[2] - 0.05], a: a + 1.5},
+      {text: 'ЖИР И ЖЕЛЕЗА', at: [nip[0] + 0.25, nip[1] - 0.05, nip[2] - 0.05], a: a + 1.8},
+      {text: 'МЫШЦА', at: [nip[0] - 0.05, nip[1] + 0.05, nip[2] - 0.35], a: a + 2.1}]} />;
 };
 
-/** «ямки на ягодицах»: the back; the hip dips opened: a thin fat layer over the muscle; arrows point at the dips */
+/** «ямки на ягодицах»: the back; the camera glides to the hip dip, opened: little volume, a thin fat layer; arrows point in */
 export const Dips3D: React.FC<{t: number; a: number; d: BodyData | null}> = ({t, a, d}) => {
   if (!d) return null;
-  const dip = d.anchors.base_dip, sw = eo(t, a + 0.15, 0.4);
-  const view = {pos: [-0.63, -0.91, 0], rotY: Math.PI - 0.42};
-  const arr = eo(t, a + 0.4, 0.5);
+  const dip = d.anchors.base_dip, sw = eo(t, a + 1.1, 0.5);
+  const view = {pos: [-0.63, -0.91, 0], rotY: Math.PI - 0.95};
+  const arr = eo(t, a + 1.5, 0.6);
   const D = (sg: number) => [dip[0] * sg * 0.97, dip[1], dip[2] - 0.12];
-  const arrows = <>{[1, -1].map((sg) => <Arrow key={sg} from={[dip[0] * sg + sg * 0.9, dip[1] + 0.25, -0.7]} to={[dip[0] * sg + sg * 0.12, dip[1], -0.25]} p={arr} r={0.035} />)}</>;
-  return <Medical t={t} a={a} view={view} focus={D(-1)} zoomZ={2.4}
+  const arrows = <Arrow from={[-dip[0] - 0.9, dip[1] + 0.25, -0.7]} to={[-dip[0] - 0.12, dip[1], -0.25]} p={arr} r={0.035} />;
+  return <Medical t={t} a={a} view={view} focus={D(-1)} dist={5.5} spot={{x: 470, y: 1000}} arrows={arrows}
     props={{d, skinWin: [{c: D(1), r: 0.5 * sw}, {c: D(-1), r: 0.5 * sw}], fatWin: [{c: D(1), r: 0.24 * sw}, {c: D(-1), r: 0.24 * sw}], fib: [0.3, 1, 0]}}
-    arrows={arrows}
-    labels={[{text: 'ЯМКА: МАЛО ОБЪЁМА', at: [D(-1)[0], D(-1)[1] + 0.3, D(-1)[2]], side: 'r', a: a + 0.6},
-      {text: 'ТОНКИЙ СЛОЙ ЖИРА', at: [D(-1)[0] - 0.05, D(-1)[1] - 0.3, D(-1)[2]], side: 'r', a: a + 0.8}]} />;
+    labels={[{text: 'ЯМКА: МАЛО ОБЪЁМА', at: [D(-1)[0], D(-1)[1] + 0.3, D(-1)[2]], a: a + 1.6},
+      {text: 'ТОНКИЙ СЛОЙ ЖИРА', at: [D(-1)[0] - 0.05, D(-1)[1] - 0.2, D(-1)[2]], a: a + 1.9}]} />;
 };
 
-/** «сделали импланты»: the layers open; the implant goes under the gland, on the muscle; the breast fills and lifts (arrows) */
+/** «сделали импланты»: the figure, the camera glides to the breast; the implant goes under the gland, on the muscle; the breast fills (arrow up) */
 export const Implant3D: React.FC<{t: number; d: BodyData | null}> = ({t, d}) => {
   if (!d) return null;
-  const a = S.xray, imp = io(t, a + 0.25, 0.55), b = io(t, a + 0.45, 0.8);
-  const nip = nipOf(d, b), sw = eo(t, a + 0.05, 0.35);
+  const a = S.xray, imp = io(t, a + 1.0, 0.7), b = io(t, a + 1.2, 1.0);
+  const nip = nipOf(d, b), sw = eo(t, a + 0.9, 0.45);
   const view = {pos: [-0.63, -0.91, 0], rotY: -0.35};
   const impC = [nip[0] * 0.9, nip[1] + 0.12, 0.62];
-  const arr = eo(t, a + 0.7, 0.5);
-  const arrows = <>{[1, -1].map((sg) => <Arrow key={sg} from={[nip[0] * sg * 1.3, nip[1] - 0.45, nip[2] + 0.25]} to={[nip[0] * sg * 1.3, nip[1] + 0.45, nip[2] + 0.25]} p={arr} r={0.03} />)}</>;
-  return <Medical t={t} a={a} view={view} focus={nip} zoomZ={2.2} callIn={0.15}
+  const arr = eo(t, a + 1.6, 0.6);
+  const arrows = <Arrow from={[nip[0] * 1.3, nip[1] - 0.45, nip[2] + 0.25]} to={[nip[0] * 1.3, nip[1] + 0.45, nip[2] + 0.25]} p={arr} r={0.03} />;
+  return <Medical t={t} a={a} view={view} focus={nipOf(d, 0.5)} zoomAt={0.1} arrows={arrows}
     props={{d, breast: b, skinWin: [{c: nip, r: 0.66 * sw}], fatWin: [{c: [nip[0], nip[1] + 0.05, nip[2]], r: 0.4 * sw}], implant: imp, impC, fib: [1, 0.3, 0]}}
-    arrows={arrows}
-    labels={[{text: 'ИМПЛАНТ', at: [impC[0] - 0.1, impC[1], impC[2] + 0.25], side: 'r', a: a + 0.55},
-      {text: 'ЖЕЛЕЗА', at: [nip[0] + 0.45, nip[1] + 0.2, nip[2] - 0.1], side: 'r', a: a + 0.7}]} />;
+    labels={[{text: 'ИМПЛАНТ', at: [impC[0] - 0.1, impC[1], impC[2] + 0.25], a: a + 1.3},
+      {text: 'ЖЕЛЕЗА', at: [nip[0] + 0.4, nip[1] + 0.2, nip[2] - 0.1], a: a + 1.6}]} />;
 };

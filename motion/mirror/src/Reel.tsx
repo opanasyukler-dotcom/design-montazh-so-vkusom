@@ -27,9 +27,9 @@ const SCENES = Object.entries(S).sort((a, b) => a[1] - b[1]);
 const end = (name: string) => { const i = SCENES.findIndex(([n]) => n === name); return i + 1 < SCENES.length ? SCENES[i + 1][1] : DUR; };
 /** a cut: the new picture settles in from a hair larger (1.035 → 1) over a very short fade */
 const Layer: React.FC<{t: number; a: number; b: number; children: React.ReactNode}> = ({t, a, b, children}) => {
-  if (t < a || t >= b + 0.12) return null;
-  const s = spr(t, a, 16, 0.8, 170), o = t >= b ? 1 - io(t, b, 0.12) : 1;
-  return <AbsoluteFill style={{opacity: clamp(io(t, a, 0.1)) * o, transform: `scale(${lerp(1.035, 1, s)})`}}>{children}</AbsoluteFill>;
+  if (t < a || t >= b + 0.25) return null;
+  const o = t >= b ? 1 - io(t, b, 0.25) : 1;
+  return <AbsoluteFill style={{opacity: clamp(io(t, a, 0.25)) * o, transform: `scale(${lerp(1.02, 1, io(t, a, 1.2))})`}}>{children}</AbsoluteFill>;
 };
 const Clip: React.FC<{src: string; a: number; from?: number}> = ({src, a, from = 0}) => (
   <Sequence from={Math.round(a * FPS)} layout="none">
@@ -58,27 +58,24 @@ const Photo: React.FC<{src: string}> = ({src}) => (
 );
 /** a collage: before on the left, after on the right, each body whole */
 export const Collage: React.FC<{t: number; a: number; v: string}> = ({t, a, v}) => {
+  // the two whole photos side by side (each 540x960, nothing cut), on navy; ДО / ПОСЛЕ above them
   const half = (k: 'before' | 'after', x: number, at: number) => {
-    const p = eo(t, at, 0.45);
-    return (
-      <div style={{position: 'absolute', left: x, top: 0, width: 540, height: 1920, overflow: 'hidden', opacity: clamp(p * 2), transform: `translateY(${(1 - p) * 40}px)`}}>
-        <Img src={staticFile(`pc_${v}_${k}.jpg`)} style={{position: 'absolute', left: -270 + 540 * 0.04, top: 1920 * 0.04, width: 1080 * 0.92, height: 1920 * 0.92}} />
-      </div>
-    );
+    const p = eo(t, at, 0.6);
+    return <Img src={staticFile(`ph_${v}_${k}.jpg`)} style={{position: 'absolute', left: x, top: 440, width: 540, height: 960, opacity: clamp(p * 1.5), transform: `translateY(${(1 - p) * 30}px)`}} />;
   };
   return (
-    <AbsoluteFill style={{background: '#000'}}>
+    <AbsoluteFill style={{background: `radial-gradient(120% 70% at 50% 45%, ${NAVY2} 0%, ${NAVY} 75%)`}}>
       {half('before', 0, a)}
-      {half('after', 540, a + 0.25)}
-      <div style={{position: 'absolute', left: 539, top: 300, width: 2, height: 1250, background: 'rgba(255,255,255,0.35)'}} />
-      <Tag t={t} a={a + 0.1} text="ДО" x={270} />
-      <Tag t={t} a={a + 0.35} text="ПОСЛЕ" x={810} pink />
+      {half('after', 540, a + 0.3)}
+      <div style={{position: 'absolute', left: 539, top: 440, width: 2, height: 960, background: 'rgba(255,255,255,0.5)'}} />
+      <Tag t={t} a={a + 0.15} text="ДО" x={270} />
+      <Tag t={t} a={a + 0.45} text="ПОСЛЕ" x={810} pink />
     </AbsoluteFill>
   );
 };
 const Tag: React.FC<{t: number; a: number; text: string; x: number; pink?: boolean}> = ({t, a, text, x, pink}) => {
   const s = spr(t, a, 12, 0.7, 180);
-  return <div style={{position: 'absolute', left: x - 200, width: 400, top: 250, textAlign: 'center', fontFamily: BEBAS, fontSize: 64, color: pink ? PINK : WHITE,
+  return <div style={{position: 'absolute', left: x - 200, width: 400, top: 372, textAlign: "center", fontFamily: BEBAS, fontSize: 60, color: pink ? PINK : WHITE,
     opacity: clamp(s * 2), transform: `scale(${lerp(0.6, 1, s)})`}}>{text}</div>;
 };
 /** a short white flash on some hard cuts (CapCut «flash») */
@@ -93,44 +90,47 @@ const Flash: React.FC<{t: number; at: number[]}> = ({t, at}) => {
 type Pos = 'low' | 'top' | 'r3d';
 const Head: React.FC<{t: number; a: number; b: number; text: string; pos?: Pos; size?: number; sub?: string; subA?: number}> =
   ({t, a, b, text, pos = 'low', size = 76, sub, subA}) => {
-  if (t < a - 0.02 || t >= b + 0.15) return null;
-  const o = t >= b ? 1 - io(t, b, 0.15) : 1, s = spr(t, a, 12, 0.7, 200);
-  const box: React.CSSProperties = pos === 'low' ? {left: 90, width: 900, bottom: 1920 - 1400} : pos === 'top' ? {left: 90, width: 900, top: 262} : {left: 560, width: 458, top: 250};
+  if (t < a - 0.02 || t >= b) return null;                          // gone before the next one comes: never two on top of each other
+  const o = 1 - io(t, b - 0.2, 0.2), s = spr(t, a, 12, 0.8, 160);
+  const box: React.CSSProperties = pos === 'low' ? {left: 90, width: 900, bottom: 1920 - 1330} : {left: 90, width: 900, top: 262};
   return (
-    <div style={{position: 'absolute', ...box, opacity: o, transform: `scale(${lerp(0.92, 1, s)})`, transformOrigin: pos === 'r3d' ? '0% 0%' : '50% 100%'}}>
+    <div style={{position: 'absolute', ...box, opacity: o, transform: `scale(${lerp(0.92, 1, s)})`, transformOrigin: '50% 100%'}}>
       {pos === 'low' && <div style={{position: 'absolute', left: -120, right: -120, top: -90, bottom: -90, opacity: 0.5 * eo(t, a, 0.3),
         background: 'radial-gradient(50% 50% at 50% 50%, rgba(0,12,40,0.45) 0%, rgba(0,12,40,0.2) 55%, rgba(0,12,40,0) 100%)'}} />}
-      <div style={{position: 'relative'}}><Words t={t} a={a} text={text} size={size} align={pos === 'r3d' ? 'left' : 'center'} stagger={0.06} /></div>
-      {sub && <div style={{position: 'relative', marginTop: 12, fontFamily: MONT, fontWeight: 300, fontSize: 34, lineHeight: 1.3, color: WHITE, textAlign: pos === 'r3d' ? 'left' : 'center',
+      {pos === 'r3d' && <div style={{position: 'absolute', left: -30, right: -30, top: -18, bottom: -18, borderRadius: 28, background: 'rgba(0,12,40,0.6)', opacity: eo(t, a, 0.3)}} />}
+      <div style={{position: 'relative'}}><Words t={t} a={a} text={text} size={size} align="center" stagger={0.11} /></div>
+      {sub && <div style={{position: 'relative', marginTop: 12, fontFamily: MONT, fontWeight: 300, fontSize: 34, lineHeight: 1.3, color: WHITE, textAlign: 'center',
         opacity: eo(t, subA ?? a + 0.3, 0.4), transform: `translateY(${(1 - eo(t, subA ?? a + 0.3, 0.4)) * 20}px)`}}>{sub}</div>}
     </div>
   );
 };
-const Heads: React.FC<{t: number}> = ({t}) => (
-  <>
-    <Head t={t} a={0} b={S.bv1} text="Я *ГОД* ДУМАЛА ОБ ОПЕРАЦИИ. А ПОТОМ ЗАПИСАЛАСЬ *ЗА НЕДЕЛЮ*" size={72} sub="История моей пациентки после двух родов" subA={0.6} />
-    <Head t={t} a={S.bv1 + 0.05} b={S.int1} text="А ВЫ ТОЖЕ ИНОГДА *СКУЧАЕТЕ* ПО СВОЕМУ ТЕЛУ ДО РОДОВ?" size={72} />
-    <Head t={t} a={K.rodov - 0.9} b={S.b59} text="ПОСЛЕ *ВТОРЫХ* РОДОВ" size={80} />
-    <Head t={t} a={K.kach - 0.1} b={S.chest} text="КАЧЕСТВО ТЕЛА *ДРУГОЕ*" size={80} />
-    <Head t={t} a={K.grud - 0.05} b={S.deflate} text="*ГРУДЬ*" size={110} />
-    <Head t={t} a={S.deflate + 0.05} b={S.backv} pos="r3d" text="ПОТЕРЯЛА *ФОРМУ*" size={84} />
-    <Head t={t} a={K.vseg - 0.05} b={S.dips} text="ВСЕГДА БЕСПОКОИЛА *ПОПА*" size={80} />
-    <Head t={t} a={S.dips + 0.05} b={S.int2} pos="r3d" text="*ЯМКИ*" size={110} sub="не уходили даже со спортом" subA={K.yamki + 0.4} />
-    <Head t={t} a={19.8} b={S.fear} text="СМОТРЕЛА *ПОЛГОДА*" size={80} />
-    <Head t={t} a={S.fear + 0.05} b={K.mysl + 0.3} text="ХОЧУ СДЕЛАТЬ. НО *СТРАШНО.*" size={84} />
-    <Head t={t} a={K.mysl + 0.3} b={S.chat} text="А ВДРУГ ПОТОМ *ПОЖАЛЕЮ?*" size={84} />
-    <Head t={t} a={K.gotova - 0.15} b={S.week} pos="top" text="ВСЁ, Я *ГОТОВА*" size={100} />
-    <Head t={t} a={S.week + 0.05} b={S.or82} pos="top" text="ГОД СОМНЕВАЛАСЬ. А КОГДА РЕШИЛАСЬ, УЖЕ *ЧЕРЕЗ НЕДЕЛЮ* БЫЛА НА ОПЕРАЦИИ" size={76} />
-    <Head t={t} a={S.or82 + 0.1} b={S.choice} text="ДЕНЬ *ОПЕРАЦИИ*" size={90} />
-    <Head t={t} a={S.choice + 0.05} b={S.xray} pos="top" text="*ЛИПОФИЛИНГ* ИЛИ *ИМПЛАНТЫ?*" size={96} />
-    <Head t={t} a={S.xray + 0.05} b={S.orbr} pos="r3d" text="УВЕЛИЧЕНИЕ ГРУДИ *ИМПЛАНТАМИ*" size={62} />
-    <Head t={t} a={S.orbr + 0.05} b={S.col0} text="И *НЕ ПРОГАДАЛИ*" size={90} />
-    <Head t={t} a={K.nado2 - 0.3} b={S.yes} text="А НАДО БЫЛО?.." size={100} />
-    <Head t={t} a={K.da - 0.1} b={S.res1} text="*ДА.* КОНЕЧНО, *НАДО БЫЛО*" size={90} />
-    <Head t={t} a={S.res1 + 0.05} b={S.end} text="*4,5 МЕСЯЦА* ПОСЛЕ ОПЕРАЦИИ" size={64} />
+const Heads: React.FC<{t: number}> = ({t}) => {
+  const list = HEADS(t); const st = list.map((h) => h.props.a);
+  return <>{list.map((h, i) => React.cloneElement(h, {key: i, b: Math.min(h.props.b, ...st.filter((x) => x > h.props.a - 0.001 && x !== h.props.a).map((x) => x - 0.05), 1e9)}))}</>;
+};
+const HEADS = (t: number): React.ReactElement<any>[] => [
+    <Head t={t} a={0} b={S.bv1} text="Я *ГОД* ДУМАЛА ОБ ОПЕРАЦИИ. А ПОТОМ ЗАПИСАЛАСЬ *ЗА НЕДЕЛЮ*" size={72} sub="История моей пациентки после двух родов" subA={0.6} />,
+    <Head t={t} a={S.bv1 + 0.05} b={S.int1} text="А ВЫ ТОЖЕ ИНОГДА *СКУЧАЕТЕ* ПО СВОЕМУ ТЕЛУ ДО РОДОВ?" size={72} />,
+    <Head t={t} a={K.rodov - 0.9} b={S.b59} text="ПОСЛЕ *ВТОРЫХ* РОДОВ" size={80} />,
+    <Head t={t} a={K.kach - 0.1} b={S.deflate} text="КАЧЕСТВО ТЕЛА *ДРУГОЕ*" size={80} />,
+    <Head t={t} a={K.grud - 0.05} b={S.deflate} text="*ГРУДЬ*" size={110} />,
+    <Head t={t} a={S.deflate + 0.05} b={S.backv} pos="r3d" text="ПОТЕРЯЛА *ФОРМУ*" size={84} />,
+    <Head t={t} a={K.vseg - 0.05} b={S.dips} text="ВСЕГДА БЕСПОКОИЛА *ПОПА*" size={80} />,
+    <Head t={t} a={S.dips + 0.05} b={S.int2} pos="r3d" text="*ЯМКИ*" size={110} sub="не уходили даже со спортом" subA={K.yamki + 0.4} />,
+    <Head t={t} a={S.int2 + 0.1} b={S.fear} text="СМОТРЕЛА *ПОЛГОДА*" size={80} />,
+    <Head t={t} a={S.fear + 0.05} b={K.mysl + 0.3} text="ХОЧУ СДЕЛАТЬ. НО *СТРАШНО.*" size={84} />,
+    <Head t={t} a={K.mysl + 0.3} b={S.chat} text="А ВДРУГ ПОТОМ *ПОЖАЛЕЮ?*" size={84} />,
+    <Head t={t} a={K.gotova - 0.15} b={S.week} pos="top" text="ВСЁ, Я *ГОТОВА*" size={100} />,
+    <Head t={t} a={S.week + 0.05} b={S.or82} pos="top" text="ГОД СОМНЕВАЛАСЬ. А КОГДА РЕШИЛАСЬ, УЖЕ *ЧЕРЕЗ НЕДЕЛЮ* БЫЛА НА ОПЕРАЦИИ" size={76} />,
+    <Head t={t} a={S.or82 + 0.1} b={S.choice} text="ДЕНЬ *ОПЕРАЦИИ*" size={90} />,
+    <Head t={t} a={S.choice + 0.05} b={S.xray} pos="top" text="*ЛИПОФИЛИНГ* ИЛИ *ИМПЛАНТЫ?*" size={96} />,
+    <Head t={t} a={S.xray + 0.05} b={S.col0} pos="r3d" text="УВЕЛИЧЕНИЕ ГРУДИ *ИМПЛАНТАМИ*" size={72} />,
+    <Head t={t} a={K.progad - 0.1} b={S.int3} pos="r3d" text="И *НЕ ПРОГАДАЛИ*" size={90} />,
+    <Head t={t} a={K.nado2 - 0.3} b={S.yes} text="А НАДО БЫЛО?.." size={100} />,
+    <Head t={t} a={K.da - 0.1} b={S.res1} text="*ДА.* КОНЕЧНО, *НАДО БЫЛО*" size={90} />,
+    <Head t={t} a={S.res1 + 0.05} b={S.end} pos="top" text="*4,5 МЕСЯЦА* ПОСЛЕ ОПЕРАЦИИ" size={64} />,
     <Head t={t} a={S.end + 0.1} b={DUR + 1} text="Я СНОВА ВИЖУ В ЗЕРКАЛЕ ТО, ЧТО *ХОТЕЛА ВИДЕТЬ*" size={76} />
-  </>
-);
+];
 
 /* ------------------------------------------------------------------ the UI moments */
 /** «написала»: a chat with the surgeon; her messages are typed and sent */
@@ -175,7 +175,7 @@ const Week: React.FC<{t: number}> = ({t}) => {
     <AbsoluteFill style={{background: `radial-gradient(120% 70% at 50% 40%, ${NAVY2} 0%, ${NAVY} 70%)`}}>
       <div style={{position: 'absolute', left: 90, top: 860, width: 900, display: 'flex', justifyContent: 'space-between'}}>
         {Array.from({length: 7}, (_, i) => {
-          const at = a + 0.25 + i * 0.2, s = spr(t, at, 11, 0.6, 220), last = i === 6;
+          const at = a + 0.25 + i * 0.22, s = spr(t, at, 11, 0.6, 220), last = i === 6;
           return (
             <div key={i} style={{width: 112, height: 150, borderRadius: 28, transform: `scale(${lerp(0.4, last ? 1.14 : 1, s)})`, opacity: clamp(s * 2),
               background: last ? PINK : 'rgba(255,255,255,0.1)', border: `1.5px solid ${last ? PINK : 'rgba(255,255,255,0.3)'}`, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center'}}>
@@ -186,7 +186,7 @@ const Week: React.FC<{t: number}> = ({t}) => {
         })}
       </div>
       <div style={{position: 'absolute', left: 0, width: 1080, top: 1060, textAlign: 'center', fontFamily: MONT, fontWeight: 500, fontSize: 34, letterSpacing: 4, color: PINK,
-        opacity: eo(t, a + 1.55, 0.3)}}>ДЕНЬ ОПЕРАЦИИ</div>
+        opacity: eo(t, a + 1.75, 0.4)}}>ДЕНЬ ОПЕРАЦИИ</div>
     </AbsoluteFill>
   );
 };
@@ -249,12 +249,9 @@ export const Reel: React.FC = () => {
 
       {/* the pictures */}
       {L('hook', <><AbsoluteFill style={{background: '#000'}} /><Clip src="b59n.mp4" a={0} from={4.0} /></>)}
-      {L('back', <Photo src="ph_front_before.jpg" />)}
-      {L('bv1', <Photo src="ph_q_before.jpg" />)}
-      {L('bv2', <><AbsoluteFill style={{background: '#000'}} /><Clip src="b59n.mp4" a={S.bv2} from={5.5} /></>)}
+      {L('bv1', <Photo src="ph_front_before.jpg" />)}
       {L('int1', <Interview t={t} a={S.int1} b={end('int1')} />)}
-      {L('b59', <><AbsoluteFill style={{background: '#000'}} /><Clip src="b59n.mp4" a={S.b59} from={8.3} /></>)}
-      {L('chest', <Clip src="b58n.mp4" a={S.chest} from={8.6} />)}
+      {L('b59', <><AbsoluteFill style={{background: '#000'}} /><Clip src="b59n.mp4" a={S.b59} from={6.5} /></>)}
       {vis('deflate') && L('deflate', <Deflate3D t={t} d={body} />)}
       {L('backv', <Photo src="ph_back_before.jpg" />)}
       {vis('dips') && L('dips', <Dips3D t={t} a={S.dips} d={body} />)}
@@ -265,7 +262,6 @@ export const Reel: React.FC = () => {
       {L('or82', <Clip src="or82s.mp4" a={S.or82} from={0} />)}
       {L('choice', <Choice t={t} />)}
       {vis('xray') && L('xray', <Implant3D t={t} d={body} />)}
-      {L('orbr', <Clip src="or18.mp4" a={S.orbr} from={4} />)}
       {L('col0', <Collage t={t} a={S.col0} v="front" />)}
       {L('int3', <Interview t={t} a={S.int3} b={end('int3')} />)}
       {L('yes', <Photo src="ph_side_after.jpg" />)}
@@ -273,7 +269,7 @@ export const Reel: React.FC = () => {
       {L('res2', <Collage t={t} a={S.res2} v="q" />)}
       {L('res3', <Collage t={t} a={S.res3} v="back" />)}
       {L('end', <Photo src="ph_front_after.jpg" />)}
-      <Flash t={t} at={[S.int1, S.chest, S.fear, S.or82, S.col0, S.res1]} />
+      <Flash t={t} at={[S.or82, S.col0, S.res1]} />
 
       <Heads t={t} />
       <Captions t={t} />
