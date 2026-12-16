@@ -30,7 +30,7 @@ from surgeon_style import mont, POWDER, WHITE, NAVY, S  # noqa: E402
 sys.argv = _argv
 
 W, H, FPS, X = 1080, 1920, 30, 78
-BOLD, THIN, TXT = 700, 300, 36
+BOLD, THIN, TXT = 700, 300, 42
 
 # ------------------------------------------------------------------ text
 GLUE = {"не", "ни", "и", "а", "но", "в", "во", "с", "со", "к", "ко", "о", "об", "у", "на", "по", "за", "от", "до", "из", "без",
@@ -46,6 +46,12 @@ def tokens(text):
 
 
 def wrap(text, f, width):
+    """lines by meaning when the text has them (\n), else greedy; a hand-set line that is too wide is reported"""
+    if "\n" in text:
+        rows = text.split("\n")
+        for r in rows:
+            if f.getlength(r) / S > width: print("WIDE:", r, round(f.getlength(r) / S), ">", width)
+        return rows
     out, line = [], ""
     for w in tokens(text):
         t = (line + " " + w).strip()
@@ -228,14 +234,14 @@ TOP, BOT = 270, 1600
 def st1():
     v = P("anon", "f2668.mp4"); d = round(8.898 * FPS) / FPS
     im, dr = canvas()
-    fh, fn = mont(48, BOLD), mont(28, THIN)
-    hr = wrap("НУ ЧТО, ТЕПЕРЬ МОЖНО И НЕМНОГО ПОЗАВИДОВАТЬ ЭТИМ ФОРМАМ?", fh, 400)
+    fh, fn = mont(48, BOLD), mont(36, THIN)
+    hr = wrap("НУ ЧТО, ТЕПЕРЬ\nМОЖНО И НЕМНОГО\nПОЗАВИДОВАТЬ\nЭТИМ ФОРМАМ?", fh, 560)
     hb = TOP + lines_h(hr, 48, 1.12)
-    shade(im, (0, TOP - 120, 560, hb + 80), 0.42)
+    shade(im, (0, TOP - 120, 640, hb + 80), 0.42)
     put(dr, hr, fh, 48, 1.12, X, TOP)
-    nr = wrap("Первая перевязка после коррекции бёдер и ягодиц.", fn, 700); ny = BOT - lines_h(nr, 28, 1.3)
+    nr = wrap("Первая перевязка\nпосле коррекции бёдер и ягодиц.", fn, 760); ny = BOT - lines_h(nr, 36, 1.3)
     shade(im, (0, ny - 200, W, BOT + 120), 0.5)
-    put(dr, nr, fn, 28, 1.3, X, ny, a=235)
+    put(dr, nr, fn, 36, 1.3, X, ny, a=240)
     # her and the surgeon's real words (faster-whisper; the last line as the clinic heard it)
     ws = [(0.72, 1.26, "Попа"), (1.26, 1.46, "стала"), (1.46, 2.56, "покрасивше,"), (2.56, 2.9, "да?"),
           (2.98, 3.32, "Это"), (3.32, 3.6, "вообще"), (3.6, 3.9, "не то"), (3.9, 4.4, "слово."),
@@ -247,15 +253,15 @@ def st1():
 def st2():
     a_im, d = canvas(); fh, fp = mont(60, BOLD), mont(TXT, THIN)
     pill(d, X, TOP, "ДО")
-    hr = wrap("А ВОТ С ЧЕГО МЫ НАЧИНАЛИ", fh, W - 2 * X)
+    hr = wrap("А ВОТ С ЧЕГО\nМЫ НАЧИНАЛИ", fh, W - 2 * X)
     y = put(d, hr, fh, 60, 1.1, X, TOP + 82) + 22
-    y = put(d, wrap("Обратите внимание на область «галифе», боковую линию бёдер и форму ягодиц.", fp, 860), fp, TXT, 1.32, X, y)
+    y = put(d, wrap("Обратите внимание на область «галифе»,\nбоковую линию бёдер и форму ягодиц.", fp, W - 2 * X), fp, TXT, 1.32, X, y)
     A = place("IMG_2634", int(y) + 10, 930)          # photo low and a bit smaller: the whole body under the text
     B = place("IMG_2636", -60, 1080)                 # photo high: the second text under it
     total = 9.6
     b_im, d = canvas()
     pill(d, X, TOP, "ДО")
-    pr = wrap("Именно с этими зонами мы работали, чтобы получить более плавные контуры.", fp, 700)
+    pr = wrap("Именно с этими зонами мы работали,\nчтобы получить более плавные контуры.", fp, W - 2 * X)
     top = BOT - 30 - lines_h(pr, TXT, 1.32)
     shade(b_im, (W / 2, top - 60, W + 100, BOT + 60), 0.45)
     d.rounded_rectangle(((W - X - 120) * S, top * S, (W - X) * S, (top + 5) * S), 3 * S, fill=POWDER + (255,))
@@ -272,10 +278,10 @@ OWN_TOP = {"c_817": 280, "c_9BF": 275, "c_D1C": 0}     # px of that black at 960
 def st3():
     names = ["c_817", "c_9BF", "c_D1C"]; secs = [4.2, 4.2, 5.2]; total = sum(secs)
     base, d = canvas(); fh, fp = mont(56, BOLD), mont(TXT, THIN)
-    y = put(d, wrap("А ТЕПЕРЬ ПОСМОТРИТЕ НА ЭТУ РАЗНИЦУ", fh, W - 2 * X - 40), fh, 56, 1.12, W / 2, TOP, "c")
+    y = put(d, wrap("А ТЕПЕРЬ ПОСМОТРИТЕ\nНА ЭТУ РАЗНИЦУ", fh, W - 2 * X), fh, 56, 1.12, W / 2, TOP, "c")
     t_a, da = canvas(); t_b, db = canvas()
-    ya = put(da, wrap("Посмотрите, как изменились очертания бёдер и ягодиц.", fp, 860), fp, TXT, 1.32, W / 2, y + 18, "c")
-    yb = put(db, wrap("Особенно заметен переход от талии к бёдрам и округлость ягодиц в профиль.", fp, 860), fp, TXT, 1.32, W / 2, y + 18, "c")
+    ya = put(da, wrap("Посмотрите, как изменились\nочертания бёдер и ягодиц.", fp, W - 2 * X), fp, TXT, 1.32, W / 2, y + 18, "c")
+    yb = put(db, wrap("Особенно заметен переход\nот талии к бёдрам\nи округлость ягодиц в профиль.", fp, W - 2 * X), fp, TXT, 1.32, W / 2, y + 18, "c")
     py = max(ya, yb) + 22; x0 = (W - CW) // 2
     pill(d, x0 + CW / 4, py, "ДО", "c"); pill(d, x0 + CW * 3 / 4, py, "ПОСЛЕ", "c")
     body_top = int(py + 58 + 18)                        # the bodies start right under the pills
@@ -291,14 +297,14 @@ def st3():
 
 def st4():
     v = P("up", "IMG_3742.mp4"); a, b = 22.0, 38.4; d = round((b - a) * FPS) / FPS
-    im, dr = canvas(); fh, fn = mont(54, BOLD), mont(28, THIN)
-    hr = wrap("КОГДА РЕЗУЛЬТАТ ХОЧЕТСЯ РАССМОТРЕТЬ СО ВСЕХ СТОРОН", fh, W - 2 * X)
-    nr = wrap("Показываю результат коррекции бёдер и ягодиц в движении.", fn, 760)
+    im, dr = canvas(); fh, fn = mont(54, BOLD), mont(36, THIN)
+    hr = wrap("КОГДА РЕЗУЛЬТАТ\nХОЧЕТСЯ РАССМОТРЕТЬ\nСО ВСЕХ СТОРОН", fh, W - 2 * X)
+    nr = wrap("Показываю результат коррекции\nбёдер и ягодиц в движении.", fn, W - 2 * X)
     # headline and note on the upper back / bra (off the buttocks and thighs), subtitles over the shins
-    end = TOP + lines_h(hr, 54, 1.12) + 20 + lines_h(nr, 28, 1.3)
+    end = TOP + lines_h(hr, 54, 1.12) + 20 + lines_h(nr, 36, 1.3)
     shade(im, (-100, TOP - 160, W + 100, end + 60), 0.55)
     y = put(dr, hr, fh, 54, 1.12, X, TOP) + 20
-    put(dr, nr, fn, 28, 1.3, X, y, a=235)
+    put(dr, nr, fn, 36, 1.3, X, y, a=240)
     shade(im, (200, BOT - 110, W - 200, BOT + 10), 0.35, 70)
     ws = [(30.9, 30.98, "Всё"), (30.98, 31.76, "прекрасно,"), (31.76, 32.04, "у вас"), (32.04, 32.5, "вообще"), (32.5, 34.56, "фигура"),
           (34.58, 34.94, "просто"), (34.94, 35.6, "пушка!"), (35.62, 35.78, "У вас"), (35.78, 36.02, "ещё"), (36.02, 36.52, "талия"),
