@@ -36,7 +36,7 @@ GROUPS = [  # (name, [(src a, src b), ...]) — the pieces of one sentence play 
     ("E", [(55.36, 60.18), (60.26, 64.00)]),                       # Всё собралась, написала, говорю: наверное, надо, всё, я готова. И в течение недели мы всё организовали уже.
     ("F", [(115.68, 116.85), (117.30, 120.45), (120.62, 123.70)]), # Мы ещё думали, как сделать липофилинг или импланты. И всё-таки сделали импланты и не прогадали.
     ("G", [(101.34, 102.60), (104.10, 106.14), (106.18, 109.40)]), # Первые дни, конечно, думаю: а надо было, а надо было? А потом, как я всё легче стала, говорю: да, конечно, надо было.
-    ("H", [(112.14, 115.20)]),                                     # Мне очень нравится сейчас грудь, как я хотела.
+    ("H", [(112.14, 115.20), (128.42, 130.85, 0.35), (134.60, 135.95, 0.35)]),   # Мне очень нравится сейчас грудь, как я хотела. Муж тоже всё смотрит, не нарадуется. В общем, я не пожалела.
 ]
 GAP = {"A": 0.2, "B": 0.35, "C": 0.25, "D": 1.3, "E": 0.3, "F": 1.0, "G": 2.8, "H": 0.3}   # pauses that let the 3D scenes and the first collage breathe
 INNER = 0.06
@@ -47,7 +47,7 @@ for name, pieces in GROUPS:
         a, b = pc[:2]
         if i: t += pc[2] if len(pc) > 2 else INNER                 # a third number: a longer pause before this piece (a 3D scene holds)
         PARTS.append((a, b, round(t, 3), name)); t += b - a
-VEND = t; DUR = round(VEND + 5.6, 2)                               # the end card holds after the last words
+VEND = t; DUR = round(VEND + 3.6, 2)                               # the end card holds after the last words
 
 FIX = {"видеться": "видеть себя", "попом.": "попа.", "яминки": "ямки", "немножечко": "немножечко", "все": "всё", "еще": "ещё",
        "все-таки": "всё-таки", "думаю,": "думаю:", "говорю,": "говорю:", "было.": "было?", "беспокоило": "беспокоила", "все,": "всё,"}
@@ -69,6 +69,8 @@ for i, (a, b, w) in enumerate(WORDS):
 # «а надо было?» twice, then «да, конечно, надо было.»
 idx = [i for i, x in enumerate(WORDS) if x[2].startswith("было")]
 if idx: setw(idx[-1], "было.")
+for i in range(1, len(WORDS)):                                        # «в общем, меня не пожалела» -> «я не пожалела»
+    if WORDS[i - 1][2].lower().startswith("общем") and WORDS[i][2] == "меня": setw(i, "я")
 def wt(word, n=0, after=0.0):
     k = [a for a, b, w in WORDS if w.lower().strip(",.?!:– ") == word and a >= after]
     return k[n]
@@ -86,7 +88,7 @@ SCN = {"hook": 0.0, "bv1": K["zerk"] + 0.45, "int1": GS["B"] - 0.1, "b59": K["ka
        "int2": GS["D"] - 0.1, "fear": K["polg"] + 0.9, "chat": GS["E"] - 0.15, "week": K["techen"] - 0.25, "or82": K["organ"] + 0.35,
        "choice": GS["F"] - 0.15, "xray": K["sdelali"] - 0.2,
        "col0": K["progad"] + 1.5, "int3": GS["G"] - 0.1, "yes": K["apotom"] - 0.1,
-       "res1": GS["H"] - 0.15, "res2": GS["H"] + 2.2, "res3": VEND + 1.2, "end": VEND + 3.4}
+       "res1": GS["H"] - 0.15, "res2": GS["H"] + 2.3, "res3": GS["H"] + 4.6, "end": VEND + 0.4}
 
 # ---- the interview with her face blurred
 out = os.path.join(PUB, "int.mp4")
