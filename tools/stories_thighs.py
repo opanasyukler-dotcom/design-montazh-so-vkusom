@@ -4,12 +4,12 @@ All text stays inside Instagram's safe area (y 270–1600: the profile bar on to
 1 — first dressing, live dialogue: IMG_2668 whole (anonymised by anon_thighs.py: head blurred from the crown to the neck,
     nipple under the brand sticker, pubic area blurred), original sound, one-word subtitles of the real words;
     headline in a narrow column top-left (beside the head, off the body), subtitles and a small note over the shins;
-2 — ДО: IMG_2634 (three-quarter back, a bit smaller) placed low with the headline and text above it on the black wall,
-    then IMG_2636 (profile) placed high with the second text under it, right-aligned;
+2 — ДО: IMG_2634 (three-quarter back) and IMG_2636 (profile), each full-screen 9:16 with the whole body in frame;
+    headline and text bottom-left, the second text bottom-right — over the shins, off the hips and thighs;
 3 — ready-made ДО/ПОСЛЕ collages (back, three-quarter, profile), 960 wide on black: centred headline, the thin text
     changes with the angle, ДО / ПОСЛЕ pills above the halves, the bodies right under them;
-4 — the result in motion: IMG_3742 22.0–38.4 s (she turns on the stand), headline and note over the upper back, the surgeon's
-    real words off-screen as subtitles over the shins; ends on the live video, no CTA.
+4 — the result in motion: IMG_3742 22.0–38.4 s (she turns on the stand), silent (asked), headline and note over the upper back;
+    ends on the live video, no CTA.
 Text never lies over the face or the buttocks/thighs; no ellipses or "typing dots".
 
 usage: python3 stories_thighs.py MEDIA_DIR OUT_DIR [story numbers]
@@ -250,23 +250,32 @@ def st1():
     render(1, frames_video(v, 0, d), sound(1, v, 0, d), [(0, 99, done(im))], subs_from(ws), (W / 2, ny - 70))
 
 
+def full(name, cx):
+    """full-screen 9:16 crop of a 3:4 portrait photo (full height), centred on the body at source x `cx`"""
+    im = img(name); w, h = im.size; cw = h * 9 // 16; x0 = int(min(max(0, cx - cw / 2), w - cw))
+    return np.asarray(im.crop((x0, 0, x0 + cw, h)).resize((W, H), Image.LANCZOS))
+
+
 def st2():
-    a_im, d = canvas(); fh, fp = mont(60, BOLD), mont(TXT, THIN)
-    pill(d, X, TOP, "ДО")
+    fh, fp = mont(60, BOLD), mont(TXT, THIN)
     hr = wrap("А ВОТ С ЧЕГО\nМЫ НАЧИНАЛИ", fh, W - 2 * X)
-    y = put(d, hr, fh, 60, 1.1, X, TOP + 82) + 22
-    y = put(d, wrap("Обратите внимание на область «галифе»,\nбоковую линию бёдер и форму ягодиц.", fp, W - 2 * X), fp, TXT, 1.32, X, y)
-    A = place("IMG_2634", int(y) + 10, 930)          # photo low and a bit smaller: the whole body under the text
-    B = place("IMG_2636", -60, 1080)                 # photo high: the second text under it
-    total = 9.6
+    pa = wrap("Обратите внимание на область «галифе»,\nбоковую линию бёдер и форму ягодиц.", fp, W - 2 * X)
+    hgt = 82 + lines_h(hr, 60, 1.1) + 22 + lines_h(pa, TXT, 1.32)
+    top = BOT - hgt                                            # over the shins and the socks, off the hips and thighs
+    a_im, d = canvas()
+    shade(a_im, (-100, top - 90, W + 100, BOT + 60), 0.6)
+    pill(d, X, top, "ДО")
+    y = put(d, hr, fh, 60, 1.1, X, top + 82) + 22
+    put(d, pa, fp, TXT, 1.32, X, y)
     b_im, d = canvas()
     pill(d, X, TOP, "ДО")
     pr = wrap("Именно с этими зонами мы работали,\nчтобы получить более плавные контуры.", fp, W - 2 * X)
     top = BOT - 30 - lines_h(pr, TXT, 1.32)
-    shade(b_im, (W / 2, top - 60, W + 100, BOT + 60), 0.45)
+    shade(b_im, (-100, top - 80, W + 100, BOT + 60), 0.6)
     d.rounded_rectangle(((W - X - 120) * S, top * S, (W - X) * S, (top + 5) * S), 3 * S, fill=POWDER + (255,))
     put(d, pr, fp, TXT, 1.32, W - X, top + 30, "r")
-    t1 = 4.9
+    A, B = full("IMG_2634", 1315), full("IMG_2636", 1512)     # full-screen 9:16, the whole body in frame
+    total, t1 = 9.6, 4.9
     render(2, stills([(A, t1), (B, total - t1)]), silence(2, total),
            [(0, t1 - 0.2, done(a_im)), (t1 - 0.3, 99, done(b_im))])
 
@@ -309,8 +318,8 @@ def st4():
     ws = [(30.9, 30.98, "Всё"), (30.98, 31.76, "прекрасно,"), (31.76, 32.04, "у вас"), (32.04, 32.5, "вообще"), (32.5, 34.56, "фигура"),
           (34.58, 34.94, "просто"), (34.94, 35.6, "пушка!"), (35.62, 35.78, "У вас"), (35.78, 36.02, "ещё"), (36.02, 36.52, "талия"),
           (36.52, 36.76, "такая"), (36.76, 37.5, "узкая.")]
-    render(4, frames_video(v, a, d), sound(4, v, a, d, mute=[(28.55, 30.86)], tone=24.0, fo=0.4), [(0, 99, done(im))],
-           subs_from(ws, a), (W / 2, BOT - 60))
+    del ws                                                   # no sound in this story (asked), so no subtitles of the speech
+    render(4, frames_video(v, a, d), silence(4, d), [(0, 99, done(im))])
 
 
 for n, f in [(1, st1), (2, st2), (3, st3), (4, st4)]:
