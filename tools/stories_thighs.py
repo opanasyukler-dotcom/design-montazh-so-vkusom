@@ -2,7 +2,8 @@
 
 All text stays inside Instagram's safe area (y 270–1600: the profile bar on top and the reply bar at the bottom cover the rest).
 1 — first dressing, live dialogue: IMG_2668 whole (anonymised by anon_thighs.py: head blurred from the crown to the neck,
-    nipple under the brand sticker, pubic area blurred), original sound, one-word subtitles of the real words;
+    nipple under the brand sticker, pubic area blurred), original sound, one-word subtitles of the real words; the note says what was done
+    (lipofilling of the buttocks + inner thigh lift);
     headline in a narrow column top-left (beside the head, off the body), subtitles and a small note over the shins;
 2 — ДО: IMG_2627 (straight back), IMG_2634 (three-quarter back) and IMG_2636 (profile), each full-screen 9:16 with the whole body in frame;
     headline and text bottom-left, the second text bottom-right — over the shins, off the hips and thighs;
@@ -239,7 +240,7 @@ def st1():
     hb = TOP + lines_h(hr, 48, 1.12)
     shade(im, (0, TOP - 120, 640, hb + 80), 0.42)
     put(dr, hr, fh, 48, 1.12, X, TOP)
-    nr = wrap("Первая перевязка\nпосле коррекции бёдер и ягодиц.", fn, 760); ny = BOT - lines_h(nr, 36, 1.3)
+    nr = wrap("Первая перевязка после операции:\nлипофилинг ягодиц и подтяжка\nвнутренней поверхности бёдер.", fn, 760); ny = BOT - lines_h(nr, 36, 1.3)
     shade(im, (0, ny - 200, W, BOT + 120), 0.5)
     put(dr, nr, fn, 36, 1.3, X, ny, a=240)
     # her and the surgeon's real words (faster-whisper; the last line as the clinic heard it)
