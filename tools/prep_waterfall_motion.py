@@ -30,7 +30,24 @@ F1596, FDR, FINT, FBEF = "IMG_1596.MOV", "copy_531104AF-D2C6-46CA-ADE8-D9FEC8C6C
 
 # ---------------------------------------------------------------- the timeline (reel seconds); voice pieces: (file, a, b, at)
 PIECES = []
-def piece(f, a, b, at): PIECES.append((f, a, b, at)); return at + (b - a)
+def _rms(f, a, b):
+    cmd = ["ffmpeg", "-v", "error", "-ss", str(a), "-t", str(b - a), "-i", os.path.join(SRC, f), "-map", "0:a:0", "-ac", "1", "-ar", str(SR), "-f", "f32le", "-"]
+    x = np.frombuffer(subprocess.run(cmd, capture_output=True, check=True).stdout, np.float32).astype(np.float64)
+    hop, win = SR // 100, SR // 25
+    return np.array([np.sqrt(np.mean(x[i:i + win] ** 2)) for i in range(0, max(1, len(x) - win), hop)])
+def breath(f, a, b, splice_end=False):
+    """the word timings end too early: let the last word ring out to the first real pause (≤0.6 s), start from the pause before"""
+    r = _rms(f, b - 0.5, b + 0.7); ref = np.percentile(r[:50], 90) + 1e-9; quiet = r < 0.1 * ref
+    e = b + 0.6
+    for i in range(45, len(r) - 6):                     # 10 ms steps from b-0.05; a pause = 60 ms below 10 %
+        if quiet[i:i + 6].all(): e = b - 0.5 + i / 100 + 0.06; break
+    r2 = _rms(f, a - 0.3, a + 0.2); ref2 = np.percentile(r2[25:], 90) + 1e-9; st = a - 0.02
+    for i in range(30, 5, -1):
+        if (r2[i - 6:i] < 0.1 * ref2).all(): st = a - 0.3 + i / 100 - 0.03; break
+    if splice_end: e = min(e, b + 0.15)
+    return round(min(st, a), 3), round(max(e, b + (0.02 if splice_end else 0.12)), 3)
+def piece(f, a, b, at, splice_end=False):
+    a2, b2 = breath(f, a, b, splice_end); a2 = max(a2, a - at + 0.01); PIECES.append((f, a2, b2, at - (a - a2))); return at - (a - a2) + (b2 - a2)
 T = {}
 T["hook"] = 0.0
 e = piece(F1596, 16.82, 23.62, 0.15)                     # «синдром водопада, когда у нас имплант стоит сверху и опускается сама птозированная железа»
@@ -42,7 +59,7 @@ T["why"] = e + 0.35                                      # the question on a car
 T["meas"] = T["why"] + 2.5
 e = piece(F1596, 92.54, 97.02, T["meas"] + 0.1)          # «Здесь норма вот этого расстояния обычно 5,5, ну, 6 сантиметров.»
 T["meas2"] = e + 0.25
-e = piece(F1596, 97.18, 97.94, T["meas2"])               # «У вас примерно,»
+e = piece(F1596, 97.18, 97.94, T["meas2"], splice_end=True)               # «У вас примерно,»
 e = piece(F1596, 101.66, 104.04, e + 0.08)               # «три сантиметра здесь и четыре здесь вымерили.»
 T["big"] = e + 0.35
 e = piece(F1596, 123.02, 127.54, T["big"] + 0.1)         # «Чем я больше поставлю имплант, тем выше у меня задерется вот этот рубец.»
@@ -134,10 +151,10 @@ def hp(x, fc):
 n = int(DUR * SR); vo = np.zeros(n); act = np.zeros(n)
 GAIN = {F1596: 1.0, FDR: 1.0, FINT: 1.0}
 for f, a, b, t in PIECES:
-    x = hp(load_audio(os.path.join(SRC, f), a - 0.02, b + 0.04), 80)
-    fi, fo = int(0.012 * SR), int(0.05 * SR); x[:fi] *= np.linspace(0, 1, fi); x[-fo:] *= np.linspace(1, 0, fo)
+    x = hp(load_audio(os.path.join(SRC, f), a, b), 80)
+    fi, fo = int(0.03 * SR), int(0.16 * SR); x[:fi] *= np.linspace(0, 1, fi); x[-fo:] *= np.linspace(1, 0, fo)
     r = np.sqrt(np.mean(x[:len(x) // 960 * 960].reshape(-1, 960) ** 2, 1)); g = 0.1 / (np.sqrt(np.mean(np.sort(r)[-max(1, len(r) * 2 // 5):] ** 2)) + 1e-6)
-    i = int((t - 0.02) * SR); vo[i:i + len(x)] += (x * g * GAIN[f])[:n - i]; act[max(0, i - int(0.2 * SR)):i + len(x) + int(0.1 * SR)] = 1
+    i = int(t * SR); vo[i:i + len(x)] += (x * g * GAIN[f])[:n - i]; act[max(0, i - int(0.2 * SR)):i + len(x) + int(0.1 * SR)] = 1
 vo = np.tanh(vo * 2.2) / 2.2
 
 def wav(fn):
@@ -157,7 +174,7 @@ def typing(t0, t1, step=0.075, g=0.18):
     for j, t in enumerate(np.arange(t0, t1, step)): put(KEYS[j % len(KEYS)], t, g)
 SFXT = []    # (name, t, gain) — also handed to the timeline for reference
 def S_(k, t, g): SFXT.append((k, round(t, 3), g)); put(U[k], t, g)
-S_("title_hit", 0.25, 0.30); S_("snap", 1.6, 0.30)                               # the headline lands; the zoom ring on the breast
+S_("title_hit", 0.25, 0.30)
 S_("card", T["story"], 0.35); S_("squish", T["story"] + 0.9, 0.3)
 S_("bloom", T["w3d"], 0.30); S_("click", T["w3d"] + 2.2, 0.35); S_("click", T["w3d"] + 2.9, 0.35); S_("snap", at(FINT, 36.6), 0.3)
 S_("card", T["why"], 0.45); typing(T["why"] + 0.15, T["why"] + 1.1)
@@ -190,4 +207,4 @@ for k, (f, a, b) in VID.items():
 json.dump({"dur": DUR, "fps": 30, "scenes": {k: round(v, 3) for k, v in T.items()}, "lines": lines, "src": src_t, "speech": speech,
            "pieces": [{"f": f, "a": a, "b": b, "t": round(t, 3)} for f, a, b, t in PIECES], "sfx": SFXT},
           open(os.path.join(PUB, "timeline.json"), "w"), ensure_ascii=False, indent=1)
-print("ok", DUR, {k: round(v, 2) for k, v in T.items()})
+print("pieces", [(f[:8], a, b, round(t, 2)) for f, a, b, t in PIECES]); print("ok", DUR, {k: round(v, 2) for k, v in T.items()})

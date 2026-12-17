@@ -134,7 +134,7 @@ const Lights: React.FC = () => (
 /* ------------------------------------------------------------------ the composition, one calm camera move: first the figure
    (neck to knees) on plain navy, then the camera glides in to the opened spot, which settles left of centre; the labels
    (small navy plates, so they read over skin too) stand in a column on the right with thin leader lines */
-const FOV = 32, CAMZ = 10, SCALE = 0.42;
+const FOV = 32, CAMZ = 15, SCALE = 0.42;   // the whole figure fits Instagram's safe area (y 234–1600)
 /** sets the camera where it should be and points it (R3F would otherwise aim every camera at the origin) */
 const Look: React.FC<{p: number[]; at: number[]}> = ({p, at}) => {
   const {camera} = useThree(); camera.position.set(p[0], p[1], p[2]); camera.lookAt(at[0], at[1], at[2]); camera.updateMatrixWorld(); return null;
@@ -171,12 +171,12 @@ export const Medical: React.FC<{t: number; a: number; view: View; props: BodyPro
           {arrows}
         </group>
       </ThreeCanvas>
-      {/* cut at the knees: the legs fade into the background (only while the whole figure is in view) */}
-      <div style={{position: 'absolute', left: 0, top: 1560, width: W, height: H - 1560, opacity: 1 - k, background: `linear-gradient(180deg, rgba(0,12,40,0) 0%, ${NAVY} 45%, ${NAVY} 100%)`}} />
+      {/* the figure fades out above the bottom edge of the safe area */}
+      <div style={{position: 'absolute', left: 0, top: 1440, width: W, height: H - 1440, background: `linear-gradient(180deg, rgba(0,12,40,0) 0%, ${NAVY} 45%, ${NAVY} 100%)`}} />
       {labels.map((L, i) => {
         const p = eo(t, L.a, 0.45); if (p <= 0) return null;
         const q = toScreen(toWorld(v, L.at), cp, at);
-        const ty = spot.y - 70 * (labels.length - 1) + i * 140, tx = 700;
+        const ty = spot.y - 70 * (labels.length - 1) + i * 140, tx = 610;   // the plates end before x 1018
         return (
           <React.Fragment key={i}>
             <svg width={W} height={H} style={{position: 'absolute', left: 0, top: 0, opacity: p}}>
@@ -184,7 +184,7 @@ export const Medical: React.FC<{t: number; a: number; view: View; props: BodyPro
               <polyline points={`${q.x},${q.y} ${lerp(q.x, tx - 10, 0.6)},${ty} ${tx - 10},${ty}`} fill="none" stroke={WHITE} strokeWidth={2.5} />
             </svg>
             <div style={{position: 'absolute', left: tx, top: ty - 26, padding: '10px 18px', borderRadius: 14, background: 'rgba(0,12,40,0.72)', whiteSpace: 'nowrap',
-              fontFamily: MONT, fontWeight: 500, fontSize: 26, letterSpacing: 1.5, color: WHITE, opacity: p, transform: `translateX(${(1 - p) * 24}px)`}}>{L.text}</div>
+              fontFamily: MONT, fontWeight: 500, fontSize: 24, letterSpacing: 1.2, color: WHITE, opacity: p, transform: `translateX(${(1 - p) * 24}px)`}}>{L.text}</div>
           </React.Fragment>
         );
       })}
@@ -205,7 +205,7 @@ export const Waterfall3D: React.FC<{t: number; a: number; d: BodyData | null}> =
   const impC = [hi[0] * 0.9, hi[1] + 0.2, 0.6];
   const arr = eo(t, a + 2.0, 0.8);
   const arrows = <Arrow from={[nip[0] * 1.32, impC[1] - 0.05, nip[2] + 0.3]} to={[nip[0] * 1.32, nip[1] - 0.35, nip[2] + 0.3]} p={arr} r={0.03} />;
-  return <Medical t={t} a={a} view={VIEW} focus={[nip[0], (nip[1] + impC[1]) / 2, nip[2]]} dist={5.2} zoomAt={0.35} spot={{x: 400, y: 960}} arrows={arrows}
+  return <Medical t={t} a={a} view={VIEW} focus={[nip[0], (nip[1] + impC[1]) / 2, nip[2]]} dist={7.6} zoomAt={0.35} spot={{x: 400, y: 930}} arrows={arrows}
     props={{d, breast: -0.18 * sink, skinWin: [{c: [nip[0], (nip[1] + impC[1]) / 2, nip[2]], r: 0.78 * sw}], fatWin: [{c: [nip[0], nip[1] + 0.02, nip[2]], r: 0.34 * sw}],
       implant: io(t, a + 1.2, 0.6), impC, fib: [1, 0.3, 0]}}
     labels={[{text: 'ИМПЛАНТ — ВВЕРХУ', at: [impC[0] - 0.05, impC[1] + 0.05, impC[2] + 0.2], a: a + 1.6},
@@ -221,7 +221,7 @@ export const Lift3D: React.FC<{t: number; a: number; d: BodyData | null}> = ({t,
   const impC = [hi[0] * 0.9, lerp(hi[1] + 0.2, hi[1] + 0.1, swap), 0.6];
   const arr = eo(t, a + 0.5, 0.8);
   const arrows = <Arrow from={[nip[0] * 1.32, hi[1] - 0.6, nip[2] + 0.3]} to={[nip[0] * 1.32, hi[1] + 0.25, nip[2] + 0.3]} p={arr} r={0.03} />;
-  return <Medical t={t} a={a - 1.0} view={VIEW} focus={[hi[0], hi[1] - 0.05, hi[2]]} dist={5.2} zoomAt={0} spot={{x: 400, y: 960}} arrows={arrows}
+  return <Medical t={t} a={a - 1.0} view={VIEW} focus={[hi[0], hi[1] - 0.05, hi[2]]} dist={7.6} zoomAt={0} spot={{x: 400, y: 930}} arrows={arrows}
     props={{d, breast: b, skinWin: [{c: [hi[0], hi[1] - 0.05, hi[2]], r: 0.78}], fatWin: [{c: [nip[0], nip[1] + 0.02, nip[2]], r: 0.34}],
       implant: 1 - 0.25 * Math.sin(Math.PI * swap), impC, fib: [1, 0.3, 0]}}
     labels={[{text: 'ПОДТЯЖКА ГРУДИ', at: [nip[0] + 0.1, nip[1] - 0.1, nip[2] - 0.05], a: a + 0.6},
