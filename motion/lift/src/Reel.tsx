@@ -1,6 +1,6 @@
 import React, {useEffect, useState} from 'react';
 import {AbsoluteFill, Audio, Img, OffthreadVideo, Sequence, continueRender, delayRender, staticFile, useCurrentFrame} from 'remotion';
-import {BEBAS, DUR, FPS, LINES, MONT, NAVY, NAVY2, PINK, S, SRC, WHITE, at, clamp, eo, io, lerp, spr, win} from './lib';
+import {BEBAS, DUR, EV, FPS, LINES, MONT, NAVY, NAVY2, PINK, S, SRC, WHITE, at, clamp, eo, io, lerp, spr, win} from './lib';
 import {Pill, Words} from './ui';
 
 /* Reel «На себя было жалко денег. Так прошло 3 года»: a breast lift without implants, the result a year on.
@@ -96,11 +96,11 @@ const Tag: React.FC<{t: number; a: number; text: string; y: number}> = ({t, a, t
 
 
 /* ------------------------------------------------------------------ captions: the phrase, word by word, light Montserrat, a who-label */
-const CAP_Y = 1455;
+const CAP_Y = 1455, LEAD = 0.12;   // a line and each word light up a touch before they are said (the eye reads ahead of the ear)
 const Captions: React.FC<{t: number}> = ({t}) => {
-  const i = LINES.findIndex((c, k) => t >= c.t - 0.06 && t < Math.min(c.e + 0.3, k + 1 < LINES.length ? LINES[k + 1].t - 0.06 : 99));
+  const i = LINES.findIndex((c, k) => t >= c.t - LEAD && t < Math.min(c.e + 0.3, k + 1 < LINES.length ? LINES[k + 1].t - LEAD : 99));
   if (i < 0) return null; const c = LINES[i];
-  const p = spr(t, c.t - 0.06, 14, 0.8, 200);
+  const p = spr(t, c.t - LEAD, 16, 0.8, 220);
   const ws = c.text.split(' '), dur = Math.max(0.3, c.e - c.t);
   let who = c.who; for (let k = i; !who && k >= 0; k--) who = LINES[k].who;
   return (
@@ -111,7 +111,7 @@ const Captions: React.FC<{t: number}> = ({t}) => {
       <div style={{display: 'flex', flexWrap: 'wrap', justifyContent: 'center', columnGap: 11, padding: '10px 26px', borderRadius: 999, background: 'rgba(0,12,40,0.55)',
         backdropFilter: 'blur(12px)', WebkitBackdropFilter: 'blur(12px)', maxWidth: 900}}>
         {ws.map((w, j) => {
-          const wt = c.t + (j / ws.length) * dur, said = t >= wt - 0.03;
+          const wt = c.w?.[j] ?? c.t + (j / ws.length) * dur, said = t >= wt - LEAD;
           return <span key={j} style={{fontFamily: MONT, fontWeight: 400, fontSize: 36, color: said ? WHITE : 'rgba(255,255,255,0.45)', display: 'inline-block',
             transform: `translateY(${said ? 0 : 4}px)`}}>{w}</span>;
         })}
@@ -177,7 +177,7 @@ export const Reel: React.FC = () => {
       {L('prep', 'slide', <Clip file="v5093.mp4" a={S.prep} from={4.0} />)}
       {L('med', 'up', <Sync file="v9642.mp4" a={at('IMG_9642', 0.2)} s={0.2} />)}
       {L('or', 'wipe', <Sync file="v9659.mp4" a={at('IMG_9659', 13.1)} s={13.1} />)}
-      {L('year', 'iris', <Sync file="v5100.mp4" a={at('IMG_5100', 4.1)} s={4.1} />)}
+      {L('year', 'iris', <Sync file="v5100.mp4" a={at('IMG_5100', 0.1)} s={0.1} />)}
       {L('ask', 'zoom', <Sync file="v5100.mp4" a={at('IMG_5100', 17.7)} s={17.7} />)}
       {L('col1', 'slide', <Collage t={t} a={S.col1} v="front" />)}
       {L('col2', 'slide', <Collage t={t} a={S.col2} v="q" />)}
@@ -196,18 +196,18 @@ export const Reel: React.FC = () => {
         {text: 'ЗНАКОМО?', size: 110}, {text: 'когда на всё находятся деньги,', size: 40, thin: true, italic: true, dy: 4},
         {text: 'А НА СЕБЯ *ВСЕГДА ПОТОМ*', size: 84}]} />
       {/* the message: under the notification */}
-      <Stack t={t} a={at('IMG_5115', 24.2)} b={S.prep + 2.2} y={B} anchor="bottom" align="center" lines={[
+      <Stack t={t} a={EV.msg_head} b={S.prep + 2.2} y={B} anchor="bottom" align="center" lines={[
         {text: 'А ПОТОМ *ОДНО СООБЩЕНИЕ*', size: 84}, {text: 'напомнило ей о том,', size: 40, thin: true, italic: true, dy: 4},
         {text: 'ЧТО ОНА ТАК ДОЛГО ОТКЛАДЫВАЛА', size: 72}]} />
       {/* the surgeon on the chest: two labels pop at her words */}
-      {t >= at('IMG_9642', 5.78) && t < S.or && <Pill t={t} a={at('IMG_9642', 5.78)} text="СТРОЕНИЕ ГРУДНОЙ КЛЕТКИ" x={72} y={1190} anchor="l" size={34} op={1 - io(t, S.or - 0.25, 0.25)} />}
-      {t >= at('IMG_9642', 9.68) && t < S.or && <Pill t={t} a={at('IMG_9642', 9.68)} text="АСИММЕТРИЯ ГРУДИ" x={72} y={1290} anchor="l" light size={34} op={1 - io(t, S.or - 0.25, 0.25)} />}
+      {t >= EV.pill1 && t < S.or && <Pill t={t} a={EV.pill1} text="СТРОЕНИЕ ГРУДНОЙ КЛЕТКИ" x={72} y={1190} anchor="l" size={34} op={1 - io(t, S.or - 0.25, 0.25)} />}
+      {t >= EV.pill2 && t < S.or && <Pill t={t} a={EV.pill2} text="АСИММЕТРИЯ ГРУДИ" x={72} y={1290} anchor="l" light size={34} op={1 - io(t, S.or - 0.25, 0.25)} />}
       {/* no implants: big over thin over pink */}
-      <Stack t={t} a={S.or + 0.3} b={S.year + 1.4} y={B} anchor="bottom" lines={[
+      <Stack t={t} a={EV.or_head} b={S.year + 0.7} y={B} anchor="bottom" lines={[
         {text: 'ИМПЛАНТЫ ОНА НЕ ХОТЕЛА', size: 84}, {text: 'нужно было вернуть форму', size: 40, thin: true, italic: true, dy: 4},
         {text: '*С СОБСТВЕННЫМ ОБЪЁМОМ*', size: 92}]} />
       {/* a year on: right-aligned over the trousers */}
-      <Stack t={t} a={S.year + 1.5} b={S.col1} y={B} anchor="bottom" align="right" lines={[
+      <Stack t={t} a={EV.year_head} b={S.col1} y={B} anchor="bottom" align="right" lines={[
         {text: 'А ВОТ ЧТО ПОЛУЧИЛОСЬ', size: 84}, {text: 'через год', size: 44, thin: true, italic: true, dy: 4}, {text: '*БЕЗ ИМПЛАНТОВ*', size: 120}]} />
       {/* the collages: the line on the seam */}
       <Stack t={t} a={S.col1 + 0.4} b={S.fin} y={960 - 70} align="center" shade lines={[

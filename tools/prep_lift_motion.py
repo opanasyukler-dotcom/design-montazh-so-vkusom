@@ -61,9 +61,10 @@ e = piece(F42, 0.0, 11.58, T["med"] + 0.15, 11.80)   # «У нас подтяж�
 T["or"] = e + 0.35
 e = piece(F59, 13.08, 17.72, T["or"] + 0.15, 17.95)   # «Пациентка грудь не хочет увеличивать, у нас только подтяжка.»
 T["year"] = e + 0.5
-e = piece(FCH, 4.08, 10.24, T["year"] + 0.3, 10.30)  # «Мы год назад и делали подтяжку груди. Посмотрите, какой хороший, естественный результат получили.»
+e = piece(FCH, 0.10, 10.30, T["year"] + 0.3, 10.62)  # «Сегодня хочу представить нашу замечательную пациентку. Мы год назад и делали подтяжку груди.
+                                                     #   Посмотрите, какой хороший, естественный результат получили.» (from her first word, to the pause after it)
 T["ask"] = e + 0.35
-e = piece(FCH, 17.64, 19.44, T["ask"] + 0.1, 19.64)  # «Объём груди устраивает вас?»
+e = piece(FCH, 17.64, 19.76, T["ask"] + 0.1, 20.0)   # «Объём груди устраивает вас?»
 T["col1"] = e + 0.35                                # the collages carry her answer (the brief: her voice under the collages)
 e = piece(FCH, 45.34, 51.32, T["col1"] + 0.55, 51.9) # «Да, меня полностью всё устраивает. У меня грудь приобрела форму настоящей красивой женской груди.»
 T["col2"] = T["col1"] + 3.7; T["col3"] = T["col2"] + 3.7
@@ -83,20 +84,33 @@ LINES = [
     (FI, 15.04, 16.92, "пациентка", "Пожалела на себя денег, так скажем,"), (FI, 16.94, 18.92, "", "и решила, что есть более важные вещи,"),
     (FI, 18.98, 20.64, "", "чем моя красивая грудь."),
     (FI, 5.48, 7.56, "", "Первый раз была у Анны Романовны"), (FI, 7.56, 8.80, "", "на консультации 3 года назад,"), (FI, 8.88, 10.56, "", "но тогда не решилась на операцию."),
-    (FI, 20.64, 23.54, "", "Но через 3 года внезапно получила"), (FI, 23.54, 26.00, "", "сообщение от администратора с напоминанием"),
+    (FI, 20.70, 23.54, "", "Но через 3 года внезапно получила"), (FI, 23.54, 26.00, "", "сообщение от администратора с напоминанием"),
     (FI, 26.00, 27.84, "", "об Анне Романовне, об операции."), (FI, 27.84, 29.50, "", "И как раз в этот момент я думала о том,"),
     (FI, 29.50, 31.80, "", "что всё-таки операцию нужно делать."),
     (F42, 0.0, 1.04, "хирург", "У нас подтяжка груди."), (F42, 1.06, 3.04, "", "У девушки достаточно сложная грудь,"),
     (F42, 3.04, 5.78, "", "связанная с тем, что у неё немножко"), (F42, 5.78, 8.76, "", "определённое строение грудной клетки"), (F42, 8.76, 11.58, "", "и асимметрия груди."),
     (F59, 13.08, 15.04, "хирург", "Пациентка грудь не хочет увеличивать,"), (F59, 15.04, 17.72, "", "у нас только подтяжка."),
-    (FCH, 4.08, 6.22, "хирург", "Мы год назад и делали подтяжку груди."), (FCH, 6.22, 8.18, "", "Посмотрите, какой хороший,"), (FCH, 8.18, 10.24, "", "естественный результат получили."),
-    (FCH, 17.64, 19.44, "хирург", "Объём груди устраивает вас?"),
+    (FCH, 0.10, 4.06, "хирург", "Сегодня хочу представить нашу замечательную пациентку."), (FCH, 4.06, 6.22, "", "Мы год назад и делали подтяжку груди."), (FCH, 6.22, 8.18, "", "Посмотрите, какой хороший,"), (FCH, 8.18, 10.30, "", "естественный результат получили."),
+    (FCH, 17.64, 19.76, "хирург", "Объём груди устраивает вас?"),
     (FCH, 45.34, 47.12, "пациентка", "Да, меня полностью всё устраивает."), (FCH, 47.12, 49.36, "", "У меня грудь приобрела форму"),
     (FCH, 49.36, 51.32, "", "настоящей красивой женской груди."),
     (FI, 49.90, 53.02, "пациентка", "Я всем советую не экономить на себе"), (FI, 53.48, 55.42, "", "и не откладывать такие вещи,"),
     (FI, 55.46, 59.20, "", "как украшения самой себя любимой."),
 ]
-lines = [{"t": at(f, a), "e": at(f, b), "who": w, "text": x} for f, a, b, w, x in LINES]
+ASRW = {}
+def asr_words(f):
+    if f not in ASRW:
+        ASRW[f] = [(w[0], w[1]) for sg in json.load(open(os.path.join(ASR, f.split(".")[0] + ".json"))) for w in sg["words"]]
+    return ASRW[f]
+def word_times(f, a, b, text):
+    """when each caption word is said: the recogniser's word starts in [a, b) when the count matches, else spread by letters over its span"""
+    ws = text.split(); aw = [w for w in asr_words(f) if a - 0.15 <= w[0] < b - 0.05]
+    if len(aw) == len(ws): ts = [max(a, w[0]) for w in aw]
+    else:
+        s0 = max(a, aw[0][0]) if aw else a; s1 = min(b, aw[-1][1]) if aw else b
+        L = np.cumsum([0] + [len(w) + 1 for w in ws]); ts = [s0 + (s1 - s0) * L[j] / L[-1] for j in range(len(ws))]
+    return [at(f, min(max(t, a), b)) for t in ts]
+lines = [{"t": at(f, a), "e": at(f, b), "who": w, "text": x, "w": word_times(f, a, b, x)} for f, a, b, w, x in LINES]
 
 # ---------------------------------------------------------------- videos, 1080x1920
 def seg(src, a, b, out, path=None):
@@ -105,7 +119,8 @@ def seg(src, a, b, out, path=None):
     run("ffmpeg", "-v", "error", "-y", "-ss", str(a), "-t", str(b - a), "-i", path or os.path.join(SRC, src), "-an", "-vf", "scale=1080:1920:flags=lanczos,fps=30",
         "-c:v", "libx264", "-crf", "17", "-preset", "medium", "-pix_fmt", "yuv420p", o)
 VID = {"v9642.mp4": (F42, 0.0, 31.0), "v9641.mp4": (F41, 0.0, 19.4), "v5093.mp4": (F93, 14.0, 37.5), "v9659.mp4": (F59, 9.0, 22.6)}
-for o, (f, a, b) in VID.items(): seg(f, a, b, o)
+BLUR = {"v9642.mp4": "blur9642.mp4", "v9641.mp4": "blur9641.mp4"}   # her face, from tools/face_blur_keys.py (made beforehand, from 0 s)
+for o, (f, a, b) in VID.items(): seg(f, a, b, o, os.path.join(PUB, BLUR[o]) if o in BLUR else None)
 seg(FCH, 0.0, 63.3, "v5100.mp4", os.path.join(PUB, "blur5100.mp4"))
 for k, f in (("front", "IMG_2771.PNG"), ("q", "IMG_2772.PNG"), ("side", "IMG_2773.PNG")):
     o = os.path.join(PUB, f"col_{k}.png")
@@ -120,7 +135,7 @@ def hp(x, fc):
 n = int(DUR * SR); vo = np.zeros(n); act = np.zeros(n)
 for f, a, b, t in PIECES:
     x = hp(load_audio(os.path.join(SRC, f), a, b), 80)
-    fi, fo = int(0.03 * SR), int(0.16 * SR); x[:fi] *= np.linspace(0, 1, fi); x[-fo:] *= np.linspace(1, 0, fo)
+    fi, fo = int(0.06 * SR), int(0.28 * SR); x[:fi] *= np.linspace(0, 1, fi); x[-fo:] *= np.linspace(1, 0, fo)
     r = np.sqrt(np.mean(x[:len(x) // 960 * 960].reshape(-1, 960) ** 2, 1)); g = 0.1 / (np.sqrt(np.mean(np.sort(r)[-max(1, len(r) * 2 // 5):] ** 2)) + 1e-6)
     i = int(t * SR); vo[i:i + len(x)] += (x * g)[:n - i]; act[max(0, i - int(0.2 * SR)):i + len(x) + int(0.1 * SR)] = 1
 vo = np.tanh(vo * 2.2) / 2.2
@@ -140,18 +155,22 @@ sfx = np.zeros(n + 4 * SR)
 def put(x, t, g): i = int(max(0, t) * SR); s = sfx[i:i + len(x)]; s += x[:len(s)] * g
 def typing(t0, t1, step=0.075, g=0.18):
     for j, t in enumerate(np.arange(t0, t1, step)): put(KEYS[j % len(KEYS)], t, g)
+# each sound is placed so that its loudest point (measured in the pack) lands on the frame of the thing it marks
+PEAK = {"snap": 0.047, "card": 0.246, "roll": 0.022, "click": 0.047, "bloom": 0.142, "squish": 0.022, "title_hit": 0.085, "flutter": 0.216}
 SFXT = []
-def S_(k, t, g): SFXT.append((k, round(t, 3), g)); put(U[k], t, g)
-S_("title_hit", 0.2, 0.30)
-S_("card", T["recog"], 0.35); typing(T["recog"] + 0.3, T["recog"] + 1.2, g=0.12)
-S_("roll", T["msg"] + 0.1, 0.3)                                          # the years roll by
-S_("bloom", at(FI, 23.4), 0.35); S_("click", at(FI, 23.9), 0.3)          # the message lands
+def S_(k, t, g): SFXT.append((k, round(t, 3), g)); put(U[k], t - PEAK[k], g)
+EV = {"msg_head": at(FI, 23.54), "years": at(FI, 20.74), "note": at(FI, 23.1), "pill1": at(F42, 7.2), "pill2": at(F42, 9.68),
+      "or_head": at(F59, 13.08), "year_head": at(FCH, 6.22)}                # the graphics in Reel.tsx come in on these
+S_("title_hit", 0.3, 0.30)                                               # the hook headline
+S_("card", T["recog"], 0.35); typing(T["recog"] + 0.35, T["recog"] + 1.2, g=0.12)
+S_("roll", EV["years"], 0.3)                                             # the years roll by
+S_("bloom", EV["note"], 0.35); S_("click", EV["msg_head"], 0.3)          # the message lands, then its headline
 S_("snap", T["prep"], 0.3)
-S_("card", T["med"], 0.35); S_("click", at(F42, 7.3), 0.3); S_("click", at(F42, 9.8), 0.3)
-S_("snap", T["or"], 0.3); S_("click", at(F59, 13.9), 0.3)
-S_("bloom", T["year"], 0.3)
-for k in ("col1", "col2", "col3"): S_("card", T[k], 0.4); S_("snap", T[k] + 0.35, 0.3)
-S_("card", T["fin"], 0.3); S_("title_hit", T["last"], 0.3); typing(T["last"] + 0.3, T["last"] + 1.4, g=0.13)
+S_("card", T["med"], 0.35); S_("click", EV["pill1"], 0.3); S_("click", EV["pill2"], 0.3)
+S_("snap", T["or"], 0.3); S_("click", EV["or_head"], 0.3)
+S_("bloom", T["year"], 0.3); S_("click", EV["year_head"], 0.28)
+for k in ("col1", "col2", "col3"): S_("card", T[k], 0.4); S_("snap", T[k] + 0.2, 0.3)
+S_("card", T["fin"], 0.3); S_("title_hit", T["last"] + 0.35, 0.3); typing(T["last"] + 0.4, T["last"] + 1.4, g=0.13)
 dd = np.convolve(act, np.ones(int(0.25 * SR)) / int(0.25 * SR), "same")
 mix = vo + sfx[:n] * 0.32 * (1 - 0.5 * np.clip(dd, 0, 1))
 mix /= max(1, np.abs(mix).max() / 0.95)
@@ -161,6 +180,6 @@ run("ffmpeg", "-v", "error", "-y", "-i", tmp, "-af", "loudnorm=I=-15:TP=-1.5:LRA
 
 src_t = {k: a for k, (f, a, b) in VID.items()}; src_t["v5100.mp4"] = 0.0
 json.dump({"dur": DUR, "fps": 30, "scenes": {k: round(v, 3) for k, v in T.items()}, "lines": lines, "src": src_t,
-           "pieces": [{"f": f, "a": a, "b": b, "t": round(t, 3)} for f, a, b, t in PIECES], "sfx": SFXT},
+           "pieces": [{"f": f, "a": a, "b": b, "t": round(t, 3)} for f, a, b, t in PIECES], "sfx": SFXT, "ev": {k: round(v, 3) for k, v in EV.items()}},
           open(os.path.join(PUB, "timeline.json"), "w"), ensure_ascii=False, indent=1)
 print("pieces", [(f[:8], a, b, round(t, 2)) for f, a, b, t in PIECES]); print("ok", DUR, {k: round(v, 2) for k, v in T.items()})

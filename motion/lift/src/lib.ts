@@ -5,7 +5,8 @@ export const FPS = 30;
 export const W = 1080, H = 1920;
 export const DUR: number = TL.dur;
 export const S = TL.scenes as Record<string, number>;
-export const LINES = TL.lines as {t: number; e: number; who: string; text: string}[];
+export const LINES = TL.lines as {t: number; e: number; who: string; text: string; w?: number[]}[];
+export const EV = TL.ev as Record<string, number>;   // the moments the graphics come in on (the sounds are placed on them too)
 /** each clip file starts at this source second */
 export const SRC = TL.src as Record<string, number>;
 /** voice pieces: source file, [a, b] played at reel time t */
