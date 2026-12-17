@@ -6,6 +6,7 @@
 4 — the result: three ДО/ПОСЛЕ collages (front, three-quarter, back) as always — ПОСЛЕ on top, ДО below, neck to knees,
     black background — sliding in, the patient's voice;
 5 — what she feared most: interview alternating with ПОСЛЕ photos (body from the neck), ends on the last photo.
+6 — the whole interview IMG_1616 (face blurred, its own sound, subtitles only) — a separate deliverable.
 Voice: only silent pauses are shortened (cuts inside the pause, on the frame grid); one-word subtitles of her real words.
 Face blurred in the interview, tattoos smoothed out (anon_births.py); collages are cut at the neck (no face).
 Words: stories_two_births_words.json (faster-whisper turbo). Montserrat bold + thin, every story its own text layout.
@@ -678,9 +679,18 @@ def st5():
            [(0, END, note), (0, t1 - 0.3, ov)], subs)
 
 
+def st6():
+    """the whole interview IMG_1616: face blurred, original sound as it is, one-word subtitles over the jeans (no other text)"""
+    global SUB_Y
+    d = int(float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", V16],
+                                 capture_output=True, text=True).stdout) * FPS) / FPS
+    SUB_Y = 1500
+    render(6, [frames_video(V16, 0, d)], audio(6, [(V16, 0, d, 0)], d, fo=0.5), [], words(KI, 0, d, 0, first_cap=True))
+
+
 END = 1e9
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    for i, fn in [(1, st1), (2, st2), (3, st3), (4, st4), (5, st5)]:
+    for i, fn in [(1, st1), (2, st2), (3, st3), (4, st4), (5, st5), (6, st6)]:
         if not ONLY or i in ONLY: fn()
