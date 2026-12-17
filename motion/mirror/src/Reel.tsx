@@ -56,6 +56,26 @@ const Interview: React.FC<{t: number; a: number; b: number}> = ({t, a, b}) => {
 const Photo: React.FC<{src: string}> = ({src}) => (
   <AbsoluteFill style={{background: '#000'}}><Img src={staticFile(src)} style={{position: 'absolute', width: 1080, height: 1920}} /></AbsoluteFill>
 );
+/** the opening before/after slider: the before photo, a thin white line with a round handle sweeps across and leaves the after
+    photo (registered onto the before one by the shoulders and hips, tools/slider_register.py) */
+const Slider: React.FC<{t: number; a: number}> = ({t, a}) => {
+  const p = io(t, a + 1.0, 1.8), x = 1080 * p, sh = spr(t, a + 0.6, 12, 0.7, 180);
+  const tag = (text: string, side: 'l' | 'r', o: number) => (
+    <div style={{position: 'absolute', [side === 'l' ? 'left' : 'right']: 72, top: 262, padding: '6px 30px 2px', borderRadius: 40, background: PINK, fontFamily: BEBAS, fontSize: 60,
+      lineHeight: 1.05, color: NAVY, opacity: o}}>{text}</div>);
+  return (
+    <AbsoluteFill style={{background: '#000'}}>
+      <Img src={staticFile('ph_front_before.jpg')} style={{position: 'absolute', width: 1080, height: 1920}} />
+      <Img src={staticFile('ph_front_after_reg.jpg')} style={{position: 'absolute', width: 1080, height: 1920, clipPath: `inset(0 ${1080 - x}px 0 0)`}} />
+      {p > 0 && p < 1 && <>
+        <div style={{position: 'absolute', left: x - 2, top: 0, width: 4, height: 1920, background: WHITE, boxShadow: '0 0 12px rgba(0,0,0,0.35)'}} />
+        <div style={{position: 'absolute', left: x - 42, top: 918, width: 84, height: 84, borderRadius: 42, background: WHITE, display: 'flex', alignItems: 'center', justifyContent: 'center',
+          fontFamily: MONT, fontWeight: 600, fontSize: 34, color: NAVY, boxShadow: '0 4px 18px rgba(0,0,0,0.3)'}}>‹ ›</div></>}
+      {tag('ДО', 'r', clamp(sh * 2) * (1 - io(t, a + 2.3, 0.4)))}
+      {tag('ПОСЛЕ', 'l', eo(t, a + 1.3, 0.4))}
+    </AbsoluteFill>
+  );
+};
 /** a collage: before on the left, after on the right, each body whole */
 export const Collage: React.FC<{t: number; a: number; v: string}> = ({t, a, v}) => {
   // as always: on black, neck to knees, ПОСЛЕ on top, ДО below, centred and aligned by the shoulders (tools/collage_halves.py); text on the seam
@@ -126,8 +146,7 @@ const HEADS = (t: number): React.ReactElement<any>[] => [
     <Head t={t} a={S.col0 + 0.4} b={S.int3} pos="mid" text="*4,5 МЕСЯЦА* ПОСЛЕ ОПЕРАЦИИ" size={76} />,
     <Head t={t} a={K.nado2 - 0.3} b={S.yes} text="А НАДО БЫЛО?.." size={100} />,
     <Head t={t} a={K.da - 0.1} b={S.res1} text="*ДА.* КОНЕЧНО, *НАДО БЫЛО*" size={90} />,
-    <Head t={t} a={S.res1 + 0.4} b={S.end} pos="mid" text="*4,5 МЕСЯЦА* ПОСЛЕ ОПЕРАЦИИ" size={76} />,
-    <Head t={t} a={S.end + 0.1} b={DUR + 1} text="Я СНОВА ВИЖУ В ЗЕРКАЛЕ ТО, ЧТО *ХОТЕЛА ВИДЕТЬ*" size={76} />
+    <Head t={t} a={S.res1 + 0.4} b={DUR + 1} pos="mid" text="*4,5 МЕСЯЦА* ПОСЛЕ ОПЕРАЦИИ" size={76} />
 ];
 
 /* ------------------------------------------------------------------ the UI moments */
@@ -247,7 +266,7 @@ export const Reel: React.FC = () => {
 
       {/* the pictures */}
       {L('hook', <><AbsoluteFill style={{background: '#000'}} /><Clip src="b59n.mp4" a={0} from={4.0} /></>)}
-      {L('bv1', <Photo src="ph_front_before.jpg" />)}
+      {L('bv1', <Slider t={t} a={S.bv1} />)}
       {L('int1', <Interview t={t} a={S.int1} b={end('int1')} />)}
       {L('b59', <><AbsoluteFill style={{background: '#000'}} /><Clip src="b59n.mp4" a={S.b59} from={6.5} /></>)}
       {vis('deflate') && L('deflate', <Deflate3D t={t} d={body} />)}
@@ -266,7 +285,6 @@ export const Reel: React.FC = () => {
       {L('res1', <Collage t={t} a={S.res1} v="front" />)}
       {L('res2', <Collage t={t} a={S.res2} v="q" />)}
       {L('res3', <Collage t={t} a={S.res3} v="back" />)}
-      {L('end', <Photo src="ph_front_after.jpg" />)}
       <Flash t={t} at={[S.or82, S.col0, S.res1]} />
 
       <Heads t={t} />

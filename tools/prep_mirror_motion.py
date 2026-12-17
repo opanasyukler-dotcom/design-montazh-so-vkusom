@@ -47,7 +47,7 @@ for name, pieces in GROUPS:
         a, b = pc[:2]
         if i: t += pc[2] if len(pc) > 2 else INNER                 # a third number: a longer pause before this piece (a 3D scene holds)
         PARTS.append((a, b, round(t, 3), name)); t += b - a
-VEND = t; DUR = round(VEND + 3.6, 2)                               # the end card holds after the last words
+VEND = t; DUR = round(VEND + 1.4, 2)                               # the last collage holds a moment after her last words (no end card)
 
 FIX = {"видеться": "видеть себя", "попом.": "попа.", "яминки": "ямки", "немножечко": "немножечко", "все": "всё", "еще": "ещё",
        "все-таки": "всё-таки", "думаю,": "думаю:", "говорю,": "говорю:", "было.": "было?", "беспокоило": "беспокоила", "все,": "всё,"}
@@ -88,7 +88,7 @@ SCN = {"hook": 0.0, "bv1": K["zerk"] + 0.45, "int1": GS["B"] - 0.1, "b59": K["ka
        "int2": GS["D"] - 0.1, "fear": K["polg"] + 0.9, "chat": GS["E"] - 0.15, "week": K["techen"] - 0.25, "or82": K["organ"] + 0.35,
        "choice": GS["F"] - 0.15, "xray": K["sdelali"] - 0.2,
        "col0": K["progad"] + 1.5, "int3": GS["G"] - 0.1, "yes": K["apotom"] - 0.1,
-       "res1": GS["H"] - 0.15, "res2": GS["H"] + 2.3, "res3": GS["H"] + 4.6, "end": VEND + 0.4}
+       "res1": GS["H"] - 0.15, "res2": GS["H"] + 2.3, "res3": GS["H"] + 4.6}
 
 # ---- the interview with her face blurred
 out = os.path.join(PUB, "int.mp4")
@@ -107,14 +107,15 @@ for n, f in (("or82.mp4", "IMG_6382.MP4"), ("or18.mp4", "IMG_6418.MP4")):
 
 # ---- the photos as they are (all 9:16: the whole photo fills the screen, nothing cut, nothing blacked out);
 #      only her face is blurred (generously, hair to chin) and her tattoos
-PH = {"front_before": "IMG_6325.heic", "front_after": "IMG_1590.JPG", "q_before": "IMG_6332.heic", "q_after": "IMG_1593.JPG",
-      "back_before": "IMG_6344.heic", "back_after": "IMG_1599.JPG", "side_after": "IMG_1595.JPG"}
+# the after photos: the later result the clinic sent (IMG_2790-2793); the first ones were IMG_1590 / 1593 / 1599 / 1595
+PH = {"front_before": "IMG_6325.heic", "front_after": "IMG_2790.jpeg", "q_before": "IMG_6332.heic", "q_after": "IMG_2791.jpeg",
+      "back_before": "IMG_6344.heic", "back_after": "IMG_2793.jpeg", "side_after": "IMG_2792.jpeg"}
 # her face: (x, y, rx, ry) as fractions of the photo width / height (the backs show only her hair)
-FACE = {"front_before": (0.48, 0.0, 0.16, 0.055), "front_after": (0.43, 0.025, 0.15, 0.075), "q_before": (0.47, 0.0, 0.16, 0.05),
-        "q_after": (0.56, 0.10, 0.16, 0.095), "side_after": (0.54, 0.03, 0.16, 0.075)}
+FACE = {"front_before": (0.48, 0.0, 0.16, 0.055), "front_after": (0.47, 0.0, 0.17, 0.045), "q_before": (0.47, 0.0, 0.16, 0.05),
+        "q_after": (0.59, 0.095, 0.15, 0.10), "side_after": (0.56, 0.045, 0.14, 0.09)}
 # her tattoos: (x, y, radius) as fractions of the photo width / height / width
-TAT = {"front_before": [(0.72, 0.125, 0.06)], "front_after": [(0.71, 0.11, 0.05)],
-       "back_before": [(0.645, 0.172, 0.095)], "back_after": [(0.64, 0.13, 0.085)]}
+TAT = {"front_before": [(0.72, 0.125, 0.06)], "front_after": [(0.69, 0.098, 0.045)], "q_after": [(0.675, 0.25, 0.035)],
+       "side_after": [(0.283, 0.262, 0.035)], "back_before": [(0.645, 0.172, 0.095)], "back_after": [(0.638, 0.125, 0.095)]}
 def soft_blur(src, cx, cy, rx, ry, sigma):
     bl = cv2.GaussianBlur(src, (0, 0), sigma)
     m = np.zeros(src.shape[:2], np.float32); cv2.ellipse(m, (int(cx), int(cy)), (int(rx), int(ry)), 0, 0, 360, 1, -1)
@@ -133,6 +134,10 @@ for k, f in PH.items():
 MD = os.path.dirname(YUNET)
 if not all(os.path.exists(os.path.join(PUB, f"hb_{v}_{k}.jpg")) for v in ("front", "q", "back") for k in ("before", "after")):
     run("python3", os.path.join(HERE, "collage_halves.py"), os.path.join(MD, "pose.task"), os.path.join(MD, "seg.tflite"), PUB, "front", "q", "back")
+# ---- the opening slider: the after photo registered onto the before one (shoulders and hips)
+o = os.path.join(PUB, "ph_front_after_reg.jpg")
+if not os.path.exists(o):
+    run("python3", os.path.join(HERE, "slider_register.py"), os.path.join(MD, "pose.task"), os.path.join(PUB, "ph_front_before.jpg"), os.path.join(PUB, "ph_front_after.jpg"), o)
 # ---- the before videos at their own framing, the face blurred (tools/body_clip.py), the tattoos blurred
 D = SRC
 for o, args in (("b58n.mp4", ["IMG_6358.MOV", "0", "21.7", "0.075", "915,200,55"]),
@@ -203,7 +208,7 @@ put(shutter(), S["or82"], 0.08)
 put(pop(), S["choice"] + 0.3, 0.07); put(pop(), S["choice"] + 0.55, 0.07); put(ding(1760), K["impl"] + 0.15, 0.03)
 put(pop(), S["xray"] + 1.5, 0.07); put(shutter(), S["col0"], 0.07)
 put(pop(), K["nado2"], 0.06); put(ding(2349), K["da"], 0.035)
-put(shutter(), S["res1"], 0.07); put(click(), S["res2"], 0.07); put(click(), S["res3"], 0.07); put(ding(1568), S["end"] + 0.2, 0.035)
+put(shutter(), S["res1"], 0.07); put(click(), S["res2"], 0.07); put(click(), S["res3"], 0.07)
 mix = vo + fx; mix /= np.abs(mix).max() * 1.05
 rawf = os.path.join(os.path.dirname(PUB), "mir_mix_raw.wav")
 with wave.open(rawf, "w") as o:
