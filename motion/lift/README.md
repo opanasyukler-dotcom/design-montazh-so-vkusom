@@ -18,6 +18,17 @@ Remotion project (1080×1920, 30 fps). Media is not in git (patient material).
        npx remotion render src/index.ts Reel out/reel.mp4 --gl=angle --crf=17
        npx remotion still  src/index.ts Cover out/cover.jpg --gl=angle --image-format=jpeg
 
+5. Put the prepared voice mix on the picture in one encode (Remotion's own AAC pass leaves the voice ~50 ms behind the
+   lips), at −14 LUFS (X = −14 minus the measured level of `<pub>/audio.wav`):
+
+       ffmpeg -i out/reel.mp4 -i <pub>/audio.wav -map 0:v -map 1:a -c:v copy -af volume=XdB,alimiter=limit=0.89:level=false -c:a aac -b:a 192k -shortest out/Reels_lift.mp4
+
+   Before step 3, blur her face on the marking clips and her body on the operating table (hand-checked keyframes):
+
+       python3 tools/face_blur_keys.py tools/face_keys_lift.json IMG_9642 IMG_9642.MP4 <pub>/blur9642.mp4 0 31
+       python3 tools/face_blur_keys.py tools/face_keys_lift.json IMG_9641 IMG_9641.MP4 <pub>/blur9641.mp4 0 19.4
+       python3 tools/face_blur_keys.py tools/face_keys_lift.json IMG_9659 IMG_9659.MP4 <pub>/blur9659.mp4 0 22.6 40
+
 Scenes: her voice over the surgeon's marking (hook) → the before video (the author's question) → «3 года спустя» and the
 administrator's message (animation) → preparing for surgery → the surgeon on the asymmetric chest → the operating room
 («только подтяжка») → the check-up a year later («Объём груди устраивает вас?») → the clinic's three collages under her
