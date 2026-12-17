@@ -10,7 +10,7 @@ Voice: only silent pauses are shortened (cuts inside the pause, on the frame gri
 Face blurred in the interview, tattoos smoothed out (anon_births.py); collages are cut at the neck (no face).
 Words: stories_two_births_words.json (faster-whisper turbo). Montserrat bold + thin, every story its own text layout.
 
-usage: python3 stories_two_births.py MEDIA_DIR OUT_DIR [story numbers]
+usage: [NOTEXT=1] python3 stories_two_births.py MEDIA_DIR OUT_DIR [story numbers]   (NOTEXT=1: subtitles only, no other text)
 MEDIA_DIR: anon/f1616_anon.mp4 f6358_anon.mp4 f6359_anon.mp4, up/f6382.mp4 f6395.mp4 f6418.mp4, im/IMG_xxxx.jpg (HEIC converted)
 """
 import os, sys, json, math, subprocess
@@ -60,6 +60,7 @@ def canvas():
 
 
 SUB_Y = 960
+NOTEXT = os.environ.get("NOTEXT") == "1"   # NOTEXT=1: the same stories without any text but the subtitles
 TXT = 36            # thin text size
 
 
@@ -332,6 +333,7 @@ def xfade(g1, g2, n=10):
 
 def render(n, gens, aud, overlays, subs, fade=0.3):
     """overlays: [(t0, t1, RGBA image)], each fading in/out over `fade` s (the first one is on from frame 0)"""
+    if NOTEXT: overlays = []                       # the clean version: no headlines, labels or notes, subtitles stay
     ovs = [(t0, t1, np.asarray(o).astype(np.float32) / 255) for t0, t1, o in overlays]
     cache = {}
     out = os.path.join(OUT, f"{n:02d}.mp4")
