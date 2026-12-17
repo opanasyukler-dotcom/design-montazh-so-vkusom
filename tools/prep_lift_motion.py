@@ -44,8 +44,15 @@ def breath(f, a, b, max_end):
         for i in range(30, 5, -1):
             if (r2[i - 6:i] < 0.1 * ref2).all(): st = a - 0.3 + i / 100 - 0.03; break
     return round(max(0, min(st, a)), 3), round(min(max(e, b + 0.12), max_end), 3)
+FADE = {}   # piece index → (fade in, fade out) when not the default
 def piece(f, a, b, at, max_end=1e9):
     a2, b2 = breath(f, a, b, max_end); a2 = max(a2, a - at + 0.01); t = at - (a - a2); PIECES.append((f, a2, b2, t)); return t + (b2 - a2)
+def chain(f, parts, at, gap=0.12, tail=0.12):
+    """one long answer with her hesitations taken out: the parts (cut inside real silences) follow each other with a short breath"""
+    t = at
+    for k, (a, b) in enumerate(parts):
+        FADE[len(PIECES)] = (0.015, tail if k == len(parts) - 1 else 0.02); PIECES.append((f, a, b, t)); t += (b - a) + gap
+    return t - gap
 
 T = {}
 T["hook"] = 0.0
@@ -68,16 +75,20 @@ e = piece(FCH, 17.64, 19.76, T["ask"] + 0.1, 20.0)   # «Объём груди �
 T["col1"] = e + 0.35                                # the collages carry her answer (the brief: her voice under the collages)
 e = piece(FCH, 45.34, 51.32, T["col1"] + 0.55, 51.9) # «Да, меня полностью всё устраивает. У меня грудь приобрела форму настоящей красивой женской груди.»
 T["col2"] = T["col1"] + 3.7; T["col3"] = T["col2"] + 3.7
-T["fin"] = T["col3"] + 3.9
-e = piece(FI, 49.90, 59.20, T["fin"] + 0.35, 59.22)  # «Я всем советую не экономить на себе и не откладывать такие вещи, как украшения … самой себя любимой.»
-                                                     #   (one take: she corrects herself mid-phrase, a splice there sounded clipped)
+T["fin"] = T["col3"] + 3.5                           # her advice starts on the last collage, right after her answer, and runs on
+e = chain(FI, [(50.26, 53.30), (53.84, 56.52), (57.18, 59.24), (59.50, 61.50), (61.80, 64.12), (64.48, 68.75)], e + 0.35)
+#   «Я всем советую не экономить на себе | и не откладывать такие вещи, как | украшения самой себя любимой. | Вот, ничего не бойтесь, всё очень |
+#    быстро. От наркоза отошло легко, | всё замечательно. И большое спасибо всем, кто участвовал в моей операции.» — cut in her pauses only
 T["last"] = e + 0.4
 DUR = round(T["last"] + 4.2, 2)
 
 def at(f, s):
     for f_, a, b, t in PIECES:
         if f_ == f and a - 0.01 <= s <= b + 0.01: return round(t + s - a, 3)
-    raise ValueError((f, s))
+    near = [(min(abs(s - a), abs(s - b)), t + (0 if abs(s - a) < abs(s - b) else b - a)) for f_, a, b, t in PIECES if f_ == f]
+    d, t = min(near)
+    if d > 1.0: raise ValueError((f, s))
+    return round(t, 3)                                   # inside a pause that was taken out: its nearest edge
 
 # the spoken lines (clean wording, as said); who = a small label above the line
 LINES = [
@@ -94,8 +105,10 @@ LINES = [
     (FCH, 17.64, 19.76, "хирург", "Объём груди устраивает вас?"),
     (FCH, 45.34, 47.12, "пациентка", "Да, меня полностью всё устраивает."), (FCH, 47.12, 49.36, "", "У меня грудь приобрела форму"),
     (FCH, 49.36, 51.32, "", "настоящей красивой женской груди."),
-    (FI, 49.90, 53.02, "пациентка", "Я всем советую не экономить на себе"), (FI, 53.48, 55.42, "", "и не откладывать такие вещи,"),
-    (FI, 55.46, 59.20, "", "как украшения самой себя любимой."),
+    (FI, 50.26, 53.30, "пациентка", "Я всем советую не экономить на себе"), (FI, 53.84, 56.52, "", "и не откладывать такие вещи, как"),
+    (FI, 57.18, 59.24, "", "украшения самой себя любимой."), (FI, 59.50, 62.30, "", "Вот, ничего не бойтесь, всё очень быстро."),
+    (FI, 62.30, 64.12, "", "От наркоза отошло легко,"), (FI, 64.48, 65.40, "", "всё замечательно."),
+    (FI, 65.40, 68.75, "", "И большое спасибо всем, кто участвовал в моей операции."),
 ]
 ASRW = {}
 def asr_words(f):
@@ -103,12 +116,11 @@ def asr_words(f):
         ASRW[f] = [(w[0], w[1]) for sg in json.load(open(os.path.join(ASR, f.split(".")[0] + ".json"))) for w in sg["words"]]
     return ASRW[f]
 def word_times(f, a, b, text):
-    """when each caption word is said: the recogniser's word starts in [a, b) when the count matches, else spread by letters over its span"""
-    ws = text.split(); aw = [w for w in asr_words(f) if a - 0.15 <= w[0] < b - 0.05]
-    if len(aw) == len(ws): ts = [max(a, w[0]) for w in aw]
-    else:
-        s0 = max(a, aw[0][0]) if aw else a; s1 = min(b, aw[-1][1]) if aw else b
-        L = np.cumsum([0] + [len(w) + 1 for w in ws]); ts = [s0 + (s1 - s0) * L[j] / L[-1] for j in range(len(ws))]
+    """when each caption word is said, from the sound itself (the recogniser's word times drift by up to half a second): the line's
+    voiced time is shared out over its words by their letters, so a word lights up when her voice gets to it, pauses skipped"""
+    ws = text.split(); r = _rms(f, a, b); voiced = r > 0.12 * (np.percentile(r, 90) + 1e-9)
+    cum = np.concatenate([[0], np.cumsum(voiced)]); L = np.cumsum([0] + [len(w.strip(",.?!«»")) + 1.5 for w in ws])
+    ts = [a + np.searchsorted(cum, cum[-1] * L[j] / L[-1], side="right") / 100 - 0.01 for j in range(len(ws))]
     return [at(f, min(max(t, a), b)) for t in ts]
 lines = [{"t": at(f, a), "e": at(f, b), "who": w, "text": x, "w": word_times(f, a, b, x)} for f, a, b, w, x in LINES]
 
@@ -119,7 +131,8 @@ def seg(src, a, b, out, path=None):
     run("ffmpeg", "-v", "error", "-y", "-ss", str(a), "-t", str(b - a), "-i", path or os.path.join(SRC, src), "-an", "-vf", "scale=1080:1920:flags=lanczos,fps=30",
         "-c:v", "libx264", "-crf", "17", "-preset", "medium", "-pix_fmt", "yuv420p", o)
 VID = {"v9642.mp4": (F42, 0.0, 31.0), "v9641.mp4": (F41, 0.0, 19.4), "v5093.mp4": (F93, 14.0, 37.5), "v9659.mp4": (F59, 9.0, 22.6)}
-BLUR = {"v9642.mp4": "blur9642.mp4", "v9641.mp4": "blur9641.mp4"}   # her face, from tools/face_blur_keys.py (made beforehand, from 0 s)
+BLUR = {"v9642.mp4": "blur9642.mp4", "v9641.mp4": "blur9641.mp4", "v9659.mp4": "blur9659.mp4"}   # her face / her body on the table (sigma 40),
+                                                     #   from tools/face_blur_keys.py (made beforehand, from 0 s)
 for o, (f, a, b) in VID.items(): seg(f, a, b, o, os.path.join(PUB, BLUR[o]) if o in BLUR else None)
 seg(FCH, 0.0, 63.3, "v5100.mp4", os.path.join(PUB, "blur5100.mp4"))
 for k, f in (("front", "IMG_2771.PNG"), ("q", "IMG_2772.PNG"), ("side", "IMG_2773.PNG")):
@@ -132,11 +145,12 @@ def load_audio(path, a=None, b=None):
     return np.frombuffer(subprocess.run(cmd, capture_output=True, check=True).stdout, np.float32).astype(np.float64)
 def hp(x, fc):
     X = np.fft.rfft(x); f = np.fft.rfftfreq(len(x), 1 / SR); return np.fft.irfft(X * (f / np.sqrt(f ** 2 + fc ** 2)), len(x))
-n = int(DUR * SR); vo = np.zeros(n); act = np.zeros(n)
-for f, a, b, t in PIECES:
+n = int(DUR * SR); vo = np.zeros(n); act = np.zeros(n); GCH = {}
+for k, (f, a, b, t) in enumerate(PIECES):
     x = hp(load_audio(os.path.join(SRC, f), a, b), 80)
-    fi, fo = int(0.06 * SR), int(0.28 * SR); x[:fi] *= np.linspace(0, 1, fi); x[-fo:] *= np.linspace(1, 0, fo)
+    fi, fo = (int(v * SR) for v in FADE.get(k, (0.06, 0.28))); x[:fi] *= np.linspace(0, 1, fi); x[-fo:] *= np.linspace(1, 0, fo)
     r = np.sqrt(np.mean(x[:len(x) // 960 * 960].reshape(-1, 960) ** 2, 1)); g = 0.1 / (np.sqrt(np.mean(np.sort(r)[-max(1, len(r) * 2 // 5):] ** 2)) + 1e-6)
+    if k in FADE: g = GCH.setdefault(f, g)          # the parts of one answer share one level
     i = int(t * SR); vo[i:i + len(x)] += (x * g)[:n - i]; act[max(0, i - int(0.2 * SR)):i + len(x) + int(0.1 * SR)] = 1
 vo = np.tanh(vo * 2.2) / 2.2
 
@@ -161,16 +175,17 @@ SFXT = []
 def S_(k, t, g): SFXT.append((k, round(t, 3), g)); put(U[k], t - PEAK[k], g)
 EV = {"msg_head": at(FI, 23.54), "years": at(FI, 20.74), "note": at(FI, 23.1), "pill1": at(F42, 7.2), "pill2": at(F42, 9.68),
       "or_head": at(F59, 13.08), "year_head": at(FCH, 6.22)}                # the graphics in Reel.tsx come in on these
-S_("title_hit", 0.3, 0.30)                                               # the hook headline
+# only dry, untuned sounds: the pack's bloom and title hit carry a little tune, so they are not used
+S_("snap", 0.3, 0.30)                                                    # the hook headline
 S_("card", T["recog"], 0.35); typing(T["recog"] + 0.35, T["recog"] + 1.2, g=0.12)
 S_("roll", EV["years"], 0.3)                                             # the years roll by
-S_("bloom", EV["note"], 0.35); S_("click", EV["msg_head"], 0.3)          # the message lands, then its headline
+S_("click", EV["note"], 0.3); S_("click", EV["msg_head"], 0.3)          # the message lands, then its headline
 S_("snap", T["prep"], 0.3)
 S_("card", T["med"], 0.35); S_("click", EV["pill1"], 0.3); S_("click", EV["pill2"], 0.3)
 S_("snap", T["or"], 0.3); S_("click", EV["or_head"], 0.3)
-S_("bloom", T["year"], 0.3); S_("click", EV["year_head"], 0.28)
+S_("snap", T["year"], 0.3); S_("click", EV["year_head"], 0.28)
 for k in ("col1", "col2", "col3"): S_("card", T[k], 0.4); S_("snap", T[k] + 0.2, 0.3)
-S_("card", T["fin"], 0.3); S_("title_hit", T["last"] + 0.35, 0.3); typing(T["last"] + 0.4, T["last"] + 1.4, g=0.13)
+S_("card", T["fin"], 0.3); S_("card", T["last"], 0.3); S_("snap", T["last"] + 0.35, 0.3); typing(T["last"] + 0.4, T["last"] + 1.4, g=0.13)
 dd = np.convolve(act, np.ones(int(0.25 * SR)) / int(0.25 * SR), "same")
 mix = vo + sfx[:n] * 0.32 * (1 - 0.5 * np.clip(dd, 0, 1))
 mix /= max(1, np.abs(mix).max() / 0.95)

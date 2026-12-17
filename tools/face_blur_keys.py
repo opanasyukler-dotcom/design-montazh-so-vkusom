@@ -2,9 +2,10 @@
 """Blurs the patient's head along hand-placed keyframes (tools/face_keys_lift.json), for clips where a detector mixes her up
 with the surgeon or misses a face cut by the frame edge. A soft ellipse, pixelated and blurred, so nothing of the face reads.
 
-usage: python3 face_blur_keys.py <keys.json> <clip key> <in> <out> <a> <b>   (the clip [a, b) seconds, no audio)"""
+usage: python3 face_blur_keys.py <keys.json> <clip key> <in> <out> <a> <b> [sigma]   (the clip [a, b) seconds, no audio; a larger sigma
+   smears small bright things, e.g. a green marker on the body, into the rest)"""
 import sys, json, subprocess, numpy as np, cv2
-KEYS, NAME, SRC, OUT = sys.argv[1:5]; A, B = float(sys.argv[5]), float(sys.argv[6])
+KEYS, NAME, SRC, OUT = sys.argv[1:5]; A, B = float(sys.argv[5]), float(sys.argv[6]); SIG = float(sys.argv[7]) if len(sys.argv) > 7 else 10
 K = np.array(json.load(open(KEYS))[NAME], float)
 s = json.loads(subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height,r_frame_rate", "-of", "json", SRC],
                               capture_output=True, text=True).stdout)["streams"][0]
@@ -23,7 +24,7 @@ while True:
         if x1 > x0 + 4 and y1 > y0 + 4:
             roi = fr[y0:y1, x0:x1].astype(np.float32)
             bl = cv2.GaussianBlur(cv2.resize(cv2.resize(roi, (max((x1 - x0) // 28, 2), max((y1 - y0) // 28, 2)), interpolation=cv2.INTER_AREA),
-                                             (x1 - x0, y1 - y0), interpolation=cv2.INTER_CUBIC), (0, 0), 10)
+                                             (x1 - x0, y1 - y0), interpolation=cv2.INTER_CUBIC), (0, 0), SIG)
             m = np.zeros((y1 - y0, x1 - x0), np.float32); cv2.ellipse(m, (int(cx - x0), int(cy - y0)), (int(ax), int(ay)), 0, 0, 360, 1, -1)
             m = np.clip(cv2.GaussianBlur(m, (0, 0), 14) * 1.4, 0, 1)[..., None]
             fr[y0:y1, x0:x1] = (roi * (1 - m) + bl * m).astype(np.uint8)

@@ -96,7 +96,7 @@ const Tag: React.FC<{t: number; a: number; text: string; y: number}> = ({t, a, t
 
 
 /* ------------------------------------------------------------------ captions: the phrase, word by word, light Montserrat, a who-label */
-const CAP_Y = 1455, LEAD = 0.12;   // a line and each word light up a touch before they are said (the eye reads ahead of the ear)
+const CAP_Y = 1455, LEAD = 0.22;   // a line and each word light up a touch before they are said (the eye reads ahead of the ear)
 const Captions: React.FC<{t: number}> = ({t}) => {
   const i = LINES.findIndex((c, k) => t >= c.t - LEAD && t < Math.min(c.e + 0.3, k + 1 < LINES.length ? LINES[k + 1].t - LEAD : 99));
   if (i < 0) return null; const c = LINES[i];
@@ -182,7 +182,7 @@ export const Reel: React.FC = () => {
       {L('col1', 'slide', <Collage t={t} a={S.col1} v="front" />)}
       {L('col2', 'slide', <Collage t={t} a={S.col2} v="q" />)}
       {L('col3', 'slide', <Collage t={t} a={S.col3} v="side" />)}
-      {L('fin', 'iris', <Clip file="v5100.mp4" a={S.fin} from={51.6} />)}
+      {L('fin', 'iris', <Clip file="v5100.mp4" a={S.fin} from={49.5} />)}
       {L('last', 'card', <Collage t={t} a={S.last} v="front" />)}
       <Flash t={t} at={[S.recog, S.col1, S.last]} />
 
