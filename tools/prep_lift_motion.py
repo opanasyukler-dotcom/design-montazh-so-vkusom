@@ -55,8 +55,10 @@ def chain(f, parts, at, gap=0.12, tail=0.12):
     return t - gap
 
 T = {}
-T["hook"] = 0.0
-e = piece(FI, 17.11, 20.64, 0.45, 20.66, exact_start=True)   # «И решила, что есть более важные какие-то вещи, чем моя красивая грудь.»
+T["or"] = 0.0                                        # the reel opens in the operating room: the surgeon's words and its headline
+e = piece(F59, 13.08, 17.72, 0.15, 17.95)            # «Пациентка грудь не хочет увеличивать, у нас только подтяжка.»
+T["hook"] = e + 0.35                                 # then her voice over the marking
+e = piece(FI, 17.11, 20.64, T["hook"] + 0.45, 20.66, exact_start=True)   # «И решила, что есть более важные какие-то вещи, чем моя красивая грудь.»
                                                #   (no money in this reel: «Пожалела на себя денег, так скажем,» before it is left out)
 T["recog"] = e + 0.4
 e = piece(FI, 5.48, 10.56, T["recog"] + 0.2, 11.6)   # «Первый раз была у Анны Романовны на консультации 3 года назад, но тогда не решилась на операцию.»
@@ -66,8 +68,6 @@ e = piece(FI, 20.64, 31.80, T["msg"] + 0.5, 31.88)   # «Но через 3 го�
 T["prep"] = T["msg"] + 0.5 + (27.84 - 20.64)
 T["med"] = e + 0.4
 e = piece(F42, 0.0, 11.58, T["med"] + 0.15, 11.80)   # «У нас подтяжка груди, у девушки достаточно сложная грудь … строение грудной клетки и асимметрия груди.»
-T["or"] = e + 0.35
-e = piece(F59, 13.08, 17.72, T["or"] + 0.15, 17.95)   # «Пациентка грудь не хочет увеличивать, у нас только подтяжка.»
 T["year"] = e + 0.5
 e = piece(FCH, 0.10, 10.30, T["year"] + 0.3, 10.62)  # «Сегодня хочу представить нашу замечательную пациентку. Мы год назад и делали подтяжку груди.
                                                      #   Посмотрите, какой хороший, естественный результат получили.» (from her first word, to the pause after it)
@@ -124,6 +124,7 @@ def word_times(f, a, b, text):
     ts = [a + np.searchsorted(cum, cum[-1] * L[j] / L[-1], side="right") / 100 - 0.01 for j in range(len(ws))]
     return [at(f, min(max(t, a), b)) for t in ts]
 lines = [{"t": at(f, a), "e": at(f, b), "who": w, "text": x, "w": word_times(f, a, b, x)} for f, a, b, w, x in LINES]
+lines.sort(key=lambda l: l["t"])                     # the reel opens with the operating room, so the lines go in reel order
 
 # ---------------------------------------------------------------- videos, 1080x1920
 def seg(src, a, b, out, path=None):
@@ -175,17 +176,15 @@ PEAK = {"snap": 0.047, "card": 0.246, "roll": 0.022, "click": 0.047, "bloom": 0.
 SFXT = []
 def S_(k, t, g): SFXT.append((k, round(t, 3), g)); put(U[k], t - PEAK[k], g)
 EV = {"msg_head": at(FI, 23.54), "years": at(FI, 20.74), "note": at(FI, 23.1), "pill1": at(F42, 7.2), "pill2": at(F42, 9.68),
-      "or_head": at(F59, 13.08), "year_head": at(FCH, 6.22),
-      "hook_cut": at(FI, 18.98)}                                                    # the opening operating table gives way to the marking on «чем моя красивая грудь»                # the graphics in Reel.tsx come in on these
+      "or_head": at(F59, 13.08), "year_head": at(FCH, 6.22)}                                                    # the opening operating table gives way to the marking on «чем моя красивая грудь»                # the graphics in Reel.tsx come in on these
 # only dry, untuned sounds: the pack's bloom and title hit carry a little tune, so they are not used
-S_("snap", 0.3, 0.30)                                                    # the hook headline
-S_("snap", EV["hook_cut"], 0.25)                                         # the cut from the operating table to the marking
+S_("snap", T["hook"], 0.3); S_("snap", T["hook"] + 0.3, 0.30)          # the cut to the marking, the hook headline
 S_("card", T["recog"], 0.35); typing(T["recog"] + 0.35, T["recog"] + 1.2, g=0.12)
 S_("roll", EV["years"], 0.3)                                             # the years roll by
 S_("click", EV["note"], 0.3); S_("click", EV["msg_head"], 0.3)          # the message lands, then its headline
 S_("snap", T["prep"], 0.3)
 S_("card", T["med"], 0.35); S_("click", EV["pill1"], 0.3); S_("click", EV["pill2"], 0.3)
-S_("snap", T["or"], 0.3); S_("click", EV["or_head"], 0.3)
+S_("click", EV["or_head"], 0.3)
 S_("snap", T["year"], 0.3); S_("click", EV["year_head"], 0.28)
 for k in ("col1", "col2", "col3"): S_("card", T[k], 0.4); S_("snap", T[k] + 0.2, 0.3)
 S_("card", T["fin"], 0.3); S_("card", T["last"], 0.3); S_("snap", T["last"] + 0.35, 0.3); typing(T["last"] + 0.4, T["last"] + 1.4, g=0.13)

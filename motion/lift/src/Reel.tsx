@@ -171,13 +171,13 @@ export const Reel: React.FC = () => {
       <Fonts />
       <Audio src={staticFile('audio.wav')} />
 
-      {/* the reel opens on the operating table, then cuts to the marking on «и решила» */}
-      {L('hook', 'cut', t < EV.hook_cut ? <Clip file="v9659.mp4" a={0} from={0.2} /> : <Clip file="v9642.mp4" a={EV.hook_cut} from={13.2} />)}
+      {/* the reel opens in the operating room (the surgeon's words), then her voice over the marking */}
+      {L('or', 'cut', <Sync file="v9659.mp4" a={0} s={13.1 - at('IMG_9659', 13.1)} />)}
+      {L('hook', 'wipe', <Clip file="v9642.mp4" a={S.hook} from={13.2} />)}
       {L('recog', 'zoom', <Clip file="v9641.mp4" a={S.recog} from={2.6} />)}
       {L('msg', 'card', <Message t={t} />)}
       {L('prep', 'slide', <Clip file="v5093.mp4" a={S.prep} from={4.0} />)}
       {L('med', 'up', <Sync file="v9642.mp4" a={at('IMG_9642', 0.2)} s={0.2} />)}
-      {L('or', 'wipe', <Sync file="v9659.mp4" a={at('IMG_9659', 13.1)} s={13.1} />)}
       {L('year', 'iris', <Sync file="v5100.mp4" a={at('IMG_5100', 0.1)} s={0.1} />)}
       {L('ask', 'zoom', <Sync file="v5100.mp4" a={at('IMG_5100', 17.7)} s={17.7} />)}
       {L('col1', 'slide', <Collage t={t} a={S.col1} v="front" />)}
@@ -185,11 +185,11 @@ export const Reel: React.FC = () => {
       {L('col3', 'slide', <Collage t={t} a={S.col3} v="side" />)}
       {L('fin', 'iris', <Clip file="v5100.mp4" a={S.fin} from={49.5} />)}
       {L('last', 'card', <Collage t={t} a={S.last} v="front" />)}
-      <Flash t={t} at={[S.recog, S.col1, S.last]} />
+      <Flash t={t} at={[S.hook, S.recog, S.col1, S.last]} />
 
       {/* ---------------- the words: a different layout in every scene */}
       {/* hook: the three years, huge, and the reason under them */}
-      <Stack t={t} a={0.3} b={S.recog} y={B} anchor="bottom" lines={[
+      <Stack t={t} a={S.hook + 0.3} b={S.recog} y={B} anchor="bottom" lines={[
         {text: '3 ГОДА ОНА ОТКЛАДЫВАЛА ОПЕРАЦИЮ.', size: 74}, {text: 'потому что всегда находилось', size: 40, thin: true, italic: true, dy: 4},
         {text: '*ЧТО-ТО ВАЖНЕЕ*', size: 124}]} />
       {/* recognising herself: the author's question, right-aligned */}
@@ -201,10 +201,10 @@ export const Reel: React.FC = () => {
         {text: 'А ПОТОМ *ОДНО СООБЩЕНИЕ*', size: 84}, {text: 'напомнило ей о том,', size: 40, thin: true, italic: true, dy: 4},
         {text: 'ЧТО ОНА ТАК ДОЛГО ОТКЛАДЫВАЛА', size: 72}]} />
       {/* the surgeon on the chest: two labels pop at her words */}
-      {t >= EV.pill1 && t < S.or && <Pill t={t} a={EV.pill1} text="СТРОЕНИЕ ГРУДНОЙ КЛЕТКИ" x={72} y={1190} anchor="l" size={34} op={1 - io(t, S.or - 0.25, 0.25)} />}
-      {t >= EV.pill2 && t < S.or && <Pill t={t} a={EV.pill2} text="АСИММЕТРИЯ ГРУДИ" x={72} y={1290} anchor="l" light size={34} op={1 - io(t, S.or - 0.25, 0.25)} />}
+      {t >= EV.pill1 && t < S.year && <Pill t={t} a={EV.pill1} text="СТРОЕНИЕ ГРУДНОЙ КЛЕТКИ" x={72} y={1190} anchor="l" size={34} op={1 - io(t, S.year - 0.25, 0.25)} />}
+      {t >= EV.pill2 && t < S.year && <Pill t={t} a={EV.pill2} text="АСИММЕТРИЯ ГРУДИ" x={72} y={1290} anchor="l" light size={34} op={1 - io(t, S.year - 0.25, 0.25)} />}
       {/* no implants: big over thin over pink */}
-      <Stack t={t} a={EV.or_head} b={S.year + 0.7} y={B} anchor="bottom" lines={[
+      <Stack t={t} a={EV.or_head} b={S.hook} y={B} anchor="bottom" lines={[
         {text: 'ИМПЛАНТЫ ОНА НЕ ХОТЕЛА', size: 84}, {text: 'нужно было вернуть форму', size: 40, thin: true, italic: true, dy: 4},
         {text: '*С СОБСТВЕННЫМ ОБЪЁМОМ*', size: 92}]} />
       {/* a year on: right-aligned over the trousers */}
