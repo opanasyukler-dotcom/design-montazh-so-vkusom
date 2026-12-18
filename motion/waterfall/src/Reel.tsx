@@ -270,8 +270,11 @@ export const Reel: React.FC = () => {
       <Audio src={staticFile('audio.wav')} />
 
       {L('hook', 'cut', <AbsoluteFill style={{transformOrigin: '700px 1140px', transform: `scale(${hookZ})`}}>
-        <Sync file="v_hook.mp4" a={0} s={16.82 - 0.15} />
-        <Burn t={t} file="v_hook.mp4" a={0} from={16.82 - 0.15 - SRC['v_hook.mp4']} y={1140} />
+        {/* the surgeon's whole opening: the operation, then the breast; her plain words on the tummy tuck are cut, the picture jumps with the voice */}
+        {t < at('IMG_1596', 14.0) && <><Sync file="v_hook.mp4" a={0} s={0} />
+          <Burn t={t} file="v_hook.mp4" a={0} from={0 - SRC['v_hook.mp4']} y={1140} /></>}
+        {t >= at('IMG_1596', 14.0) && <><Sync file="v_hook.mp4" a={at('IMG_1596', 14.0)} s={14.0} />
+          <Burn t={t} file="v_hook.mp4" a={at('IMG_1596', 14.0)} from={14.0 - SRC['v_hook.mp4']} y={1140} /></>}
       </AbsoluteFill>)}
       {L('story', 'zoom', <>
         <Clip file="v_before.mp4" a={S.story} from={0.4} />

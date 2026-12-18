@@ -41,11 +41,13 @@ def breath(f, a, b, splice_end=False):
     e = b + 0.6
     for i in range(45, len(r) - 6):                     # 10 ms steps from b-0.05; a pause = 60 ms below 10 %
         if quiet[i:i + 6].all(): e = b - 0.5 + i / 100 + 0.06; break
-    r2 = _rms(f, a - 0.3, a + 0.2); ref2 = np.percentile(r2[25:], 90) + 1e-9; st = a - 0.02
-    for i in range(30, 5, -1):
-        if (r2[i - 6:i] < 0.1 * ref2).all(): st = a - 0.3 + i / 100 - 0.03; break
+    st = a - 0.02
+    if a > 0.35:                                        # (a piece from the clip's very start has no pause before it)
+        r2 = _rms(f, a - 0.3, a + 0.2); ref2 = np.percentile(r2[25:], 90) + 1e-9
+        for i in range(30, 5, -1):
+            if (r2[i - 6:i] < 0.1 * ref2).all(): st = a - 0.3 + i / 100 - 0.03; break
     if splice_end: e = min(e, b + 0.15)
-    return round(min(st, a), 3), round(max(e, b + (0.02 if splice_end else 0.12)), 3)
+    return round(max(0, min(st, a)), 3), round(max(e, b + (0.02 if splice_end else 0.12)), 3)
 FADE = {}   # piece index → (fade in, fade out) for pieces cut inside a phrase
 def piece(f, a, b, at, splice_end=False, exact=False, hard_end=False):
     a2, b2 = breath(f, a, b, splice_end); a2 = max(a2, a - at + 0.01)
@@ -54,7 +56,9 @@ def piece(f, a, b, at, splice_end=False, exact=False, hard_end=False):
     PIECES.append((f, a2, b2, at - (a - a2))); return at - (a - a2) + (b2 - a2)
 T = {}
 T["hook"] = 0.0
-e = piece(F1596, 16.82, 23.62, 0.15)                     # «синдром водопада, когда у нас имплант стоит сверху и опускается сама птозированная железа»
+e = piece(F1596, 0.0, 7.62, 0.02)                        # «У нас комплексная операция по подтяжке груди, реимплантации груди и абдоминопластику мы будем делать.»
+e = piece(F1596, 14.0, 23.62, e + 0.25)                  # «Что касается молочной железы, мы здесь видим синдром водопада, когда у нас имплант стоит сверху
+                                                         #   и опускается сама птозированная железа» (the plain words on the tummy tuck between them are left out)
 T["story"] = e + 0.3
 e = piece(FINT, 24.44, 28.62, T["story"] + 0.05)         # «Но мой выбор остановился на другой известной московской клинике.»
 T["w3d"] = e + 0.3
@@ -89,7 +93,10 @@ def at(f, s):
 
 # the spoken lines (clean wording, as said); who = a small label above the line
 LINES = [
-    (F1596, 16.82, 19.06, "хирург", "Синдром водопада:"), (F1596, 19.06, 20.74, "", "когда у нас имплант стоит сверху"),
+    (F1596, 0.0, 1.32, "хирург", "У нас комплексная операция"), (F1596, 1.32, 3.70, "", "по подтяжке груди,"),
+    (F1596, 3.88, 5.44, "", "реимплантации груди"), (F1596, 5.44, 7.62, "", "и абдоминопластику мы будем делать."),
+    (F1596, 14.0, 16.10, "", "Что касается молочной железы,"), (F1596, 16.10, 18.82, "", "мы здесь видим синдром водопада:"),
+    (F1596, 18.82, 20.74, "", "когда у нас имплант стоит сверху"),
     (F1596, 20.74, 23.62, "", "и опускается сама железа."),
     (FINT, 24.44, 26.06, "пациентка", "Но мой выбор остановился"), (FINT, 26.06, 28.62, "", "на другой известной московской клинике."),
     (FINT, 31.60, 33.94, "", "На протяжении некоторого времени"), (FINT, 33.94, 35.78, "", "меня результат не устраивал,"),
@@ -113,7 +120,7 @@ def seg(src, a, b, out, extra=""):
     vf = "scale=1080:1920:flags=lanczos,fps=30" + extra
     run("ffmpeg", "-v", "error", "-y", "-ss", str(a), "-t", str(b - a), "-i", os.path.join(SRC, src), "-an", "-vf", vf,
         "-c:v", "libx264", "-crf", "17", "-preset", "medium", "-pix_fmt", "yuv420p", o)
-VID = {"v_hook.mp4": (F1596, 16.0, 24.5), "v_meas.mp4": (F1596, 92.0, 104.6), "v_big.mp4": (F1596, 122.5, 128.2), "v_roll.mp4": (F1596, 32.5, 39.0),
+VID = {"v_hook.mp4": (F1596, 0.0, 24.5), "v_meas.mp4": (F1596, 92.0, 104.6), "v_big.mp4": (F1596, 122.5, 128.2), "v_roll.mp4": (F1596, 32.5, 39.0),
        "v_dress1.mp4": (FDR, 19.8, 27.0), "v_dress2.mp4": (FDR, 7.5, 11.3), "v_dress3.mp4": (FDR, 37.5, 45.2)}
 for o, (f, a, b) in VID.items(): seg(f, a, b, o)
 if not os.path.exists(os.path.join(PUB, "v_before.mp4")):
