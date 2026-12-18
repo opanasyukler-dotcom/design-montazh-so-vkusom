@@ -175,26 +175,53 @@ SFXT = []
 def S_(k, t, g): SFXT.append((k, round(t, 3), g)); put(U[k], t - PEAK[k], g)
 EV = {"msg_head": at(FI, 23.54), "years": at(FI, 20.74), "note": at(FI, 23.1), "pill1": at(F42, 7.2), "pill2": at(F42, 9.68),
       "or_head": at(F59, 13.08), "year_head": at(FCH, 6.22)}                # the graphics in Reel.tsx come in on these
+def kw(word, after=0.0):
+    """the reel time a caption word is said (its first occurrence after `after`)"""
+    for l in lines:
+        for x, w in zip(l["text"].split(), l["w"]):
+            if w >= after - 0.01 and x.lower().strip(",.?!«»").startswith(word): return w
+    raise ValueError(word)
+STYLE = os.environ.get("STYLE") == "refs"    # the version cut after the client's liked reels (motion/lift/src/Style.tsx)
+if STYLE:
+    EV.update({"h_word2": 1.0, "h_script": 1.9, "slozh": kw("сложная"), "nodes": T["or"] + 0.35, "strike": EV["or_head"] + 0.9,
+               "wave": T["year"] + 0.5, "ekon": kw("экономить"), "boites": kw("бойтесь"), "spasibo": kw("спасибо"), "logo": T["last"] + 0.5,
+               "prep2": T["prep"] + 1.45, "prep3": T["prep"] + 2.9, "recog2": T["recog"] + 3.0, "ask2": T["ask"] + 0.25})
 # only dry, untuned sounds: the pack's bloom and title hit carry a little tune, so they are not used
-S_("snap", 0.3, 0.30)                                                    # the hook headline
-S_("card", T["recog"], 0.35); typing(T["recog"] + 0.35, T["recog"] + 1.2, g=0.12)
-S_("roll", EV["years"], 0.3)                                             # the years roll by
-S_("click", EV["note"], 0.3); S_("click", EV["msg_head"], 0.3)          # the message lands, then its headline
-S_("snap", T["prep"], 0.3)
-S_("card", T["med"], 0.35); S_("click", EV["pill1"], 0.3); S_("click", EV["pill2"], 0.3)
-S_("snap", T["or"], 0.3); S_("click", EV["or_head"], 0.3)
-S_("snap", T["year"], 0.3); S_("click", EV["year_head"], 0.28)
-for k in ("col1", "col2", "col3"): S_("card", T[k], 0.4); S_("snap", T[k] + 0.2, 0.3)
-S_("card", T["fin"], 0.3); S_("card", T["last"], 0.3); S_("snap", T["last"] + 0.35, 0.3); typing(T["last"] + 0.4, T["last"] + 1.4, g=0.13)
+if STYLE:
+    S_("click", 0.12, 0.22); S_("snap", 0.3, 0.3); S_("snap", EV["h_word2"], 0.26); S_("click", EV["h_script"], 0.22)
+    S_("card", T["recog"], 0.33); S_("snap", EV["recog2"], 0.26)
+    S_("card", T["msg"], 0.33); S_("snap", EV["years"], 0.3); S_("click", EV["note"], 0.3); typing(EV["note"] + 0.25, EV["note"] + 1.3, g=0.11)
+    S_("click", EV["msg_head"], 0.3)
+    for k in ("prep", "prep2", "prep3"): S_("snap", T[k] if k in T else EV[k], 0.26)
+    S_("card", T["med"], 0.3); S_("click", EV["slozh"], 0.28); S_("click", EV["pill1"], 0.28); S_("click", EV["pill2"], 0.28)
+    S_("snap", T["or"], 0.28); S_("click", EV["nodes"], 0.25); S_("click", EV["nodes"] + 0.5, 0.25); S_("snap", EV["strike"], 0.28)
+    S_("snap", T["year"], 0.28)
+    for j in range(5): S_("click", EV["wave"] + 0.32 * j, 0.2)
+    S_("snap", EV["year_head"], 0.28)
+    S_("card", T["ask"], 0.32); S_("card", EV["ask2"], 0.3)
+    for k in ("col1", "col2", "col3"): S_("card", T[k], 0.36); S_("snap", T[k] + 0.2, 0.28)
+    S_("card", T["fin"], 0.3); S_("click", EV["ekon"], 0.26); S_("snap", EV["boites"], 0.28); S_("click", EV["spasibo"], 0.24)
+    S_("card", T["last"], 0.3); S_("snap", EV["logo"], 0.34); typing(T["last"] + 1.0, T["last"] + 2.0, g=0.12)
+else:
+  S_("snap", 0.3, 0.30)                                                    # the hook headline
+  S_("card", T["recog"], 0.35); typing(T["recog"] + 0.35, T["recog"] + 1.2, g=0.12)
+  S_("roll", EV["years"], 0.3)                                             # the years roll by
+  S_("click", EV["note"], 0.3); S_("click", EV["msg_head"], 0.3)          # the message lands, then its headline
+  S_("snap", T["prep"], 0.3)
+  S_("card", T["med"], 0.35); S_("click", EV["pill1"], 0.3); S_("click", EV["pill2"], 0.3)
+  S_("snap", T["or"], 0.3); S_("click", EV["or_head"], 0.3)
+  S_("snap", T["year"], 0.3); S_("click", EV["year_head"], 0.28)
+  for k in ("col1", "col2", "col3"): S_("card", T[k], 0.4); S_("snap", T[k] + 0.2, 0.3)
+  S_("card", T["fin"], 0.3); S_("card", T["last"], 0.3); S_("snap", T["last"] + 0.35, 0.3); typing(T["last"] + 0.4, T["last"] + 1.4, g=0.13)
 dd = np.convolve(act, np.ones(int(0.25 * SR)) / int(0.25 * SR), "same")
 mix = vo + sfx[:n] * 0.32 * (1 - 0.5 * np.clip(dd, 0, 1))
 mix /= max(1, np.abs(mix).max() / 0.95)
 tmp = os.path.join(PUB, "audio.raw.wav")
 with wave.open(tmp, "wb") as w: w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR); w.writeframes((mix * 32767).astype(np.int16).tobytes())
-run("ffmpeg", "-v", "error", "-y", "-i", tmp, "-af", "loudnorm=I=-15:TP=-1.5:LRA=11", "-ac", "2", "-ar", str(SR), os.path.join(PUB, "audio.wav")); os.remove(tmp)
+run("ffmpeg", "-v", "error", "-y", "-i", tmp, "-af", "loudnorm=I=-15:TP=-1.5:LRA=11", "-ac", "2", "-ar", str(SR), os.path.join(PUB, "audio_style.wav" if STYLE else "audio.wav")); os.remove(tmp)
 
 src_t = {k: a for k, (f, a, b) in VID.items()}; src_t["v5100.mp4"] = 0.0
 json.dump({"dur": DUR, "fps": 30, "scenes": {k: round(v, 3) for k, v in T.items()}, "lines": lines, "src": src_t,
            "pieces": [{"f": f, "a": a, "b": b, "t": round(t, 3)} for f, a, b, t in PIECES], "sfx": SFXT, "ev": {k: round(v, 3) for k, v in EV.items()}},
-          open(os.path.join(PUB, "timeline.json"), "w"), ensure_ascii=False, indent=1)
+          open(os.path.join(PUB, "timeline_style.json" if STYLE else "timeline.json"), "w"), ensure_ascii=False, indent=1)
 print("pieces", [(f[:8], a, b, round(t, 2)) for f, a, b, t in PIECES]); print("ok", DUR, {k: round(v, 2) for k, v in T.items()})

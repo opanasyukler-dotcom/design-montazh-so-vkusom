@@ -34,3 +34,17 @@ administrator's message (animation) → preparing for surgery → the surgeon on
 («только подтяжка») → the check-up a year later («Объём груди устраивает вас?») → the clinic's three collages under her
 answer → her advice → the closing question on the front collage. No music; quiet SFX from the brand pack.
 Her face is blurred, the interview is a voice only; tattoos and voices are left as they are.
+
+## Style version (composition `Style`)
+
+The same voice timeline re-edited in the manner of the reference reels the author liked, in the surgeon's fonts and
+colours: glass pills on top, a REC viewfinder on the hook, captions in short chunks with a pink marker on key words,
+headlines built word by word, an italic script line, a light kinetic card for «3 года» and the administrator's message,
+3D glass pills, a struck-out «импланты» → «только подтяжка», a numbered wave of the story, ДО/ПОСЛЕ rounded cards and a
+logo end card. Build it with its own audio and timeline:
+
+    STYLE=refs python3 tools/prep_lift_motion.py <dl> <sfx> <asr> <pub>   # writes <pub>/audio_style.wav, timeline_style.json
+    cp <pub>/timeline_style.json motion/lift/src/gen/timeline.json
+    npx remotion render src/index.ts Style out/style.mp4 --gl=angle --crf=17
+
+then mux `<pub>/audio_style.wav` exactly as in step 5.
