@@ -18,5 +18,5 @@ Scenes: hook (surgeon's waterfall gesture) → her story (voice over the before 
 first reaction → three before/after collages (after on top) → final question.
 No music; quiet SFX from the brand pack. Faces and tattoos are blurred, nothing is cropped.
 
-The three collages are the author's own (before on top, «8 дней после операции» on the seam, after below), put into
+The three collages are the author's own (after 8 days on top, «8 дней после операции» on the seam, before below), put into
 `<public dir>` as `uc_front.jpg`, `uc_q.jpg`, `uc_side.jpg` (scaled to 1080×1920); the captions sit just above their seam text.
