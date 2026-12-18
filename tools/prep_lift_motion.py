@@ -2,7 +2,7 @@
 """Reel «На себя было жалко денег. Так прошло 3 года» (a breast lift without implants, the result a year on) — asset prep
 for the Remotion project motion/lift.
 
-Story (the producer's brief): her voice over the surgeon's marking (she spared the money on herself), three years ago she did
+Story (the producer's brief): her voice over the operating table and the surgeon's marking (there was always something more important; no money talk), three years ago she did
 not dare, then one message from the clinic's administrator, the surgeon on the asymmetric chest and «only a lift, no implants»,
 the check-up a year later (the surgeon asks if the volume suits her), the clinic's three collages under her answer, her advice.
 The interview is used as a voice only (her face is not shown); her face is blurred on the check-up video; tattoos and voices
@@ -45,8 +45,8 @@ def breath(f, a, b, max_end):
             if (r2[i - 6:i] < 0.1 * ref2).all(): st = a - 0.3 + i / 100 - 0.03; break
     return round(max(0, min(st, a)), 3), round(min(max(e, b + 0.12), max_end), 3)
 FADE = {}   # piece index → (fade in, fade out) when not the default
-def piece(f, a, b, at, max_end=1e9):
-    a2, b2 = breath(f, a, b, max_end); a2 = max(a2, a - at + 0.01); t = at - (a - a2); PIECES.append((f, a2, b2, t)); return t + (b2 - a2)
+def piece(f, a, b, at, max_end=1e9, exact_start=False):
+    a2, b2 = breath(f, a, b, max_end); a2 = a if exact_start else max(a2, a - at + 0.01); t = at - (a - a2); PIECES.append((f, a2, b2, t)); return t + (b2 - a2)
 def chain(f, parts, at, gap=0.12, tail=0.12):
     """one long answer with her hesitations taken out: the parts (cut inside real silences) follow each other with a short breath"""
     t = at
@@ -56,7 +56,8 @@ def chain(f, parts, at, gap=0.12, tail=0.12):
 
 T = {}
 T["hook"] = 0.0
-e = piece(FI, 15.04, 20.64, 0.45, 20.66)       # «Пожалела на себя денег, так скажем, и решила, что есть более важные какие-то вещи, чем моя красивая грудь.»
+e = piece(FI, 17.11, 20.64, 0.45, 20.66, exact_start=True)   # «И решила, что есть более важные какие-то вещи, чем моя красивая грудь.»
+                                               #   (no money in this reel: «Пожалела на себя денег, так скажем,» before it is left out)
 T["recog"] = e + 0.4
 e = piece(FI, 5.48, 10.56, T["recog"] + 0.2, 11.6)   # «Первый раз была у Анны Романовны на консультации 3 года назад, но тогда не решилась на операцию.»
 T["msg"] = e + 0.4
@@ -76,8 +77,8 @@ T["col1"] = e + 0.35                                # the collages carry her ans
 e = piece(FCH, 45.34, 51.32, T["col1"] + 0.55, 51.9) # «Да, меня полностью всё устраивает. У меня грудь приобрела форму настоящей красивой женской груди.»
 T["col2"] = T["col1"] + 3.7; T["col3"] = T["col2"] + 3.7
 T["fin"] = T["col3"] + 3.5                           # her advice starts on the last collage, right after her answer, and runs on
-e = chain(FI, [(50.26, 53.30), (53.84, 56.52), (57.18, 59.24), (59.50, 61.50), (61.80, 64.12), (64.48, 68.75)], e + 0.35)
-#   «Я всем советую не экономить на себе | и не откладывать такие вещи, как | украшения самой себя любимой. | Вот, ничего не бойтесь, всё очень |
+e = chain(FI, [(50.26, 51.97), (53.96, 56.52), (57.18, 59.24), (59.50, 61.50), (61.80, 64.12), (64.48, 68.75)], e + 0.35)
+#   «Я всем советую | не откладывать такие вещи, как | украшения самой себя любимой. | Вот, ничего не бойтесь, всё очень |
 #    быстро. От наркоза отошло легко, | всё замечательно. И большое спасибо всем, кто участвовал в моей операции.» — cut in her pauses only
 T["last"] = e + 0.4
 DUR = round(T["last"] + 4.2, 2)
@@ -92,7 +93,7 @@ def at(f, s):
 
 # the spoken lines (clean wording, as said); who = a small label above the line
 LINES = [
-    (FI, 15.04, 16.92, "пациентка", "Пожалела на себя денег, так скажем,"), (FI, 16.94, 18.92, "", "и решила, что есть более важные вещи,"),
+    (FI, 17.11, 18.92, "пациентка", "И решила, что есть более важные вещи,"),
     (FI, 18.98, 20.64, "", "чем моя красивая грудь."),
     (FI, 5.48, 7.56, "", "Первый раз была у Анны Романовны"), (FI, 7.56, 8.80, "", "на консультации 3 года назад,"), (FI, 8.88, 10.56, "", "но тогда не решилась на операцию."),
     (FI, 20.70, 23.54, "", "Но через 3 года внезапно получила"), (FI, 23.54, 26.00, "", "сообщение от администратора с напоминанием"),
@@ -105,7 +106,7 @@ LINES = [
     (FCH, 17.64, 19.76, "хирург", "Объём груди устраивает вас?"),
     (FCH, 45.34, 47.12, "пациентка", "Да, меня полностью всё устраивает."), (FCH, 47.12, 49.36, "", "У меня грудь приобрела форму"),
     (FCH, 49.36, 51.32, "", "настоящей красивой женской груди."),
-    (FI, 50.26, 53.30, "пациентка", "Я всем советую не экономить на себе"), (FI, 53.84, 56.52, "", "и не откладывать такие вещи, как"),
+    (FI, 50.26, 51.97, "пациентка", "Я всем советую"), (FI, 53.96, 56.52, "", "не откладывать такие вещи, как"),
     (FI, 57.18, 59.24, "", "украшения самой себя любимой."), (FI, 59.50, 62.30, "", "Вот, ничего не бойтесь, всё очень быстро."),
     (FI, 62.30, 64.12, "", "От наркоза отошло легко,"), (FI, 64.48, 65.40, "", "всё замечательно."),
     (FI, 65.40, 68.75, "", "И большое спасибо всем, кто участвовал в моей операции."),
@@ -175,7 +176,7 @@ SFXT = []
 def S_(k, t, g): SFXT.append((k, round(t, 3), g)); put(U[k], t - PEAK[k], g)
 EV = {"msg_head": at(FI, 23.54), "years": at(FI, 20.74), "note": at(FI, 23.1), "pill1": at(F42, 7.2), "pill2": at(F42, 9.68),
       "or_head": at(F59, 13.08), "year_head": at(FCH, 6.22),
-      "hook_cut": 2.35}                                                    # the opening operating table gives way to the marking on «и решила»                # the graphics in Reel.tsx come in on these
+      "hook_cut": at(FI, 18.98)}                                                    # the opening operating table gives way to the marking on «чем моя красивая грудь»                # the graphics in Reel.tsx come in on these
 # only dry, untuned sounds: the pack's bloom and title hit carry a little tune, so they are not used
 S_("snap", 0.3, 0.30)                                                    # the hook headline
 S_("snap", EV["hook_cut"], 0.25)                                         # the cut from the operating table to the marking

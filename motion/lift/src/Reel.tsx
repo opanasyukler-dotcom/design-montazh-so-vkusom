@@ -3,7 +3,7 @@ import {AbsoluteFill, Audio, Img, OffthreadVideo, Sequence, continueRender, dela
 import {BEBAS, DUR, EV, FPS, LINES, MONT, NAVY, NAVY2, PINK, S, SRC, WHITE, at, clamp, eo, io, lerp, spr, win} from './lib';
 import {Pill, Words} from './ui';
 
-/* Reel «На себя было жалко денег. Так прошло 3 года»: a breast lift without implants, the result a year on.
+/* Reel «Всегда было что-то важнее. Так прошло 3 года»: a breast lift without implants, the result a year on.
    Her face is blurred on the check-up video, the interview is a voice only; tattoos and voices are left as they are. */
 
 /* ------------------------------------------------------------------ fonts */
@@ -190,11 +190,11 @@ export const Reel: React.FC = () => {
       {/* ---------------- the words: a different layout in every scene */}
       {/* hook: the three years, huge, and the reason under them */}
       <Stack t={t} a={0.3} b={S.recog} y={B} anchor="bottom" lines={[
-        {text: '3 ГОДА ОНА ОТКЛАДЫВАЛА ОПЕРАЦИЮ.', size: 74}, {text: 'потому что на себя было', size: 40, thin: true, italic: true, dy: 4},
-        {text: '*ЖАЛКО ДЕНЕГ*', size: 124}]} />
+        {text: '3 ГОДА ОНА ОТКЛАДЫВАЛА ОПЕРАЦИЮ.', size: 74}, {text: 'потому что всегда находилось', size: 40, thin: true, italic: true, dy: 4},
+        {text: '*ЧТО-ТО ВАЖНЕЕ*', size: 124}]} />
       {/* recognising herself: the author's question, right-aligned */}
       <Stack t={t} a={S.recog + 0.35} b={S.msg} y={B} anchor="bottom" align="right" lines={[
-        {text: 'ЗНАКОМО?', size: 110}, {text: 'когда на всё находятся деньги,', size: 40, thin: true, italic: true, dy: 4},
+        {text: 'ЗНАКОМО?', size: 110}, {text: 'когда на всё находится время,', size: 40, thin: true, italic: true, dy: 4},
         {text: 'А НА СЕБЯ *ВСЕГДА ПОТОМ*', size: 84}]} />
       {/* the message: under the notification */}
       <Stack t={t} a={EV.msg_head} b={S.prep + 2.2} y={B} anchor="bottom" align="center" lines={[
