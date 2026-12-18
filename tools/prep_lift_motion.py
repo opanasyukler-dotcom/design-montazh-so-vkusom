@@ -174,9 +174,11 @@ PEAK = {"snap": 0.047, "card": 0.246, "roll": 0.022, "click": 0.047, "bloom": 0.
 SFXT = []
 def S_(k, t, g): SFXT.append((k, round(t, 3), g)); put(U[k], t - PEAK[k], g)
 EV = {"msg_head": at(FI, 23.54), "years": at(FI, 20.74), "note": at(FI, 23.1), "pill1": at(F42, 7.2), "pill2": at(F42, 9.68),
-      "or_head": at(F59, 13.08), "year_head": at(FCH, 6.22)}                # the graphics in Reel.tsx come in on these
+      "or_head": at(F59, 13.08), "year_head": at(FCH, 6.22),
+      "hook_cut": 2.35}                                                    # the opening operating table gives way to the marking on «и решила»                # the graphics in Reel.tsx come in on these
 # only dry, untuned sounds: the pack's bloom and title hit carry a little tune, so they are not used
 S_("snap", 0.3, 0.30)                                                    # the hook headline
+S_("snap", EV["hook_cut"], 0.25)                                         # the cut from the operating table to the marking
 S_("card", T["recog"], 0.35); typing(T["recog"] + 0.35, T["recog"] + 1.2, g=0.12)
 S_("roll", EV["years"], 0.3)                                             # the years roll by
 S_("click", EV["note"], 0.3); S_("click", EV["msg_head"], 0.3)          # the message lands, then its headline

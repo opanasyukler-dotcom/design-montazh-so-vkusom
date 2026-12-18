@@ -171,7 +171,8 @@ export const Reel: React.FC = () => {
       <Fonts />
       <Audio src={staticFile('audio.wav')} />
 
-      {L('hook', 'cut', <Clip file="v9642.mp4" a={0} from={13.2} />)}
+      {/* the reel opens on the operating table, then cuts to the marking on «и решила» */}
+      {L('hook', 'cut', t < EV.hook_cut ? <Clip file="v9659.mp4" a={0} from={0.2} /> : <Clip file="v9642.mp4" a={EV.hook_cut} from={13.2} />)}
       {L('recog', 'zoom', <Clip file="v9641.mp4" a={S.recog} from={2.6} />)}
       {L('msg', 'card', <Message t={t} />)}
       {L('prep', 'slide', <Clip file="v5093.mp4" a={S.prep} from={4.0} />)}
