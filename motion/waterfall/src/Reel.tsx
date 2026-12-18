@@ -104,11 +104,10 @@ const capPos = (t: number): CapPos => {
   if (t < S.why) return {y: 300, heart: true};
   if (t < S.fix3d) return {y: 1140};
   if (t < S.col1) return {y: 1335};
-  if (t < S.fin) return {y: 960};
+  if (t < S.fin) return {y: 840};   // the author's collages carry «8 дней после операции» on the seam: the caption sits just above it
   return {y: 1140};
 };
 const Captions: React.FC<{t: number}> = ({t}) => {
-  if (t >= S.col1 && t < S.col2) return null;                       // the headline holds the seam on the first collage
   const i = LINES.findIndex((c, k) => t >= c.t - 0.06 && t < Math.min(c.e + 0.3, k + 1 < LINES.length ? LINES[k + 1].t - 0.06 : 99));
   if (i < 0) return null; const c = LINES[i]; const P = capPos(c.t + 0.01);
   const p = spr(t, c.t - 0.06, 14, 0.8, 200);
@@ -220,6 +219,15 @@ const Done: React.FC<{t: number}> = ({t}) => {
   );
 };
 /** a collage as always: on black, ПОСЛЕ on top, ДО below, centred, by the shoulders, neck to knees (tools/collage_halves.py); text on the seam */
+/** the author's own collages (before on top, after 8 days below, the caption on the seam is part of the picture) */
+const UserCollage: React.FC<{t: number; a: number; v: string}> = ({t, a, v}) => {
+  const p = eo(t, a, 0.5);
+  return (
+    <AbsoluteFill style={{background: '#000'}}>
+      <Img src={staticFile(`uc_${v}.jpg`)} style={{position: 'absolute', left: 0, top: 0, width: 1080, height: 1920, opacity: clamp(p * 1.4), transform: `scale(${lerp(1.03, 1, p)})`}} />
+    </AbsoluteFill>
+  );
+};
 export const Collage: React.FC<{t: number; a: number; v: string}> = ({t, a, v}) => {
   const pa = eo(t, a, 0.6), pb = eo(t, a + 0.25, 0.6);
   return (
@@ -294,9 +302,9 @@ export const Reel: React.FC = () => {
         {t >= S.react2 && <><Sync file="v_dress3.mp4" a={S.react2} s={38.10} />
           <Burn t={t} file="v_dress3.mp4" a={S.react2} from={38.10 - SRC['v_dress3.mp4']} y={1335} w={720} /></>}
       </>)}
-      {L('col1', 'cut', <Collage t={t} a={S.col1} v="front" />)}
-      {L('col2', 'slide', <Collage t={t} a={S.col2} v="q" />)}
-      {L('col3', 'slide', <Collage t={t} a={S.col3} v="side" />)}
+      {L('col1', 'cut', <UserCollage t={t} a={S.col1} v="front" />)}
+      {L('col2', 'slide', <UserCollage t={t} a={S.col2} v="q" />)}
+      {L('col3', 'slide', <UserCollage t={t} a={S.col3} v="side" />)}
       {L('fin', 'iris', <>
         <Clip file="v_roll.mp4" a={S.fin} from={0.6} />
         <Burn t={t} file="v_roll.mp4" a={S.fin} from={0.6} y={1140} />
@@ -330,11 +338,6 @@ export const Reel: React.FC = () => {
       <Stack t={t} a={S.react + 0.2} b={S.col1} y={262} lines={[
         {text: 'ПЕРВЫЙ РАЗ', size: 96}, {text: 'увидела', size: 44, thin: true, italic: true, dy: 2}, {text: '*РЕЗУЛЬТАТ*', size: 120}]} w={600} />
       {/* the collages: on the seam */}
-      {t >= S.col1 && t < S.col2 && <div style={{position: 'absolute', left: 0, width: 1080, top: 960, transform: 'translateY(-50%)', display: 'flex', flexDirection: 'column', alignItems: 'center',
-        opacity: 1 - io(t, S.col2 - 0.25, 0.25)}}>
-        <Words t={t} a={S.col1 + 0.4} text="*8 ДНЕЙ* ПОСЛЕ ПОВТОРНОЙ ОПЕРАЦИИ" size={74} align="center" />
-        <div style={{fontFamily: MONT, fontWeight: 300, fontSize: 28, color: WHITE, marginTop: 6, opacity: eo(t, S.col1 + 1.2, 0.4)}}>Ранний результат: отёк и рубцы ещё будут меняться</div>
-      </div>}
       {/* the end: the question, big and small, low */}
       <Stack t={t} a={S.fin + 0.35} b={DUR + 1} y={1490} anchor="bottom" align="center" lines={[
         {text: 'А ВЫ БОИТЕСЬ,', size: 100}, {text: 'что результат пластики', size: 44, thin: true, italic: true, dy: 4},
