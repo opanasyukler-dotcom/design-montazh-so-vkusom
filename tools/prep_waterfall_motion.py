@@ -49,7 +49,7 @@ def breath(f, a, b, splice_end=False):
 FADE = {}   # piece index → (fade in, fade out) for pieces cut inside a phrase
 def piece(f, a, b, at, splice_end=False, exact=False, hard_end=False):
     a2, b2 = breath(f, a, b, splice_end); a2 = max(a2, a - at + 0.01)
-    if exact: a2, b2 = a, b; FADE[len(PIECES)] = (0.015, 0.02)
+    if exact: a2 = a; FADE[len(PIECES)] = (0.015, 0.16)          # starts exactly on the cut, rings out as usual
     if hard_end: b2 = b; FADE[len(PIECES)] = (0.03, 0.02)
     PIECES.append((f, a2, b2, at - (a - a2))); return at - (a - a2) + (b2 - a2)
 T = {}
