@@ -205,7 +205,7 @@ export const Reel: React.FC = () => {
       {t >= EV.pill2 && t < S.year && <Pill t={t} a={EV.pill2} text="АСИММЕТРИЯ ГРУДИ" x={72} y={1290} anchor="l" light size={34} op={1 - io(t, S.year - 0.25, 0.25)} />}
       {/* no implants: big over thin over pink */}
       <Stack t={t} a={EV.or_head} b={S.hook} y={B} anchor="bottom" lines={[
-        {text: 'ИМПЛАНТЫ ОНА НЕ ХОТЕЛА', size: 84}, {text: 'нужно было вернуть форму', size: 40, thin: true, italic: true, dy: 4},
+        {text: 'ИМПЛАНТЫ ПАЦИЕНТКА НЕ ХОТЕЛА', size: 76}, {text: 'нужно было вернуть форму', size: 40, thin: true, italic: true, dy: 4},
         {text: '*С СОБСТВЕННЫМ ОБЪЁМОМ*', size: 92}]} />
       {/* a year on: right-aligned over the trousers */}
       <Stack t={t} a={EV.year_head} b={S.col1} y={B} anchor="bottom" align="right" lines={[
