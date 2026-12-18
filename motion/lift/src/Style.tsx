@@ -347,8 +347,8 @@ export const Style: React.FC = () => {
       <Scene t={t} a={EV.prep3} b={S.med}><Clip file="v5093.mp4" a={EV.prep3} from={16.0} /></Scene>
       {/* the surgeon on the chest, the operating room, the check-up */}
       <Scene t={t} a={S.med} b={S.or}><Sync file="v9642.mp4" a={at('IMG_9642', 0.2)} s={0.2} /></Scene>
-      <Scene t={t} a={S.or} b={S.year}><Sync file="v9659.mp4" a={at('IMG_9659', 13.1)} s={13.1} /></Scene>
-      <Scene t={t} a={S.year} b={S.ask}><Sync file="v5100.mp4" a={at('IMG_5100', 0.1)} s={0.1} /></Scene>
+      <Scene t={t} a={S.or} b={Math.max(S.year, at('IMG_5100', 0.1))}><Sync file="v9659.mp4" a={at('IMG_9659', 13.1)} s={13.1} /></Scene>
+      <Scene t={t} a={Math.max(S.year, at('IMG_5100', 0.1))} b={S.ask}><Sync file="v5100.mp4" a={at('IMG_5100', 0.1)} s={0.1} /></Scene>
       <Scene t={t} a={S.ask} b={S.col1} pop><Cards t={t} /></Scene>
       <Scene t={t} a={S.col1} b={S.col2}><Collage t={t} a={S.col1} v="front" /></Scene>
       <Scene t={t} a={S.col2} b={S.col3}><Collage t={t} a={S.col2} v="q" /></Scene>
