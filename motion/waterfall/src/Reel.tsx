@@ -283,7 +283,10 @@ export const Reel: React.FC = () => {
       {vis('fix3d') && L('fix3d', 'zoom', <Lift3D t={t} a={S.fix3d} d={body} />)}
       {L('done', 'slide', <>
         <Sync file="v_dress1.mp4" a={S.done} s={20.52 - 0.1} />
-        <Burn t={t} file="v_dress1.mp4" a={S.done} from={20.52 - 0.1 - SRC['v_dress1.mp4']} y={1335} w={720} />
+        {/* the voice skips one word («…у вас | не будут смотреть вниз»): the picture jumps with it */}
+        {t < at('copy_', 25.08) && <Burn t={t} file="v_dress1.mp4" a={S.done} from={20.52 - 0.1 - SRC['v_dress1.mp4']} y={1335} w={720} />}
+        {t >= at('copy_', 25.08) && <><Sync file="v_dress1.mp4" a={at('copy_', 25.08)} s={25.08} />
+          <Burn t={t} file="v_dress1.mp4" a={at('copy_', 25.08)} from={25.08 - SRC['v_dress1.mp4']} y={1335} w={720} /></>}
       </>)}
       {L('react', 'iris', <>
         <Sync file="v_dress2.mp4" a={S.react} s={8.04 - 0.1} />

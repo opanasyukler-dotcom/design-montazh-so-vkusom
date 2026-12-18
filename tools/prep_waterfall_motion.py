@@ -46,8 +46,12 @@ def breath(f, a, b, splice_end=False):
         if (r2[i - 6:i] < 0.1 * ref2).all(): st = a - 0.3 + i / 100 - 0.03; break
     if splice_end: e = min(e, b + 0.15)
     return round(min(st, a), 3), round(max(e, b + (0.02 if splice_end else 0.12)), 3)
-def piece(f, a, b, at, splice_end=False):
-    a2, b2 = breath(f, a, b, splice_end); a2 = max(a2, a - at + 0.01); PIECES.append((f, a2, b2, at - (a - a2))); return at - (a - a2) + (b2 - a2)
+FADE = {}   # piece index → (fade in, fade out) for pieces cut inside a phrase
+def piece(f, a, b, at, splice_end=False, exact=False, hard_end=False):
+    a2, b2 = breath(f, a, b, splice_end); a2 = max(a2, a - at + 0.01)
+    if exact: a2, b2 = a, b; FADE[len(PIECES)] = (0.015, 0.02)
+    if hard_end: b2 = b; FADE[len(PIECES)] = (0.03, 0.02)
+    PIECES.append((f, a2, b2, at - (a - a2))); return at - (a - a2) + (b2 - a2)
 T = {}
 T["hook"] = 0.0
 e = piece(F1596, 16.82, 23.62, 0.15)                     # «синдром водопада, когда у нас имплант стоит сверху и опускается сама птозированная железа»
@@ -65,7 +69,8 @@ T["big"] = e + 0.35
 e = piece(F1596, 123.02, 127.54, T["big"] + 0.1)         # «Чем я больше поставлю имплант, тем выше у меня задерется вот этот рубец.»
 T["fix3d"] = e + 0.3
 T["done"] = T["fix3d"] + 2.6
-e = piece(FDR, 20.52, 26.00, T["done"] + 0.1)            # «Я опустила складки, видите, здесь, перешили ареолы, у вас соски не будут смотреть вниз.»
+e = piece(FDR, 20.52, 24.72, T["done"] + 0.1, hard_end=True)   # «Я опустила складки, видите, здесь, перешили ареолы, у вас»
+e = piece(FDR, 25.08, 26.00, e + 0.04, exact=True)       # «не будут смотреть вниз.» — the word «соски» between them is left out
 T["react"] = e + 0.3
 e = piece(FDR, 8.04, 10.80, T["react"] + 0.1)            # «Вы на грудь смотрите, чтобы вам нравилось то, что мы сделали.»
 T["react2"] = e + 0.2
@@ -73,8 +78,8 @@ e = piece(FDR, 38.10, 44.55, T["react2"])                # «Ну, похвал�
 T["col1"] = e + 0.4
 e = piece(FINT, 48.30, 57.74, T["col1"] + 0.3)           # «Вернулась, не пожалела … живот получился идеально.»
 T["col2"] = T["col1"] + 3.3; T["col3"] = T["col2"] + 3.3
-T["fin"] = e + 0.35
-DUR = round(T["fin"] + 4.2, 2)
+DUR = round(e + 0.9, 2)                                  # the reel ends on the last collage, as her voice ends (no closing card)
+T["fin"] = DUR
 
 def at(f, s):
     """reel time of source second s of file f (inside a placed piece)"""
@@ -92,7 +97,7 @@ LINES = [
     (F1596, 92.54, 94.98, "хирург", "Здесь норма этого расстояния"), (F1596, 94.98, 97.02, "", "обычно 5,5–6 сантиметров."),
     (F1596, 97.18, 97.94, "", "У вас примерно"), (F1596, 101.66, 102.66, "", "три сантиметра здесь"), (F1596, 102.66, 104.04, "", "и четыре здесь."),
     (F1596, 123.02, 124.82, "хирург", "Чем больше я поставлю имплант,"), (F1596, 124.84, 127.54, "", "тем выше задерётся этот рубец."),
-    (FDR, 20.52, 22.76, "хирург", "Я опустила складки, видите,"), (FDR, 22.78, 24.46, "", "перешили ареолы,"), (FDR, 24.46, 26.00, "", "соски не будут смотреть вниз."),
+    (FDR, 20.52, 22.76, "хирург", "Я опустила складки, видите,"), (FDR, 22.78, 24.72, "", "перешили ареолы, у вас"), (FDR, 25.08, 26.00, "", "не будут смотреть вниз."),
     (FDR, 8.04, 8.70, "хирург", "Вы на грудь смотрите,"), (FDR, 9.06, 10.80, "", "чтобы вам нравилось то, что мы сделали."),
     (FDR, 38.30, 39.44, "хирург", "Ну, похвалите меня уже!"), (FDR, 39.58, 40.50, "пациентка", "Я в шоке…"), (FDR, 40.82, 41.68, "пациентка", "У меня нет слов!"),
     (FDR, 42.74, 44.50, "хирург", "У вас нет слов!"),
@@ -150,9 +155,9 @@ def hp(x, fc):
     X = np.fft.rfft(x); f = np.fft.rfftfreq(len(x), 1 / SR); return np.fft.irfft(X * (f / np.sqrt(f ** 2 + fc ** 2)), len(x))
 n = int(DUR * SR); vo = np.zeros(n); act = np.zeros(n)
 GAIN = {F1596: 1.0, FDR: 1.0, FINT: 1.0}
-for f, a, b, t in PIECES:
+for k_, (f, a, b, t) in enumerate(PIECES):
     x = hp(load_audio(os.path.join(SRC, f), a, b), 80)
-    fi, fo = int(0.03 * SR), int(0.16 * SR); x[:fi] *= np.linspace(0, 1, fi); x[-fo:] *= np.linspace(1, 0, fo)
+    fi, fo = (int(v * SR) for v in FADE.get(k_, (0.03, 0.16))); x[:fi] *= np.linspace(0, 1, fi); x[-fo:] *= np.linspace(1, 0, fo)
     r = np.sqrt(np.mean(x[:len(x) // 960 * 960].reshape(-1, 960) ** 2, 1)); g = 0.1 / (np.sqrt(np.mean(np.sort(r)[-max(1, len(r) * 2 // 5):] ** 2)) + 1e-6)
     i = int(t * SR); vo[i:i + len(x)] += (x * g * GAIN[f])[:n - i]; act[max(0, i - int(0.2 * SR)):i + len(x) + int(0.1 * SR)] = 1
 vo = np.tanh(vo * 2.2) / 2.2
@@ -184,7 +189,6 @@ S_("bloom", T["fix3d"], 0.3)
 for j in range(3): S_("click", T["fix3d"] + 0.6 + j * 1.25, 0.4)
 S_("card", T["done"], 0.35); S_("card", T["react"], 0.35); S_("flutter", T["react2"] + 2.2, 0.22)
 for k in ("col1", "col2", "col3"): S_("card", T[k], 0.4); S_("snap", T[k] + 0.35, 0.3)
-S_("title_hit", T["fin"], 0.3); typing(T["fin"] + 0.3, T["fin"] + 1.3, g=0.14)
 dd = np.convolve(act, np.ones(int(0.25 * SR)) / int(0.25 * SR), "same")
 mix = vo + sfx[:n] * 0.32 * (1 - 0.5 * np.clip(dd, 0, 1))
 mix /= max(1, np.abs(mix).max() / 0.95)
