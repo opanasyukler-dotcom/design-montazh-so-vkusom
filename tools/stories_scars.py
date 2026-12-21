@@ -5,8 +5,8 @@
     in frames, the term and «Но всё, конечно, зависит от анатомии» under them;
 3 — implants: IMG_4112 full-screen (nipple under the brand sticker), the text and the term at the bottom;
 4 — breast lift: IMG_3131 (sent in chat; collarbone tattoo blurred, «Bazaart» mark cropped off), the text at the bottom;
-5 — brachioplasty: the arm photos change top-right — ДО marking (IMG_3120), result (IMG_3121), scar (IMG_3122, her ear/cheek
-    blurred); her review (IMG_3129, name and avatar painted over) stays bottom-left from the first frame, under the photo.
+5 — brachioplasty: the arm photos in a full-width band, each panning along the arm — ДО marking (IMG_3120), result (IMG_3121),
+    scar (IMG_3122, her ear/cheek blurred); her review (her real words from IMG_3129, typeset) on a powder card, static.
 All text inside Instagram's safe area (y 270–1600), off the scars; static from the first frame; no sound.
 1, 3 and 4 are photos (NN.jpg, no motion); 2 and 5 are videos (NN.mp4).
 
@@ -286,52 +286,76 @@ def st4():
     picture(4, fr, done(ov))
 
 
+REVIEW = ("Доброго времени суток, я не стесняюсь ходить с этими шрамами и спокойно оголяю руки, я стеснялась ходить "
+          "с такими обвисшими руками. Кто не был в моей ситуации, и не поймёт.",
+          "Руки всегда была моя большая боль, при лишнем весе эта часть тела была самой массивной, после сильного похудения "
+          "сильно руки обвисли, почти три года назад я сделала эту операцию, и, как пишут выше комментарии, надо продолжать "
+          "прятать руки из-за шрамов, нет! Я их не прячу, и комплексов из-за этого у меня нет, я 33 года прятала руки, а сейчас "
+          "они прекрасны, пусть и со шрамами, но для меня это мелочи по сравнению с тем, что было. Анна Романовна, спасибо вам большое")
+
+
+def greedy(text, f, width):
+    out, line = [], ""
+    for w in text.split():
+        t = (line + " " + w).strip()
+        if f.getlength(t) / S <= width or not line: line = t
+        else: out.append(line); line = w
+    return out + [line]
+
+
 def st5():
+    """the arm photos in a full-width band (no frames, soft edges into black), each with a slow pan along the arm;
+    her review (the real words from IMG_3129, typeset) on a powder card under the band, static from the first frame"""
     fh, fp = mont(44, BOLD), mont(TXT, THIN)
-    hr = wrap("А ЕЩЁ ПОКАЖУ ВАМ НЕ ТОЛЬКО\nРУБЦЫ ПОСЛЕ БРАХИОПЛАСТИКИ,", fh, W - 2 * X)
-    pr = wrap("но и отзыв моей пациентки", fp, W - 2 * X)
     head, dh = canvas()
-    y = put(dh, hr, fh, 44, 1.12, X, TOP) + 14
-    y = int(put(dh, pr, fp, TXT, 1.32, X, y, col=POWDER)) + 34
-    # the arm photos top-right, changing; the review bottom-left under them, static from the first frame
-    sq = 520; A = (W - X - sq, y, W - X, y + sq)
-    rv = photo("IMG_3129.JPG"); d = ImageDraw.Draw(rv)
-    for y0, y1 in [(40, 84), (392, 438)]:                  # her name and avatar painted over with the bubble's own colour
-        col = rv.getpixel((300, (y0 + y1) // 2)); d.rectangle((60, y0, 240, y1), fill=col)
-    ry = A[3] + 22; rh = BOT + 10 - ry; rw = int(rh * rv.width / rv.height)   # under the photo, no overlap with the result
-    R = (X, ry, X + rw, ry + rh)
-    rimg = np.asarray(rv.resize((rw, rh), Image.LANCZOS)).astype(np.float32); rm = box_mask(rw, rh, 26)
-    sh = Image.new("RGBA", (W, H), (0, 0, 0, 0)); m_ = Image.new("L", (W, H), 0)
-    ImageDraw.Draw(m_).rounded_rectangle((R[0] + 6, R[1] + 14, R[2] + 6, R[3] + 14), 26, fill=190); sh.putalpha(m_.filter(ImageFilter.GaussianBlur(22)))
-    lab, dl = canvas(); pill(dl, X, A[3] - 58, "ОТЗЫВ ПАЦИЕНТКИ")   # beside the photo, above the review
-    arms = [("IMG_3120.JPG", "ДО"), ("IMG_3121.JPG", "ПОЧТИ 3 ГОДА ПОСЛЕ ОПЕРАЦИИ"), ("IMG_3122.JPG", "ПОЧТИ 3 ГОДА ПОСЛЕ ОПЕРАЦИИ")]
-    tiles, tags = [], []
-    for name, tag in arms:
+    y = put(dh, wrap("А ЕЩЁ ПОКАЖУ ВАМ НЕ ТОЛЬКО\nРУБЦЫ ПОСЛЕ БРАХИОПЛАСТИКИ,", fh, W - 2 * X), fh, 44, 1.12, X, TOP) + 14
+    y = int(put(dh, wrap("но и отзыв моей пациентки", fp, W - 2 * X), fp, TXT, 1.32, X, y, col=POWDER)) + 24
+    # the review card, bottom
+    fr_, fl = mont(27, 400), mont(24, BOLD); pad = 40; tw = W - 2 * X - 2 * pad
+    texts = list(REVIEW)
+    rows = [greedy(t, fr_, tw) for t in texts]
+    ch = pad + 24 + 26 + sum(lines_h(r, 27, 1.34) for r in rows) + 16 + pad
+    cy0 = BOT - ch
+    card, dc = canvas()
+    dc.rounded_rectangle((X * S, cy0 * S, (W - X) * S, BOT * S), 36 * S, fill=POWDER + (255,))
+    dc.text(((X + pad) * S, (cy0 + pad) * S), "ОТЗЫВ ПАЦИЕНТКИ", font=fl, fill=NAVY + (255,))
+    yy = cy0 + pad + 24 + 26
+    for k, r in enumerate(rows): yy = put(dc, r, fr_, 27, 1.34, X + pad, yy, col=NAVY) + (16 if k == 0 else 0)
+    # the photo band between the headline and the card
+    by0, by1 = y, int(cy0 - 28); bh = by1 - by0
+    arms = [("IMG_3120.JPG", "ДО", (0.30, 0.42)), ("IMG_3121.JPG", "ПОЧТИ 3 ГОДА ПОСЛЕ ОПЕРАЦИИ", (0.18, 0.40)),
+            ("IMG_3122.JPG", "ПОЧТИ 3 ГОДА ПОСЛЕ ОПЕРАЦИИ", (0.02, 0.50))]          # pan: top of the window, start → end
+    srcs = []
+    for name, tag, pan in arms:
         ph = photo(name)
         if name == "IMG_3122.JPG": ph = blur_region(ph, (1740, 250, 2148, 1500), 40, 45)    # her ear / cheek at the right edge
-        tiles.append(np.asarray(ph.resize((sq, sq), Image.LANCZOS)))
-        t_im, dt = canvas(); pill(dt, A[0] + 20, A[1] + 20, tag, size=22)
-        tags.append(np.asarray(done(t_im)).astype(np.float32) / 255)
-    am = box_mask(sq, sq)
-    static_top = np.asarray(Image.alpha_composite(Image.alpha_composite(done(head), border(A)), done(lab))).astype(np.float32) / 255
-    rb = np.asarray(Image.alpha_composite(sh, border(R, 26, 3))).astype(np.float32) / 255
-    base = np.tile(np.array(BG, np.float32), (H, W, 1))
-    each, xf = 4.0, 0.6; n = int(round(each * FPS)); nx = int(round(xf * FPS))
+        srcs.append((ph, pan))
+    tags = []
+    for _, tag, _ in arms:
+        t_im, dt = canvas(); pill(dt, X, by1 - 58 - 18, tag, size=24); tags.append(np.asarray(done(t_im)).astype(np.float32) / 255)
+    ys = np.arange(bh, dtype=np.float32)[:, None, None]
+    fade = np.clip(np.minimum(ys / 70, (bh - ys) / 70), 0, 1)                             # soft top / bottom edges into black
+    static = np.asarray(Image.alpha_composite(done(head), done(card))).astype(np.float32) / 255
+    base = np.zeros((H, W, 3), np.float32)
+    each, xf = 4.2, 0.6; n = int(round(each * FPS)); nx = int(round(xf * FPS))
 
-    def ov(fr, o): return fr * (1 - o[..., 3:]) + o[..., :3] * 255 * o[..., 3:]
+    def band(k, u):
+        ph, (p0, p1) = srcs[k]; w, h = ph.size; wh = int(w * bh / W); top = (p0 + (p1 - p0) * u) * h
+        top = min(max(0, top), h - wh)
+        return np.asarray(ph.resize((W, bh), Image.BICUBIC, box=(0, top, w, top + wh))).astype(np.float32)
+
+    def ov(fr, o, k=1.0): return fr * (1 - o[..., 3:] * k) + o[..., :3] * 255 * o[..., 3:] * k
 
     def gen():
         for k in range(len(arms)):
             for j in range(n):
-                t = ease((j - (n - nx) + 1) / (nx + 1)) if (k + 1 < len(arms) and j >= n - nx) else 0.0
-                a = zoomed(tiles[k], 1 + 0.03 * j / n).astype(np.float32)
-                fr = base.copy()
-                if t > 0: a = a * (1 - t) + zoomed(tiles[k + 1], 1).astype(np.float32) * t
-                fr = layer(fr, a, A, am)
-                fr = ov(fr, tags[k] * np.array([1, 1, 1, 1 - t], np.float32)) if t > 0 else ov(fr, tags[k])
-                if t > 0: fr = ov(fr, tags[k + 1] * np.array([1, 1, 1, t], np.float32))
-                fr = ov(fr, static_top)
-                fr = ov(fr, rb); fr = layer(fr, rimg, R, rm)
+                u = j / n; b = band(k, u); t = 0.0
+                if k + 1 < len(arms) and j >= n - nx:
+                    t = ease((j - (n - nx) + 1) / (nx + 1)); b = b * (1 - t) + band(k + 1, 0) * t
+                fr = base.copy(); fr[by0:by1] = b * fade
+                fr = ov(fr, tags[k], 1 - t)
+                if t > 0: fr = ov(fr, tags[k + 1], t)
+                fr = ov(fr, static)
                 yield fr.clip(0, 255).astype(np.uint8)
     render(5, gen(), [])
 
