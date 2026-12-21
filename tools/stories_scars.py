@@ -370,8 +370,8 @@ def st8():
     """the surgeon in the operating room (copy_28DE, as in the Ольга stories), the question at the bottom"""
     im, dr = canvas(); fh = mont(54, BOLD)
     hr = wrap("КАКИЕ ЕЩЁ ВОПРОСЫ\nРАЗОБРАТЬ?", fh, W - 2 * X)
-    top = BOT - lines_h(hr, 54, 1.14)
-    shade(im, (-100, top - 130, W + 100, BOT + 140), 0.66)
+    top = 1180                                                               # over the gown, under her face
+    shade(im, (-100, top - 120, W + 100, top + lines_h(hr, 54, 1.14) + 120), 0.62)
     put(dr, hr, fh, 54, 1.14, W / 2, top, "c")
     render(8, frames_video(P("copy_28DE.mp4"), 0, round(6.8 * FPS) / FPS), [(0, 99, done(im))])
 
