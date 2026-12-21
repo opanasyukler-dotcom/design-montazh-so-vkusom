@@ -1,12 +1,12 @@
 """5 stories 9:16 «Рубцы после операций» (Drive folder 1ud9321045lnPxv9CpaBhlpaMr780ZQhz «Рубцы»).
 
 1 — cover: the surgeon in the operating room (IMG_9779, sent in chat); the patient's question in the message bubble sent in chat (IMG_3133.png) + the answer at the bottom;
-2 — abdominoplasty: headline + text at the top, two framed photos (IMG_4379 front, IMG_4381 side) with the term,
-    then the close-up video (IMG_4380) with «Но всё, конечно, зависит от анатомии»;
-3 — implants: IMG_4112 full-screen (nipple under the brand sticker), the term under the scar, the text at the bottom;
+2 — abdominoplasty: headline + text at the top, the scar photo (IMG_4379) and the scar video (IMG_4380, slowed) side by side
+    in frames, the term and «Но всё, конечно, зависит от анатомии» under them;
+3 — implants: IMG_4112 full-screen (nipple under the brand sticker), the text and the term at the bottom;
 4 — breast lift: IMG_3131 (sent in chat; collarbone tattoo blurred, «Bazaart» mark cropped off), the text at the bottom;
-5 — brachioplasty: ДО marking (IMG_3120), result (IMG_3121), scar (IMG_3122, the patient's ear/cheek blurred),
-    then her review (IMG_3129, her name and avatar painted over).
+5 — brachioplasty: the arm photos change top-right — ДО marking (IMG_3120), result (IMG_3121), scar (IMG_3122, her ear/cheek
+    blurred); her review (IMG_3129, name and avatar painted over) stays bottom-left from the first frame.
 All text inside Instagram's safe area (y 270–1600), off the scars; static from the first frame; no sound.
 
 usage: python3 stories_scars.py DL_DIR OUT_DIR [story numbers]
@@ -174,6 +174,27 @@ def render(n, gen, overlays, fade=0.3):
     print("done", n, round(total, 2), flush=True)
 
 
+def box_mask(w, h, r=30):
+    m = Image.new("L", (w * S, h * S), 0); ImageDraw.Draw(m).rounded_rectangle((0, 0, w * S - 1, h * S - 1), r * S, fill=255)
+    return np.asarray(m.resize((w, h), Image.LANCZOS)).astype(np.float32)[..., None] / 255
+
+
+def fit(a, w, h):
+    return np.asarray(ImageOps.fit(Image.fromarray(a) if isinstance(a, np.ndarray) else a, (w, h), Image.LANCZOS)).astype(np.float32)
+
+
+def layer(fr, tile, box, m):
+    x0, y0, x1, y1 = box
+    fr[y0:y1, x0:x1] = fr[y0:y1, x0:x1] * (1 - m) + tile * m
+    return fr
+
+
+def border(box, r=30, width=4):
+    im = Image.new("RGBA", (W * S, H * S), (0, 0, 0, 0))
+    ImageDraw.Draw(im).rounded_rectangle([v * S for v in box], r * S, outline=POWDER + (255,), width=width * S)
+    return done(im)
+
+
 # ------------------------------------------------------------------ stories
 VID = P("IMG_4380.MP4")
 
@@ -197,28 +218,32 @@ def st1():
 
 
 def st2():
-    base = Image.new("RGB", (W, H), BG); im, dr = canvas()
+    d = 8.0
+    im, dr = canvas()
     fh, fp = mont(44, BOLD), mont(TXT, THIN)
     hr = wrap("ДАВАЙТЕ СНАЧАЛА ПОСМОТРИМ,\nГДЕ БУДЕТ НАХОДИТЬСЯ\nРУБЕЦ, ЕСЛИ РЕЧЬ\nПРО АБДОМИНОПЛАСТИКУ", fh, W - 2 * X)
     pr = wrap("Я всегда стараюсь расположить его\nтаким образом, чтобы вы могли\nнадеть бельё или купальник\nи по возможности скрыть его.", fp, W - 2 * X)
     y = put(dr, hr, fh, 44, 1.12, X, TOP) + 22
-    y = put(dr, pr, fp, TXT, 1.32, X, y) + 40
-    gap = 24; pw = (W - 2 * X - gap) // 2; py1 = BOT - 70
-    a = photo("IMG_4379.JPG"); b = photo("IMG_4381.JPG")
-    a = a.crop((0, int(a.height * 0.16), a.width, int(a.height * 0.72)))     # from the navel to the thighs, the scar in the middle
-    b = b.crop((0, int(b.height * 0.10), b.width, int(b.height * 0.70)))
-    framed(base, a, (X, int(y), X + pw, py1)); framed(base, b, (X + pw + gap, int(y), W - X, py1))
-    pill(dr, W / 2, py1 + 14, "1 ГОД И 1,5 МЕСЯЦА ПОСЛЕ ОПЕРАЦИИ", "c")
-    A = Image.alpha_composite(base.convert("RGBA"), done(im)).convert("RGB")
-    b_im, db = canvas()
-    fb = mont(46, BOLD)
-    br = wrap("НО ВСЁ, КОНЕЧНО,\nЗАВИСИТ ОТ АНАТОМИИ", fb, W - 2 * X)
-    shade(b_im, (-100, TOP - 160, W + 100, TOP + 200), 0.6)
-    put(db, br, fb, 46, 1.14, X, TOP)
-    pill(db, X, BOT - 58, "1 ГОД И 1,5 МЕСЯЦА ПОСЛЕ ОПЕРАЦИИ")
-    sa, sb, xf = 7.5, 5.0, 0.5
-    gen = chain([(still(A, sa, z=0.02), 0), (frames_video(VID, 0, sb, speed=4.0 / sb), 0)], xf)
-    render(2, gen, [(sa - xf, 99, done(b_im))], fade=0.4)
+    y = int(put(dr, pr, fp, TXT, 1.32, X, y)) + 36
+    fb = mont(40, BOLD); br = wrap("НО ВСЁ, КОНЕЧНО,\nЗАВИСИТ ОТ АНАТОМИИ", fb, W - 2 * X)
+    bh = lines_h(br, 40, 1.12)
+    put(dr, br, fb, 40, 1.12, W / 2, BOT - bh, "c", col=POWDER)
+    py1 = int(BOT - bh - 30 - 58 - 18)
+    pill(dr, W / 2, py1 + 18, "1 ГОД И 1,5 МЕСЯЦА ПОСЛЕ ОПЕРАЦИИ", "c")
+    gap = 24; pw = (W - 2 * X - gap) // 2
+    A = (X, y, X + pw, py1); B = (X + pw + gap, y, W - X, py1)       # the photo left, the video right
+    a = photo("IMG_4379.JPG"); a = a.crop((0, int(a.height * 0.16), a.width, int(a.height * 0.72)))
+    ta = fit(a, pw, py1 - y); m = box_mask(pw, py1 - y)
+    over = np.asarray(Image.alpha_composite(Image.alpha_composite(done(im), border(A)), border(B))).astype(np.float32) / 255
+    base = np.tile(np.array(BG, np.float32), (H, W, 1))
+
+    def gen():
+        for k, f in enumerate(frames_video(VID, 0, d, speed=4.0 / d)):
+            fr = layer(base.copy(), ta, A, m)
+            fr = layer(fr, fit(f, B[2] - B[0], B[3] - B[1]), B, m)
+            fr = fr * (1 - over[..., 3:]) + over[..., :3] * 255 * over[..., 3:]
+            yield fr.clip(0, 255).astype(np.uint8)
+    render(2, gen(), [])
 
 
 def st3():
@@ -226,13 +251,13 @@ def st3():
     sticker(im, 800, 62, 230)                              # the nipple at the top edge
     fr = full(im)
     ov, dr = canvas(); fp, fh = mont(TXT, THIN), mont(46, BOLD)
-    pill(dr, W / 2 + 40, 470, "1 МЕСЯЦ ПОСЛЕ ОПЕРАЦИИ", "c")  # right under the scar (y ~420)
     hr = wrap("ЕСЛИ МЫ ГОВОРИМ\nПРО УВЕЛИЧЕНИЕ ИМПЛАНТАМИ,", fh, W - 2 * X)
     pr = wrap("то доступ находится\nв подгрудной складке", fp, W - 2 * X)
-    top = BOT - lines_h(hr, 46, 1.12) - 16 - lines_h(pr, TXT, 1.32)
+    top = BOT - 58 - 24 - lines_h(hr, 46, 1.12) - 16 - lines_h(pr, TXT, 1.32)
     shade(ov, (-100, top - 110, W + 100, BOT + 120), 0.6)
     y = put(dr, hr, fh, 46, 1.12, X, top) + 16
-    put(dr, pr, fp, TXT, 1.32, X, y)
+    y = put(dr, pr, fp, TXT, 1.32, X, y) + 24
+    pill(dr, X, y, "1 МЕСЯЦ ПОСЛЕ ОПЕРАЦИИ")             # at the bottom, under the text
     render(3, still(fr, 6.5, z=0.03, cy=0.2), [(0, 99, done(ov))])
 
 
@@ -259,28 +284,47 @@ def st5():
     pr = wrap("но и отзыв моей пациентки", fp, W - 2 * X)
     head, dh = canvas()
     y = put(dh, hr, fh, 44, 1.12, X, TOP) + 14
-    y = int(put(dh, pr, fp, TXT, 1.32, X, y, col=POWDER)) + 40
-    sq = W - 2 * X; box = (X, y, X + sq, y + sq)
+    y = int(put(dh, pr, fp, TXT, 1.32, X, y, col=POWDER)) + 34
+    # the arm photos top-right, changing; the review bottom-left, static from the first frame, over the photo's corner
+    sq = 560; A = (W - X - sq, y, W - X, y + sq)
+    rv = photo("IMG_3129.JPG"); d = ImageDraw.Draw(rv)
+    for y0, y1 in [(40, 84), (392, 438)]:                  # her name and avatar painted over with the bubble's own colour
+        col = rv.getpixel((300, (y0 + y1) // 2)); d.rectangle((60, y0, 240, y1), fill=col)
+    rw = 620; rh = int(rw * rv.height / rv.width); R = (X, BOT - rh, X + rw, BOT)
+    rimg = np.asarray(rv.resize((rw, rh), Image.LANCZOS)).astype(np.float32); rm = box_mask(rw, rh, 26)
+    sh = Image.new("RGBA", (W, H), (0, 0, 0, 0)); m_ = Image.new("L", (W, H), 0)
+    ImageDraw.Draw(m_).rounded_rectangle((R[0] + 6, R[1] + 14, R[2] + 6, R[3] + 14), 26, fill=190); sh.putalpha(m_.filter(ImageFilter.GaussianBlur(22)))
+    lab, dl = canvas(); pill(dl, X, R[1] - 58 - 16, "ОТЗЫВ ПАЦИЕНТКИ")
     arms = [("IMG_3120.JPG", "ДО"), ("IMG_3121.JPG", "ПОЧТИ 3 ГОДА ПОСЛЕ ОПЕРАЦИИ"), ("IMG_3122.JPG", "ПОЧТИ 3 ГОДА ПОСЛЕ ОПЕРАЦИИ")]
-    plates = []
+    tiles, tags = [], []
     for name, tag in arms:
         ph = photo(name)
         if name == "IMG_3122.JPG": ph = blur_region(ph, (1740, 250, 2148, 1500), 40, 45)    # her ear / cheek at the right edge
-        base = Image.new("RGB", (W, H), BG); framed(base, ph, box)
-        t_im, dt = canvas(); pill(dt, X + 24, box[3] - 24 - 58, tag)
-        plates.append(Image.alpha_composite(Image.alpha_composite(base.convert("RGBA"), done(head)), done(t_im)).convert("RGB"))
-    # the review: her name and avatar painted over with the bubble's own colour
-    rv = photo("IMG_3129.JPG"); d = ImageDraw.Draw(rv)
-    for y0, y1 in [(40, 84), (392, 438)]:
-        col = rv.getpixel((300, (y0 + y1) // 2)); d.rectangle((60, y0, 240, y1), fill=col)
-    base = Image.new("RGB", (W, H), BG); r_im, dr = canvas()
-    pill(dr, W / 2, TOP, "ОТЗЫВ ПАЦИЕНТКИ", "c")
-    rw = W - 2 * X; rh = int(rw * rv.height / rv.width); ry = TOP + 58 + 30
-    framed(base, rv, (X, ry, X + rw, ry + rh), r=26, border=3)
-    R = Image.alpha_composite(base.convert("RGBA"), done(r_im)).convert("RGB")
-    secs = [3.0, 3.0, 3.2, 8.5]
-    gen = chain([(still(p, s_, z=0.02), 0) for p, s_ in zip(plates + [R], secs)], 0.5)
-    render(5, gen, [])
+        tiles.append(np.asarray(ph.resize((sq, sq), Image.LANCZOS)))
+        t_im, dt = canvas(); pill(dt, A[0] + 20, A[1] + 20, tag, size=22)
+        tags.append(np.asarray(done(t_im)).astype(np.float32) / 255)
+    am = box_mask(sq, sq)
+    static_top = np.asarray(Image.alpha_composite(Image.alpha_composite(done(head), border(A)), done(lab))).astype(np.float32) / 255
+    rb = np.asarray(Image.alpha_composite(sh, border(R, 26, 3))).astype(np.float32) / 255
+    base = np.tile(np.array(BG, np.float32), (H, W, 1))
+    each, xf = 4.0, 0.6; n = int(round(each * FPS)); nx = int(round(xf * FPS))
+
+    def ov(fr, o): return fr * (1 - o[..., 3:]) + o[..., :3] * 255 * o[..., 3:]
+
+    def gen():
+        for k in range(len(arms)):
+            for j in range(n):
+                t = ease((j - (n - nx) + 1) / (nx + 1)) if (k + 1 < len(arms) and j >= n - nx) else 0.0
+                a = zoomed(tiles[k], 1 + 0.03 * j / n).astype(np.float32)
+                fr = base.copy()
+                if t > 0: a = a * (1 - t) + zoomed(tiles[k + 1], 1).astype(np.float32) * t
+                fr = layer(fr, a, A, am)
+                fr = ov(fr, tags[k] * np.array([1, 1, 1, 1 - t], np.float32)) if t > 0 else ov(fr, tags[k])
+                if t > 0: fr = ov(fr, tags[k + 1] * np.array([1, 1, 1, t], np.float32))
+                fr = ov(fr, static_top)
+                fr = ov(fr, rb); fr = layer(fr, rimg, R, rm)
+                yield fr.clip(0, 255).astype(np.uint8)
+    render(5, gen(), [])
 
 
 for n, f in [(1, st1), (2, st2), (3, st3), (4, st4), (5, st5)]:
