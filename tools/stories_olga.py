@@ -10,7 +10,7 @@ All text stays inside Instagram's safe area (y 270–1600) and off the face and 
 4 — «Что изменилось в жизни за этот год?»: the question and her key line over the sweater, subtitles over the knees;
 5 — «Оправдал ли результат ожидания спустя год?»: question + her line at the bottom, right-aligned;
 6 — other cities: the surgeon's text over the sweater, her words smaller at the bottom when she says them;
-7 — the most interesting question: the headline, then the dialogue line by line as it is spoken (no word subtitles);
+7 — the most interesting question: only the headline (static, over the knees) and the word subtitles under it;
 8 — ПОСЛЕ on the turntable, silent: the call at the bottom, centred (no button).
 
 usage: python3 stories_olga.py MEDIA_DIR OUT_DIR [story numbers]
@@ -436,21 +436,14 @@ def st6():
 def st7():
     a, b = 92.55, 104.45
     segs = tighten(VI, a, b, drop=DROP_I)
-    fh, fp = mont(46, BOLD), mont(TXT, THIN)
-    im, dr = canvas()                                       # all static: the headline lower, the dialogue under it
-    lines = [("— А вы помните ту версию себя\nещё до операции?", POWDER),
-             ("— Да, ту версию себя помню, но хорошо,\nчто она осталась в прошлом.\nСейчас у меня красивая, новая,\nуверенная версия себя.", WHITE),
-             ("— Вы счастливы?", POWDER), ("— Да, счастлива.", WHITE)]
-    rows = [(wrap(t, fp, W - 2 * X), c) for t, c in lines]
-    hgt = sum(lines_h(r, TXT, 1.3) for r, _ in rows) + 18 * (len(rows) - 1)
-    top_b = BOT - hgt
+    ws = retime(words("4383", a, b), segs)
+    fh = mont(46, BOLD)
+    im, dr = canvas()                                       # only the headline, static, over the knees; subtitles under it
     hr = wrap("ПОЖАЛУЙ, САМЫЙ ИНТЕРЕСНЫЙ\nВОПРОС, КОТОРЫЙ ХОТЕЛОСЬ\nЗАДАТЬ ПАЦИЕНТКЕ\nСПУСТЯ СТОЛЬКО ВРЕМЕНИ:", fh, W - 2 * X)
-    top = top_b - 40 - lines_h(hr, 46, 1.12)
+    top = 1080
     shade(im, (-100, top - 90, W + 100, BOT + 120), 0.6)
     put(dr, hr, fh, 46, 1.12, X, top)
-    y = top_b
-    for r, col in rows: y = put(dr, r, fp, TXT, 1.3, X, y, col=col) + 18
-    render(7, seq(VI, segs), speech(7, VI, segs, fo=0.5), [(0, 99, done(im))])
+    render(7, seq(VI, segs), speech(7, VI, segs, fo=0.5), [(0, 99, done(im))], ws, (W / 2, 1480))
 
 
 def st8():
