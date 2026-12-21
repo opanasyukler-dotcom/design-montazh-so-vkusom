@@ -360,8 +360,10 @@ def st7():
     py = (H - W) // 2; sq = ph.resize((W, W), Image.LANCZOS)
     fm = Image.fromarray((np.clip((W - 1 - np.arange(W)) / 220, 0, 1)[:, None].repeat(W, 1) * 255).astype(np.uint8))
     base.paste(sq, (0, py), fm)                                               # the lower edge fades into the black
-    paste_card(base, review_cut(), X - 20, py + 430, 540)
-    im, dr = canvas()
+    cy = py + 430; paste_card(base, review_cut(), X - 20, cy, 540)
+    im, dr = canvas(); fp = mont(TXT, THIN)
+    rows = wrap("Вот что говорит\nмоя пациентка:", fp, 500)
+    put(dr, rows, fp, TXT, 1.32, X, cy - lines_h(rows, TXT, 1.32) - 22)
     pill(dr, X, TOP, "ПОСЛЕ · ПОЧТИ 3 ГОДА")
     picture(7, base, done(im))
 
