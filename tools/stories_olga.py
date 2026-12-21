@@ -11,7 +11,7 @@ All text stays inside Instagram's safe area (y 270–1600) and off the face and 
 5 — «Оправдал ли результат ожидания спустя год?»: question + her line at the bottom, right-aligned;
 6 — other cities: the surgeon's text over the sweater, her words smaller at the bottom when she says them;
 7 — the most interesting question: the headline, then the dialogue line by line as it is spoken (no word subtitles);
-8 — ПОСЛЕ on the turntable, silent: the call at the top, the powder «Записаться» button at the bottom.
+8 — ПОСЛЕ on the turntable, silent: the call at the bottom, centred (no button).
 
 usage: python3 stories_olga.py MEDIA_DIR OUT_DIR [story numbers]
 MEDIA_DIR: anon/o4383.mp4 o0191.mp4 o4375.mp4 o3082.mp4 (1080x1920 30 fps), words.json (faster-whisper words of a_IMG_*.wav)
@@ -302,38 +302,31 @@ def st1():
     shade(im, (-100, top - 110, W + 100, BOT + 120), 0.62)
     y = put(dr, hr, fh, 50, 1.12, W / 2, top, "c") + 26
     y = put(dr, pr, fp, TXT, 1.32, W / 2, y, "c") + 24
-    tw = fp.getlength(lr[0]) / S
-    put(dr, lr, fp, TXT, 1.32, W / 2 - 34, y, "c", col=POWDER)
-    sparkle(dr, W / 2 - 34 + tw / 2 + 40, y + 22, 22)
+    put(dr, lr, fp, TXT, 1.32, W / 2, y, "c", col=POWDER)
     render(1, seq(VI, segs), speech(1, VI, segs), [(0, 99, done(im))], ws, (W / 2, SUB_LOW - 90))
 
 
 def st2():
     segs = tighten(VE, 0.0, 20.3, drop=DROP_E)
     ws = retime(words("0191", 0, 20.3), segs)
-    fh, fp = mont(52, BOLD), mont(TXT, THIN)
-    a_im, da = canvas()                                     # the first half: at the top, over the blurred chin and the chest
-    hr = wrap("1 ГОД И 1,5 МЕСЯЦА\nНАЗАД", fh, W - 2 * X)
-    pr = wrap("ко мне приехала моя пациентка\nиз другого города", fp, W - 2 * X)
-    bot = TOP + 58 + 24 + lines_h(hr, 52, 1.12) + 14 + lines_h(pr, TXT, 1.32)
-    shade(a_im, (-100, TOP - 160, W + 100, bot + 60), 0.6)
-    y = pill(da, X, TOP, "ДО") + 24
-    y = put(da, hr, fh, 52, 1.12, X, y) + 14
-    put(da, pr, fp, TXT, 1.32, X, y)
-    b_im, db = canvas()                                     # the second half: the diagnosis top-left (the surgeon's face is
-    pr = wrap("Выраженный диастаз,\nпупочная грыжа\nи практически полное\nотсутствие лишних\nжировых отложений.", fp, 600)
-    y_end = TOP + 58 + 24 + lines_h(pr, TXT, 1.32)          # on the right by then), the conclusion at the bottom, over the stockings
-    shade(b_im, (-100, TOP - 160, 660, y_end + 60), 0.6)
-    y = pill(db, X, TOP, "ДО") + 24
-    put(db, pr, fp, TXT, 1.32, X, y)
-    fb = mont(46, BOLD)
-    hr = wrap("ТОТ САМЫЙ СЛУЧАЙ,\nКОГДА ПОХУДЕНИЕ НЕ РЕШИТ\nПРОБЛЕМУ С ВЫСТУПАЮЩИМ\nЖИВОТОМ", fb, W - 2 * X)
-    top = BOT - lines_h(hr, 46, 1.12)
-    shade(b_im, (-100, top - 90, W + 100, BOT + 120), 0.6)
-    put(db, hr, fb, 46, 1.12, X, top)
-    tc = to_story(7.2, segs)                                # after «…жировых отложений нет»
-    subs = [(a, b, w, top - 80) for a, b, w in ws]    # over the thighs, under the abdomen
-    render(2, seq(VE, segs), speech(2, VE, segs), [(0, tc, done(a_im)), (tc - 0.1, 99, done(b_im))], subs)
+    fh, fp = mont(46, BOLD), mont(TXT, THIN)
+    im, dr = canvas()                                       # static from the start: top-left column (the surgeon's face
+    hr = wrap("1 ГОД И 1,5 МЕСЯЦА\nНАЗАД", fh, 620)              # is on the right later) and the bottom, over the stockings
+    pr = wrap("ко мне приехала\nмоя пациентка\nиз другого города", fp, 620)
+    y_end = TOP + 58 + 22 + lines_h(hr, 46, 1.12) + 12 + lines_h(pr, TXT, 1.32)
+    shade(im, (-100, TOP - 160, 680, y_end + 60), 0.6)
+    y = pill(dr, X, TOP, "ДО") + 22
+    y = put(dr, hr, fh, 46, 1.12, X, y) + 12
+    put(dr, pr, fp, TXT, 1.32, X, y)
+    dr_ = wrap("Выраженный диастаз, пупочная грыжа\nи практически полное отсутствие\nлишних жировых отложений.", fp, W - 2 * X)
+    fb = mont(42, BOLD)
+    cr = wrap("ТОТ САМЫЙ СЛУЧАЙ, КОГДА\nПОХУДЕНИЕ НЕ РЕШИТ ПРОБЛЕМУ\nС ВЫСТУПАЮЩИМ ЖИВОТОМ", fb, W - 2 * X)
+    top = BOT - lines_h(dr_, TXT, 1.32) - 18 - lines_h(cr, 42, 1.12)
+    shade(im, (-100, top - 90, W + 100, BOT + 120), 0.62)
+    y = put(dr, dr_, fp, TXT, 1.32, X, top) + 18
+    put(dr, cr, fb, 42, 1.12, X, y)
+    subs = [(a, b, w, top - 70) for a, b, w in ws]          # over the upper thighs, under the abdomen
+    render(2, seq(VE, segs), speech(2, VE, segs), [(0, 99, done(im))], subs)
 
 
 CIRC = 400                                                # the ДО circle, bottom-right
@@ -377,20 +370,15 @@ def st3():
         return fr.clip(0, 255).astype(np.uint8)
 
     fp, fh = mont(TXT, THIN), mont(52, BOLD)
-    a_im, da = canvas()                                    # at the top, over the chest — the abdomen stays clear
+    im, dr = canvas()                                      # static, at the top over the chest — the abdomen stays clear
     pr = wrap("Выполнили абдоминопластику\nс ушиванием диастаза,\nустранением пупочной грыжи\nи липосакцией.", fp, W - 2 * X)
-    y_end = TOP + 58 + 24 + lines_h(pr, TXT, 1.32)
-    shade(a_im, (-100, TOP - 160, W + 100, y_end + 60), 0.6)
-    y = pill(da, X, TOP, "ПОСЛЕ") + 24
-    put(da, pr, fp, TXT, 1.32, X, y)
-    b_im, db = canvas()
-    hr = wrap("А СЕГОДНЯ ПАЦИЕНТКА\nПРИЕХАЛА КО МНЕ\nНА ОСМОТР", fh, W - 2 * X)
-    y_end = TOP + 58 + 24 + lines_h(hr, 52, 1.12)
-    shade(b_im, (-100, TOP - 160, W + 100, y_end + 60), 0.6)
-    y = pill(db, W - X, TOP, "ПОСЛЕ", "r") + 24
-    put(db, hr, fh, 52, 1.12, W - X, y, "r")
-    tc = 8.0
-    render(3, frames_video(VA, a, d), silence(3, d), [(0, tc, done(a_im)), (tc - 0.1, 99, done(b_im))], frame_fn=put_circle)
+    hr = wrap("А СЕГОДНЯ ПАЦИЕНТКА\nПРИЕХАЛА КО МНЕ НА ОСМОТР", mont(42, BOLD), W - 2 * X)
+    y_end = TOP + 58 + 22 + lines_h(pr, TXT, 1.32) + 18 + lines_h(hr, 42, 1.12)
+    shade(im, (-100, TOP - 160, W + 100, y_end + 60), 0.62)
+    y = pill(dr, X, TOP, "ПОСЛЕ") + 22
+    y = put(dr, pr, fp, TXT, 1.32, X, y) + 18
+    put(dr, hr, mont(42, BOLD), 42, 1.12, X, y)
+    render(3, frames_video(VA, a, d), silence(3, d), [(0, 99, done(im))], frame_fn=put_circle)
 
 
 def st4():
@@ -399,7 +387,7 @@ def st4():
     im, dr = canvas(); fq, fp = mont(46, BOLD), mont(TXT, THIN)
     qr = wrap("ЧТО ИЗМЕНИЛОСЬ\nВ ЖИЗНИ ЗА ЭТОТ ГОД?", fq, W - 2 * X)
     pr = wrap("«В первую очередь появилась\nуверенность в себе, стала видеть\nсвой преображённый, красивый образ»", fp, W - 2 * X)
-    top = 660                                               # over the sweater, under the face
+    top = 770                                               # over the sweater, well under the face
     hgt = lines_h(qr, 46, 1.12) + 46 + lines_h(pr, TXT, 1.32)
     shade(im, (-100, top - 80, W + 100, top + hgt + 70), 0.55)
     y = put(dr, qr, fq, 46, 1.12, X, top) + 20
@@ -436,62 +424,42 @@ def st6():
     shade(a_im, (-100, top - 80, W + 100, top + hgt + 70), 0.55)
     y = put(da, pr, fp, TXT, 1.32, X, top) + 24
     put(da, [r.upper() for r in qr], mont(44, BOLD), 44, 1.14, X, y)
-    b_im, db = canvas()                                     # her words, smaller, at the bottom when she says them
+    b_im, db = canvas()                                     # her words, smaller, at the bottom (static)
     br = wrap("«В первую очередь очень подкупило,\nчто была онлайн-консультация.\nС доктором обсудили все вопросы»", fs, W - 2 * X)
     btop = BOT - lines_h(br, SMALL, 1.34) - 50
     shade(b_im, (-100, btop - 90, W + 100, BOT + 120), 0.55)
     db.text((X * S, btop * S), "ПАЦИЕНТКА", font=mont(26, BOLD), fill=POWDER + (255,));
     put(db, br, fs, SMALL, 1.34, X, btop + 50)
-    t_on = to_story(72.9, segs)                              # «…в первую очередь очень подкупило»
-    render(6, seq(VI, segs), speech(6, VI, segs), [(0, 99, done(a_im)), (t_on, 99, done(b_im))], ws, (W / 2, 1180))
+    render(6, seq(VI, segs), speech(6, VI, segs), [(0, 99, done(a_im)), (0, 99, done(b_im))], ws, (W / 2, 1180))
 
 
 def st7():
     a, b = 92.55, 104.45
     segs = tighten(VI, a, b, drop=DROP_I)
     fh, fp = mont(46, BOLD), mont(TXT, THIN)
-    h_im, dh = canvas()
+    im, dr = canvas()                                       # all static: the headline lower, the dialogue under it
+    lines = [("— А вы помните ту версию себя\nещё до операции?", POWDER),
+             ("— Да, ту версию себя помню, но хорошо,\nчто она осталась в прошлом.\nСейчас у меня красивая, новая,\nуверенная версия себя.", WHITE),
+             ("— Вы счастливы?", POWDER), ("— Да, счастлива.", WHITE)]
+    rows = [(wrap(t, fp, W - 2 * X), c) for t, c in lines]
+    hgt = sum(lines_h(r, TXT, 1.3) for r, _ in rows) + 18 * (len(rows) - 1)
+    top_b = BOT - hgt
     hr = wrap("ПОЖАЛУЙ, САМЫЙ ИНТЕРЕСНЫЙ\nВОПРОС, КОТОРЫЙ ХОТЕЛОСЬ\nЗАДАТЬ ПАЦИЕНТКЕ\nСПУСТЯ СТОЛЬКО ВРЕМЕНИ:", fh, W - 2 * X)
-    top = 650; hgt = lines_h(hr, 46, 1.12)
-    shade(h_im, (-100, top - 80, W + 100, top + hgt + 70), 0.55)
-    put(dh, hr, fh, 46, 1.12, X, top)
-    # the dialogue line by line as it is spoken, at the bottom
-    lines = [(92.6, "— А вы помните ту версию себя\nещё до операции?", POWDER),
-             (96.38, "— Да, ту версию себя помню, но хорошо,\nчто она осталась в прошлом.", WHITE),
-             (99.68, "Сейчас у меня красивая, новая,\nуверенная версия себя.", WHITE),
-             (102.8, "— Вы счастливы?", POWDER), (103.52, "— Да, счастлива.", WHITE)]
-    pages = [[0, 1], [1, 2], [3, 4]]                        # what is on screen together
-    ovs = []
-    sizes = {}
-    for pi, page in enumerate(pages):
-        for upto in range(len(page)):
-            im, d_ = canvas(); rows = []
-            for li in page[:upto + 1]:
-                rows.append((wrap(lines[li][1], fp, W - 2 * X), lines[li][2]))
-            hgt = sum(lines_h(r, TXT, 1.32) for r, _ in rows) + 22 * (len(rows) - 1)
-            top_b = BOT - hgt
-            shade(im, (-100, top_b - 90, W + 100, BOT + 120), 0.6)
-            y = top_b
-            for r, col in rows: y = put(d_, r, fp, TXT, 1.32, X, y, col=col) + 22
-            t0 = to_story(lines[page[upto]][0], segs)
-            nxt = page[upto + 1] if upto + 1 < len(page) else (pages[pi + 1][0] if pi + 1 < len(pages) else None)
-            t1 = to_story(lines[nxt][0], segs) if nxt is not None else 99
-            ovs.append((t0 if (pi or upto) else 0, t1, done(im)))
-    t_h = to_story(96.38, segs)
-    render(7, seq(VI, segs), speech(7, VI, segs, fo=0.5), [(0, t_h, done(h_im))] + ovs, fade=0.18)
+    top = top_b - 40 - lines_h(hr, 46, 1.12)
+    shade(im, (-100, top - 90, W + 100, BOT + 120), 0.6)
+    put(dr, hr, fh, 46, 1.12, X, top)
+    y = top_b
+    for r, col in rows: y = put(dr, r, fp, TXT, 1.3, X, y, col=col) + 18
+    render(7, seq(VI, segs), speech(7, VI, segs, fo=0.5), [(0, 99, done(im))])
 
 
 def st8():
     a, b = 17.0, 27.0; d = b - a
-    im, dr = canvas(); fp, fb = mont(46, THIN), mont(44, 600)
+    im, dr = canvas(); fp = mont(46, THIN)
     pr = wrap("Записаться можно как на личную\nконсультацию в Москве,\nтак и на онлайн-консультацию\nиз любого города, как это\nкогда-то сделала моя пациентка", fp, W - 2 * X)
-    hgt = lines_h(pr, 46, 1.3)
-    shade(im, (-100, TOP - 160, W + 100, TOP + hgt + 60), 0.7)
-    put(dr, pr, fp, 46, 1.3, W / 2, TOP, "c")
-    btn = "ЗАПИСАТЬСЯ"; tw = fb.getlength(btn) / S; bw, bh = tw + 180, 124; x0 = (W - bw) / 2; y0 = BOT - bh - 20
-    shade(im, (x0 - 60, y0 - 40, x0 + bw + 60, y0 + bh + 40), 0.35, 50)
-    dr.rounded_rectangle((x0 * S, y0 * S, (x0 + bw) * S, (y0 + bh) * S), bh / 2 * S, fill=POWDER + (255,))
-    dr.text((W / 2 * S, (y0 + bh / 2) * S), btn, font=fb, fill=NAVY + (255,), anchor="mm")
+    top = BOT - lines_h(pr, 46, 1.3)                        # at the bottom, centred, over the thighs
+    shade(im, (-100, top - 110, W + 100, BOT + 120), 0.68)
+    put(dr, pr, fp, 46, 1.3, W / 2, top, "c")
     render(8, frames_video(VA, a, d), silence(8, d), [(0, 99, done(im))])
 
 
