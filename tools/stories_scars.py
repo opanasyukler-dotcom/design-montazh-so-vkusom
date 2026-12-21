@@ -8,6 +8,7 @@
 5 — brachioplasty: the arm photos change top-right — ДО marking (IMG_3120), result (IMG_3121), scar (IMG_3122, her ear/cheek
     blurred); her review (IMG_3129, name and avatar painted over) stays bottom-left from the first frame.
 All text inside Instagram's safe area (y 270–1600), off the scars; static from the first frame; no sound.
+1, 3 and 4 are photos (NN.jpg, no motion); 2 and 5 are videos (NN.mp4).
 
 usage: python3 stories_scars.py DL_DIR OUT_DIR [story numbers]
 """
@@ -156,6 +157,13 @@ def silence(n, total):
     return out
 
 
+def picture(n, im, overlay):
+    """a photo story as a still image (no motion): the photo with its text, saved as NN.jpg"""
+    out = os.path.join(OUT, f"{n:02d}.jpg")
+    Image.alpha_composite(Image.fromarray(np.asarray(im)).convert("RGBA"), overlay).convert("RGB").save(out, quality=95)
+    print("done", n, "photo", flush=True)
+
+
 def render(n, gen, overlays, fade=0.3):
     frames = list(gen); total = len(frames) / FPS
     ovs = [(t0, t1, np.asarray(o).astype(np.float32) / 255) for t0, t1, o in overlays]
@@ -214,7 +222,7 @@ def st1():
     shade(im, (-100, top - 120, W + 100, BOT + 120), 0.7)
     im.alpha_composite(bub, ((X - 10) * S, int(top) * S))
     put(dr, pr, fp, TXT, 1.32, X, top + bh + 40)
-    render(1, still(cover, d, z=0.03, cy=0.25), [(0, 99, done(im))])
+    picture(1, cover, done(im))
 
 
 def st2():
@@ -258,7 +266,7 @@ def st3():
     y = put(dr, hr, fh, 46, 1.12, X, top) + 16
     y = put(dr, pr, fp, TXT, 1.32, X, y) + 24
     pill(dr, X, y, "1 МЕСЯЦ ПОСЛЕ ОПЕРАЦИИ")             # at the bottom, under the text
-    render(3, still(fr, 6.5, z=0.03, cy=0.2), [(0, 99, done(ov))])
+    picture(3, fr, done(ov))
 
 
 def st4():
@@ -275,7 +283,7 @@ def st4():
     shade(ov, (-100, top - 110, W + 100, BOT + 120), 0.62)
     y = put(dr, hr, fh, 46, 1.12, W / 2, top, "c") + 16
     put(dr, pr, fp, TXT, 1.32, W / 2, y, "c")
-    render(4, still(fr, 6.5, z=0.03, cy=0.3), [(0, 99, done(ov))])
+    picture(4, fr, done(ov))
 
 
 def st5():
