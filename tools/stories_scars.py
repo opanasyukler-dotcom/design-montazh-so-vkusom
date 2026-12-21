@@ -1,7 +1,7 @@
 """7 stories 9:16 «Рубцы после операций» (Drive folder 1ud9321045lnPxv9CpaBhlpaMr780ZQhz «Рубцы» + photos sent in chat).
 
 1 — cover: the surgeon in the operating room (IMG_9779); the patient's question in the message bubble (IMG_3133.png) + the answer;
-2 — abdominoplasty, the text: headline + text, three framed photos (IMG_4379 front, IMG_4381 side, IMG_3144 close-up);
+2 — abdominoplasty: front (IMG_4379) and side (IMG_4381) edge-to-edge bands cropped to the scar, the text between them, close-up IMG_3144 in a circle;
 3 — abdominoplasty, the scar: the video (IMG_4380, slowed) on top, the close-up (IMG_3144) below, the ДО (IMG_3083) in a circle
     on the seam, «ПОСЛЕ · 1 год и 1,5 месяца»;
 4 — implants: IMG_4112 full-screen (nipple under the brand sticker), the text and the term at the bottom;
@@ -227,20 +227,38 @@ def st1():
 
 
 def st2():
-    """abdominoplasty, the text: headline + text, three framed photos under it (front, side, the close-up sent in chat)"""
-    base = Image.new("RGB", (W, H), BG); im, dr = canvas()
+    """abdominoplasty: two edge-to-edge bands cropped to the scar (front on top, side at the bottom), the text between them,
+    the close-up IMG_3144 in a circle"""
+    base = np.zeros((H, W, 3), np.float32) + np.array(BG, np.float32)
+
+    def band(ph, y0f, y1f, top, h, fade_top, fade_bot):
+        tile = np.asarray(ph.resize((W, h), Image.LANCZOS, box=(0, ph.height * y0f, ph.width, ph.height * y1f))).astype(np.float32)
+        yy = np.arange(h, dtype=np.float32)
+        m = np.ones(h, np.float32)
+        if fade_top: m = np.minimum(m, yy / fade_top)
+        if fade_bot: m = np.minimum(m, (h - 1 - yy) / fade_bot)
+        m = np.clip(m, 0, 1) ** 1.5
+        base[top:top + h] = base[top:top + h] * (1 - m[:, None, None]) + tile * m[:, None, None]
+    a = photo("IMG_4379.JPG"); hA = 780
+    band(a, 0.48 - hA / W * a.width / a.height, 0.48, 0, hA, 0, 150)            # front: from the bra down to the underwear
+    b = photo("IMG_4381.JPG"); hB = 700
+    band(b, 0.20, 0.20 + hB / W * b.width / b.height, H - hB, hB, 150, 0)        # side: the scar above the underwear
+    im = Image.fromarray(base.clip(0, 255).astype(np.uint8))
+    c = photo("IMG_3144.png"); R = 175; cx, cy = W - X - R + 20, 330
+    cs = c.width * 0.55; cc = c.crop((int(c.width / 2 - cs / 2), int(c.height * 0.53 - cs / 2), int(c.width / 2 + cs / 2), int(c.height * 0.53 + cs / 2)))
+    cc = cc.resize((2 * R, 2 * R), Image.LANCZOS)
+    m = Image.new("L", (2 * R * S, 2 * R * S), 0); ImageDraw.Draw(m).ellipse((0, 0, 2 * R * S - 1, 2 * R * S - 1), fill=255)
+    im.paste(cc, (cx - R, cy - R), m.resize((2 * R, 2 * R), Image.LANCZOS))
+    ov, dr = canvas()
+    dr.ellipse(((cx - R) * S, (cy - R) * S, (cx + R) * S, (cy + R) * S), outline=POWDER + (255,), width=5 * S)
+    pill(dr, cx, cy + R - 22, "КРУПНО", "c", size=22)
     fh, fp = mont(44, BOLD), mont(TXT, THIN)
     hr = wrap("ДАВАЙТЕ СНАЧАЛА ПОСМОТРИМ,\nГДЕ БУДЕТ НАХОДИТЬСЯ\nРУБЕЦ, ЕСЛИ РЕЧЬ\nПРО АБДОМИНОПЛАСТИКУ", fh, W - 2 * X)
     pr = wrap("Я всегда стараюсь расположить его\nтаким образом, чтобы вы могли\nнадеть бельё или купальник\nи по возможности скрыть его.", fp, W - 2 * X)
-    y = put(dr, hr, fh, 44, 1.12, X, TOP) + 22
-    y = int(put(dr, pr, fp, TXT, 1.32, X, y)) + 40
-    a = photo("IMG_4379.JPG"); a = a.crop((0, int(a.height * 0.16), a.width, int(a.height * 0.72)))
-    b = photo("IMG_4381.JPG"); b = b.crop((0, int(b.height * 0.10), b.width, int(b.height * 0.70)))
-    c = photo("IMG_3144.png")                              # the close-up sent in chat
-    gap = 18; pw = (W - 2 * X - 2 * gap) // 3
-    for k, ph in enumerate([a, b, c]):
-        x0 = X + k * (pw + gap); framed(base, ph, (x0, y, x0 + pw, BOT))
-    picture(2, base, done(im))
+    th = lines_h(hr, 44, 1.12) + 20 + lines_h(pr, TXT, 1.32); y = (hA + H - hB) / 2 - th / 2 + 10
+    y = put(dr, hr, fh, 44, 1.12, X, y) + 20
+    put(dr, pr, fp, TXT, 1.32, X, y)
+    picture(2, im, done(ov))
 
 
 def st3():
