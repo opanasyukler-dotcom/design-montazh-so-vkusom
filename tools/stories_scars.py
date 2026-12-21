@@ -6,7 +6,7 @@
 3 — implants: IMG_4112 full-screen (nipple under the brand sticker), the text and the term at the bottom;
 4 — breast lift: IMG_3131 (sent in chat; collarbone tattoo blurred, «Bazaart» mark cropped off), the text at the bottom;
 5 — brachioplasty: the arm photos change top-right — ДО marking (IMG_3120), result (IMG_3121), scar (IMG_3122, her ear/cheek
-    blurred); her review (IMG_3129, name and avatar painted over) stays bottom-left from the first frame.
+    blurred); her review (IMG_3129, name and avatar painted over) stays bottom-left from the first frame, under the photo.
 All text inside Instagram's safe area (y 270–1600), off the scars; static from the first frame; no sound.
 1, 3 and 4 are photos (NN.jpg, no motion); 2 and 5 are videos (NN.mp4).
 
@@ -293,16 +293,17 @@ def st5():
     head, dh = canvas()
     y = put(dh, hr, fh, 44, 1.12, X, TOP) + 14
     y = int(put(dh, pr, fp, TXT, 1.32, X, y, col=POWDER)) + 34
-    # the arm photos top-right, changing; the review bottom-left, static from the first frame, over the photo's corner
-    sq = 560; A = (W - X - sq, y, W - X, y + sq)
+    # the arm photos top-right, changing; the review bottom-left under them, static from the first frame
+    sq = 520; A = (W - X - sq, y, W - X, y + sq)
     rv = photo("IMG_3129.JPG"); d = ImageDraw.Draw(rv)
     for y0, y1 in [(40, 84), (392, 438)]:                  # her name and avatar painted over with the bubble's own colour
         col = rv.getpixel((300, (y0 + y1) // 2)); d.rectangle((60, y0, 240, y1), fill=col)
-    rw = 620; rh = int(rw * rv.height / rv.width); R = (X, BOT - rh, X + rw, BOT)
+    ry = A[3] + 22; rh = BOT + 10 - ry; rw = int(rh * rv.width / rv.height)   # under the photo, no overlap with the result
+    R = (X, ry, X + rw, ry + rh)
     rimg = np.asarray(rv.resize((rw, rh), Image.LANCZOS)).astype(np.float32); rm = box_mask(rw, rh, 26)
     sh = Image.new("RGBA", (W, H), (0, 0, 0, 0)); m_ = Image.new("L", (W, H), 0)
     ImageDraw.Draw(m_).rounded_rectangle((R[0] + 6, R[1] + 14, R[2] + 6, R[3] + 14), 26, fill=190); sh.putalpha(m_.filter(ImageFilter.GaussianBlur(22)))
-    lab, dl = canvas(); pill(dl, X, R[1] - 58 - 16, "ОТЗЫВ ПАЦИЕНТКИ")
+    lab, dl = canvas(); pill(dl, X, A[3] - 58, "ОТЗЫВ ПАЦИЕНТКИ")   # beside the photo, above the review
     arms = [("IMG_3120.JPG", "ДО"), ("IMG_3121.JPG", "ПОЧТИ 3 ГОДА ПОСЛЕ ОПЕРАЦИИ"), ("IMG_3122.JPG", "ПОЧТИ 3 ГОДА ПОСЛЕ ОПЕРАЦИИ")]
     tiles, tags = [], []
     for name, tag in arms:
