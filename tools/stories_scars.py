@@ -1,20 +1,22 @@
-"""7 stories 9:16 «Рубцы после операций» (Drive folder 1ud9321045lnPxv9CpaBhlpaMr780ZQhz «Рубцы» + photos sent in chat).
+"""8 stories 9:16 «Рубцы после операций» (Drive folder 1ud9321045lnPxv9CpaBhlpaMr780ZQhz «Рубцы» + photos sent in chat).
 
 1 — cover: the surgeon in the operating room (IMG_9779); the patient's question in the message bubble (IMG_3133.png) + the answer;
-2 — abdominoplasty: front (IMG_4379) and side (IMG_4381) edge-to-edge bands cropped to the scar, the text between them, close-up IMG_3144 in a circle;
+2 — abdominoplasty: headline + text, two framed photos (IMG_4379 front, IMG_3144 close-up);
 3 — abdominoplasty, the scar: the video (IMG_4380, slowed) on top, the close-up (IMG_3144) below, the ДО (IMG_3083) in a circle
     on the seam, «ПОСЛЕ · 1 год и 1,5 месяца»;
 4 — implants: IMG_4112 full-screen (nipple under the brand sticker), the text and the term at the bottom;
 5 — T-shaped breast lift + implants: video IMG_7832 (chin at the top blurred), the operation pill at the top, the text at the bottom;
-6 — brachioplasty ДО / ПОСЛЕ: ПОСЛЕ on top (IMG_3121, then the scar IMG_3122 with a pan, her ear/cheek blurred), ДО marking below;
-7 — her review without the chat background: the key line as the headline, the rest of her words under it (from IMG_3129).
+6 — brachioplasty ДО / ПОСЛЕ: ПОСЛЕ (IMG_3121) on top, ДО marking (IMG_3120) below;
+7 — brachioplasty, the scar (IMG_3122, ear blurred) + her review (IMG_3129) as a small card, «на следующем слайде… крупнее»;
+8 — her review big: IMG_3129 without the chat wallpaper, her name and avatar blurred.
 All text inside Instagram's safe area (y 270–1600), off the scars; static from the first frame; no sound.
-1, 2, 4 and 7 are photos (NN.jpg); 3, 5 and 6 are videos (NN.mp4).
+3 and 5 are videos (NN.mp4); the rest are photos (NN.jpg).
 
 usage: python3 stories_scars.py DL_DIR OUT_DIR [story numbers]
 """
 import os, sys, subprocess
 import numpy as np
+from scipy import ndimage
 from PIL import Image, ImageDraw, ImageFilter, ImageOps
 
 SRC, OUT = sys.argv[1:3]
@@ -227,38 +229,19 @@ def st1():
 
 
 def st2():
-    """abdominoplasty: two edge-to-edge bands cropped to the scar (front on top, side at the bottom), the text between them,
-    the close-up IMG_3144 in a circle"""
-    base = np.zeros((H, W, 3), np.float32) + np.array(BG, np.float32)
-
-    def band(ph, y0f, y1f, top, h, fade_top, fade_bot):
-        tile = np.asarray(ph.resize((W, h), Image.LANCZOS, box=(0, ph.height * y0f, ph.width, ph.height * y1f))).astype(np.float32)
-        yy = np.arange(h, dtype=np.float32)
-        m = np.ones(h, np.float32)
-        if fade_top: m = np.minimum(m, yy / fade_top)
-        if fade_bot: m = np.minimum(m, (h - 1 - yy) / fade_bot)
-        m = np.clip(m, 0, 1) ** 1.5
-        base[top:top + h] = base[top:top + h] * (1 - m[:, None, None]) + tile * m[:, None, None]
-    a = photo("IMG_4379.JPG"); hA = 780
-    band(a, 0.48 - hA / W * a.width / a.height, 0.48, 0, hA, 0, 150)            # front: from the bra down to the underwear
-    b = photo("IMG_4381.JPG"); hB = 700
-    band(b, 0.20, 0.20 + hB / W * b.width / b.height, H - hB, hB, 150, 0)        # side: the scar above the underwear
-    im = Image.fromarray(base.clip(0, 255).astype(np.uint8))
-    c = photo("IMG_3144.png"); R = 175; cx, cy = W - X - R + 20, 330
-    cs = c.width * 0.55; cc = c.crop((int(c.width / 2 - cs / 2), int(c.height * 0.53 - cs / 2), int(c.width / 2 + cs / 2), int(c.height * 0.53 + cs / 2)))
-    cc = cc.resize((2 * R, 2 * R), Image.LANCZOS)
-    m = Image.new("L", (2 * R * S, 2 * R * S), 0); ImageDraw.Draw(m).ellipse((0, 0, 2 * R * S - 1, 2 * R * S - 1), fill=255)
-    im.paste(cc, (cx - R, cy - R), m.resize((2 * R, 2 * R), Image.LANCZOS))
-    ov, dr = canvas()
-    dr.ellipse(((cx - R) * S, (cy - R) * S, (cx + R) * S, (cy + R) * S), outline=POWDER + (255,), width=5 * S)
-    pill(dr, cx, cy + R - 22, "КРУПНО", "c", size=22)
+    """abdominoplasty, the text: headline + text, two framed photos under it (front IMG_4379 and the close-up IMG_3144)"""
+    base = Image.new("RGB", (W, H), BG); im, dr = canvas()
     fh, fp = mont(44, BOLD), mont(TXT, THIN)
     hr = wrap("ДАВАЙТЕ СНАЧАЛА ПОСМОТРИМ,\nГДЕ БУДЕТ НАХОДИТЬСЯ\nРУБЕЦ, ЕСЛИ РЕЧЬ\nПРО АБДОМИНОПЛАСТИКУ", fh, W - 2 * X)
     pr = wrap("Я всегда стараюсь расположить его\nтаким образом, чтобы вы могли\nнадеть бельё или купальник\nи по возможности скрыть его.", fp, W - 2 * X)
-    th = lines_h(hr, 44, 1.12) + 20 + lines_h(pr, TXT, 1.32); y = (hA + H - hB) / 2 - th / 2 + 10
-    y = put(dr, hr, fh, 44, 1.12, X, y) + 20
-    put(dr, pr, fp, TXT, 1.32, X, y)
-    picture(2, im, done(ov))
+    y = put(dr, hr, fh, 44, 1.12, X, TOP) + 22
+    y = int(put(dr, pr, fp, TXT, 1.32, X, y)) + 40
+    a = photo("IMG_4379.JPG"); a = a.crop((int(a.width * 0.12), int(a.height * 0.13), int(a.width * 0.88), int(a.height * 0.68)))
+    c = photo("IMG_3144.png"); c = c.crop((0, int(c.height * 0.20), c.width, int(c.height * 0.86)))   # the close-up sent in chat
+    gap = 24; pw = (W - 2 * X - gap) // 2
+    for k, ph in enumerate([a, c]):
+        x0 = X + k * (pw + gap); framed(base, ph, (x0, y, x0 + pw, BOT))
+    picture(2, base, done(im))
 
 
 def st3():
@@ -331,58 +314,78 @@ def greedy(text, f, width):
 
 
 def st6():
-    """brachioplasty ДО / ПОСЛЕ: ПОСЛЕ on top (the result, then the scar with a pan along it), ДО marking below — static"""
+    """brachioplasty ДО / ПОСЛЕ, static: ПОСЛЕ (IMG_3121) on top, ДО marking (IMG_3120) below"""
     fh, fp = mont(44, BOLD), mont(TXT, THIN)
-    head, dh = canvas()
-    y = put(dh, wrap("А ЕЩЁ ПОКАЖУ ВАМ НЕ ТОЛЬКО\nРУБЦЫ ПОСЛЕ БРАХИОПЛАСТИКИ,", fh, W - 2 * X), fh, 44, 1.12, X, TOP) + 14
-    y = int(put(dh, wrap("но и отзыв моей пациентки", fp, W - 2 * X), fp, TXT, 1.32, X, y, col=POWDER)) + 30
+    base = Image.new("RGB", (W, H), BG); im, dr = canvas()
+    y = put(dr, wrap("А ЕЩЁ ПОКАЖУ ВАМ НЕ ТОЛЬКО\nРУБЦЫ ПОСЛЕ БРАХИОПЛАСТИКИ,", fh, W - 2 * X), fh, 44, 1.12, X, TOP) + 14
+    y = int(put(dr, wrap("но и отзыв моей пациентки", fp, W - 2 * X), fp, TXT, 1.32, X, y, col=POWDER)) + 30
     bh = (BOT - y - 20) // 2; bw = W - 2 * X
     A = (X, y, W - X, y + bh); B = (X, y + bh + 20, W - X, y + 2 * bh + 20)
-    pa = photo("IMG_3121.JPG"); pb = photo("IMG_3122.JPG"); pb = blur_region(pb, (1740, 250, 2148, 1500), 40, 45)   # her ear / cheek
-    do = photo("IMG_3120.JPG"); wh = int(do.width * bh / bw); t0 = int(do.height * 0.30)
-    dtile = np.asarray(do.resize((bw, bh), Image.LANCZOS, box=(0, t0, do.width, t0 + wh))).astype(np.float32)
-    tags, tg = canvas(); pill(tg, A[0] + 20, A[1] + 20, "ПОСЛЕ · ПОЧТИ 3 ГОДА", size=24); pill(tg, B[0] + 20, B[1] + 20, "ДО", size=24)
-    static = np.asarray(Image.alpha_composite(Image.alpha_composite(Image.alpha_composite(done(head), border(A)), border(B)),
-                                              done(tags))).astype(np.float32) / 255
-    m = box_mask(bw, bh)
-    base = np.zeros((H, W, 3), np.float32) + np.array(BG, np.float32); base = layer(base, dtile, B, m)
+    pa = photo("IMG_3121.JPG"); t = int(pa.height * 0.24); wh = int(pa.width * bh / bw)
+    framed(base, pa.crop((0, t, pa.width, t + wh)), A)
+    do = photo("IMG_3120.JPG"); t = int(do.height * 0.30); wh = int(do.width * bh / bw)
+    framed(base, do.crop((0, t, do.width, t + wh)), B)
+    pill(dr, A[0] + 20, A[1] + 20, "ПОСЛЕ · ПОЧТИ 3 ГОДА", size=24); pill(dr, B[0] + 20, B[1] + 20, "ДО", size=24)
+    picture(6, base, done(im))
 
-    def win(ph, top):
-        wh = int(ph.width * bh / bw); top = min(max(0, top), ph.height - wh)
-        return np.asarray(ph.resize((bw, bh), Image.BICUBIC, box=(0, top, ph.width, top + wh))).astype(np.float32)
-    each, xf = 4.5, 0.6; n = int(round(each * FPS)); nx = int(round(xf * FPS))
 
-    def gen():
-        for k in range(2):
-            for j in range(n):
-                u = j / n
-                t = ease((j - (n - nx) + 1) / (nx + 1)) if (k == 0 and j >= n - nx) else 0.0
-                a = win(pa, pa.height * (0.20 + 0.10 * u)) if k == 0 else win(pb, pb.height * (0.02 + 0.45 * u))
-                if t > 0: a = a * (1 - t) + win(pb, pb.height * 0.02) * t
-                fr = layer(base.copy(), a, A, m)
-                fr = fr * (1 - static[..., 3:]) + static[..., :3] * 255 * static[..., 3:]
-                yield fr.clip(0, 255).astype(np.uint8)
-    render(6, gen(), [])
+def review_cut():
+    """IMG_3129 with the chat wallpaper cut away (only the two bubbles stay), her name and avatar blurred -> RGBA"""
+    im = photo("IMG_3129.JPG")
+    for box in [(62, 36, 228, 84), (62, 394, 226, 440)]:                     # avatar + «Оля» in both bubbles
+        im = blur_region(im, box, 5, 12)
+    a = np.asarray(im).astype(np.float32)
+    col = np.sqrt(((a[:, 2] - np.array([182, 159, 118], np.float32)) ** 2).sum(-1)) < 38   # rows framed by the wallpaper
+    r = np.flatnonzero(col); im = im.crop((4, r[0], im.width - 4, r[-1] + 1)); a = a[r[0]:r[-1] + 1, 4:-4]
+    tan = np.sqrt(((a - np.array([182, 159, 118], np.float32)) ** 2).sum(-1)) < 38
+    lab, _ = ndimage.label(tan)
+    edge = set(np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]]))) - {0}
+    bgm = np.isin(lab, list(edge))
+    bgm = ndimage.binary_opening(bgm, iterations=2)
+    fg, n = ndimage.label(~bgm); sz = ndimage.sum(np.ones_like(fg), fg, range(1, n + 1))
+    bgm = ~np.isin(fg, 1 + np.flatnonzero(sz > 5000))                        # only the two bubbles, no specks
+    al = Image.fromarray(((~bgm) * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(1.2))
+    out = im.convert("RGBA"); out.putalpha(al)
+    return out.crop(al.point(lambda v: 255 if v > 128 else 0).getbbox())
+
+
+def paste_card(base, card, x, y, w):
+    """card (RGBA) scaled to width w at (x, y) with a soft shadow; returns the bottom"""
+    c = card.resize((w, int(card.height * w / card.width)), Image.LANCZOS)
+    sh = Image.new("RGBA", base.size, (0, 0, 0, 0)); m = Image.new("L", base.size, 0)
+    m.paste(c.split()[3], (x, y + 14)); m = m.filter(ImageFilter.GaussianBlur(24)).point(lambda v: int(v * 0.6))
+    sh.putalpha(m); base.paste(sh, (0, 0), sh); base.paste(c, (x, y), c)
+    return y + c.height
 
 
 def st7():
-    """her review without the chat background: the key line as the headline, the rest under it; the arm (ПОСЛЕ) fades in below"""
+    """brachioplasty, the scar (IMG_3122, her ear blurred) + her review as a small card and a note that it comes bigger next"""
     base = Image.new("RGB", (W, H), BG)
-    arm = photo("IMG_3121.JPG").resize((W, W), Image.LANCZOS)
-    a = np.asarray(arm).astype(np.float32); ys = np.arange(W, dtype=np.float32)[:, None, None]
-    k = np.clip((ys - 0) / 420, 0, 1) * 0.9
-    y0 = H - W; bg = np.asarray(base).astype(np.float32)
-    bg[y0:] = bg[y0:] * (1 - k) + a * k; base = Image.fromarray(bg.clip(0, 255).astype(np.uint8))
-    im, dr = canvas(); fh, fp = mont(46, BOLD), mont(34, THIN)
-    y = pill(dr, X, TOP, "ОТЗЫВ ПАЦИЕНТКИ") + 30
-    hr = wrap("«Я не стесняюсь ходить\nс этими шрамами и спокойно\nоголяю руки, я стеснялась\nходить с такими обвисшими\nруками. Кто не был в моей\nситуации, и не поймёт»", fh, W - 2 * X)
-    y = put(dr, hr, fh, 46, 1.14, X, y) + 30
-    rows = greedy(REVIEW[1], fp, W - 2 * X)
-    shade(im, (-100, y - 40, W + 100, y + lines_h(rows, 34, 1.36) + 60), 0.5, 80)
-    put(dr, rows, fp, 34, 1.36, X, y)
-    print("review ends at", round(y + lines_h(rows, 34, 1.36)))
+    ph = photo("IMG_3122.JPG"); ph = blur_region(ph, (1740, 250, 2148, 1500), 40, 45)
+    sq = ph.resize((W, W), Image.LANCZOS); py = 170
+    g = np.asarray(sq).astype(np.float32); ys = np.arange(W, dtype=np.float32)[:, None, None]
+    xs = np.arange(W, dtype=np.float32)[None, :, None]
+    k = np.clip(np.minimum((W - 1 - ys) / 260, ys / 200), 0, 1) * np.clip(xs / 160, 0, 1)   # soft edges into the background
+    bg = np.asarray(base).astype(np.float32); bg[py:py + W] = bg[py:py + W] * (1 - k) + g * k
+    base = Image.fromarray(bg.clip(0, 255).astype(np.uint8))
+    paste_card(base, review_cut(), X, 520, 470)
+    im, dr = canvas(); fh, fp = mont(44, BOLD), mont(TXT, THIN)
+    pill(dr, X, TOP, "ПОСЛЕ · ПОЧТИ 3 ГОДА")
+    pr = wrap("На следующем слайде\nприкреплю отзыв крупнее,\nчтобы вы могли прочитать", fp, W - 2 * X)
+    put(dr, pr, fp, TXT, 1.32, X, BOT - lines_h(pr, TXT, 1.32))
     picture(7, base, done(im))
 
 
-for n, f in [(1, st1), (2, st2), (3, st3), (4, st4), (5, st5), (6, st6), (7, st7)]:
+def st8():
+    """her review, big: the screenshot without the chat wallpaper"""
+    base = Image.new("RGB", (W, H), BG); im, dr = canvas()
+    y = pill(dr, X, TOP, "ОТЗЫВ ПАЦИЕНТКИ") + 34
+    card = review_cut(); w = W - 2 * X
+    hgt = card.height * w / card.width
+    if y + hgt > BOT: w = int(w * (BOT - y) / hgt)
+    paste_card(base, card, (W - w) // 2, y, w)
+    picture(8, base, done(im))
+
+
+for n, f in [(1, st1), (2, st2), (3, st3), (4, st4), (5, st5), (6, st6), (7, st7), (8, st8)]:
     if not ONLY or n in ONLY: f()
