@@ -7,10 +7,10 @@
 4 — implants: IMG_4112 full-screen (nipple under the brand sticker), the text and the term at the bottom;
 5 — T-shaped breast lift + implants: video IMG_7832 (chin at the top blurred), the operation pill at the top, the text at the bottom;
 6 — brachioplasty ДО / ПОСЛЕ: ПОСЛЕ (IMG_3121) on top, ДО marking (IMG_3120) below;
-7 — brachioplasty, the scar (IMG_3122, ear blurred) + her review (IMG_3156) as a small card, «на следующем слайде… крупнее»;
-8 — her review big: IMG_3156 (the white bubble) without the chat wallpaper and avatar, her name blurred.
+7 — brachioplasty, the scar (IMG_3122, ear blurred) in the middle on black + her review (IMG_3156) as a small card;
+8 — the surgeon in the operating room (copy_28DE video), «Какие ещё вопросы разобрать?».
 All text inside Instagram's safe area (y 270–1600), off the scars; static from the first frame; no sound.
-3 and 5 are videos (NN.mp4); the rest are photos (NN.jpg).
+3, 5 and 8 are videos (NN.mp4); the rest are photos (NN.jpg).
 
 usage: python3 stories_scars.py DL_DIR OUT_DIR [story numbers]
 """
@@ -354,31 +354,26 @@ def paste_card(base, card, x, y, w):
 
 
 def st7():
-    """brachioplasty, the scar (IMG_3122, her ear blurred) + her review as a small card and a note that it comes bigger next"""
-    base = Image.new("RGB", (W, H), BG)
+    """brachioplasty, the scar (IMG_3122, ear blurred) in the middle on black + her review (IMG_3156) as a small card"""
+    base = Image.new("RGB", (W, H), (0, 0, 0))
     ph = photo("IMG_3122.JPG"); ph = blur_region(ph, (1740, 250, 2148, 1500), 40, 45)
-    sq = ph.resize((W, W), Image.LANCZOS); py = 170
-    g = np.asarray(sq).astype(np.float32); ys = np.arange(W, dtype=np.float32)[:, None, None]
-    xs = np.arange(W, dtype=np.float32)[None, :, None]
-    k = np.clip(np.minimum((W - 1 - ys) / 260, ys / 200), 0, 1) * np.clip(xs / 160, 0, 1)   # soft edges into the background
-    bg = np.asarray(base).astype(np.float32); bg[py:py + W] = bg[py:py + W] * (1 - k) + g * k
-    base = Image.fromarray(bg.clip(0, 255).astype(np.uint8))
-    paste_card(base, review_cut(), X - 20, 600, 540)
-    im, dr = canvas(); fh, fp = mont(44, BOLD), mont(TXT, THIN)
+    py = (H - W) // 2; sq = ph.resize((W, W), Image.LANCZOS)
+    fm = Image.fromarray((np.clip((W - 1 - np.arange(W)) / 220, 0, 1)[:, None].repeat(W, 1) * 255).astype(np.uint8))
+    base.paste(sq, (0, py), fm)                                               # the lower edge fades into the black
+    paste_card(base, review_cut(), X - 20, py + 430, 540)
+    im, dr = canvas()
     pill(dr, X, TOP, "ПОСЛЕ · ПОЧТИ 3 ГОДА")
-    pr = wrap("На следующем слайде\nприкреплю отзыв крупнее,\nчтобы вы могли прочитать", fp, W - 2 * X)
-    put(dr, pr, fp, TXT, 1.32, X, BOT - lines_h(pr, TXT, 1.32))
     picture(7, base, done(im))
 
 
 def st8():
-    """her review, big: the screenshot without the chat wallpaper"""
-    base = Image.new("RGB", (W, H), BG); im, dr = canvas()
-    card = review_cut(); w = W - 2 * X + 40
-    hgt = card.height * w / card.width; y0 = int((TOP + BOT) / 2 - (58 + 34 + hgt) / 2 - 60)   # the block a bit above the centre
-    y = pill(dr, X, y0, "ОТЗЫВ ПАЦИЕНТКИ") + 34
-    paste_card(base, card, (W - w) // 2, y, w)
-    picture(8, base, done(im))
+    """the surgeon in the operating room (copy_28DE, as in the Ольга stories), the question at the bottom"""
+    im, dr = canvas(); fh = mont(54, BOLD)
+    hr = wrap("КАКИЕ ЕЩЁ ВОПРОСЫ\nРАЗОБРАТЬ?", fh, W - 2 * X)
+    top = BOT - lines_h(hr, 54, 1.14)
+    shade(im, (-100, top - 130, W + 100, BOT + 140), 0.66)
+    put(dr, hr, fh, 54, 1.14, W / 2, top, "c")
+    render(8, frames_video(P("copy_28DE.mp4"), 0, round(6.8 * FPS) / FPS), [(0, 99, done(im))])
 
 
 for n, f in [(1, st1), (2, st2), (3, st3), (4, st4), (5, st5), (6, st6), (7, st7), (8, st8)]:
