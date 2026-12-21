@@ -249,8 +249,8 @@ def st3():
     d = 8.0; half = H // 2
     c = photo("IMG_3144.png"); cw, ch = c.size; wh = int(cw * half / W)
     close = np.asarray(c.crop((0, 1500 - wh // 2, cw, 1500 - wh // 2 + wh)).resize((W, H - half), Image.LANCZOS)).astype(np.float32)
-    R = 190; cx, cy = W - X - R, half
-    do = photo("IMG_3083.jpg").crop((560, 1120, 1500, 2060)).resize((2 * R, 2 * R), Image.LANCZOS)   # her abdomen before
+    R = 235; cx, cy = W - X - R + 30, half
+    do = photo("IMG_3083.jpg").crop((330, 1080, 1650, 2400)).resize((2 * R, 2 * R), Image.LANCZOS)   # her abdomen before
     m = Image.new("L", (2 * R * S, 2 * R * S), 0); ImageDraw.Draw(m).ellipse((0, 0, 2 * R * S - 1, 2 * R * S - 1), fill=255)
     ov, dr = canvas()
     ov.paste(do.resize((2 * R * S, 2 * R * S), Image.LANCZOS), ((cx - R) * S, (cy - R) * S), m)
