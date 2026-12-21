@@ -11,7 +11,7 @@ All text stays inside Instagram's safe area (y 270–1600) and off the face and 
 5 — «Оправдал ли результат ожидания спустя год?»: question + her line at the bottom, right-aligned;
 6 — other cities: the surgeon's text over the sweater, her words smaller at the bottom when she says them;
 7 — the most interesting question: only the headline (static, over the knees) and the word subtitles under it;
-8 — ПОСЛЕ on the turntable, then the surgeon in the operating room (copy_28DE), silent: the call at the bottom, centred (no button).
+8 — only the surgeon in the operating room (copy_28DE), silent: the call at the bottom, centred (no button).
 
 usage: python3 stories_olga.py MEDIA_DIR OUT_DIR [story numbers]
 MEDIA_DIR: anon/o4383.mp4 o0191.mp4 o4375.mp4 o3082.mp4 (1080x1920 30 fps), words.json (faster-whisper words of a_IMG_*.wav)
@@ -448,23 +448,15 @@ def st7():
 
 
 def st8():
-    a, b = 17.0, 22.5                                      # ПОСЛЕ on the turntable, then the surgeon in the operating room
-    oro = P("up", "copy_28DE.mp4"); od = round(6.8 * FPS) / FPS; xf = 15
+    oro = P("up", "copy_28DE.mp4"); od = round(6.8 * FPS) / FPS   # only the surgeon in the operating room
     im, dr = canvas(); fp = mont(46, THIN)
     pr = wrap("Записаться можно как на личную\nконсультацию в Москве,\nтак и на онлайн-консультацию\nиз любого города, как это\nкогда-то сделала моя пациентка", fp, W - 2 * X)
     top = BOT - lines_h(pr, 46, 1.3)                        # at the bottom, centred
     shade(im, (-100, top - 110, W + 100, BOT + 120), 0.68)
     put(dr, pr, fp, 46, 1.3, W / 2, top, "c")
 
-    def gen():
-        g1 = list(frames_video(VA, a, b - a)); g2 = frames_video(oro, 0, od)
-        yield from g1[:-xf]
-        for k, f2 in enumerate(g2):
-            if k < xf:
-                t = (k + 1) / (xf + 1); yield (g1[len(g1) - xf + k].astype(np.float32) * (1 - t) + f2.astype(np.float32) * t).astype(np.uint8)
-            else: yield f2
-    total = (b - a) + od - xf / FPS
-    render(8, gen(), silence(8, total), [(0, 99, done(im))])
+    total = od
+    render(8, frames_video(oro, 0, od), silence(8, total), [(0, 99, done(im))])
 
 
 for n, f in [(1, st1), (2, st2), (3, st3), (4, st4), (5, st5), (6, st6), (7, st7), (8, st8)]:
