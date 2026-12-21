@@ -1,10 +1,10 @@
-"""8 stories 9:16 «Ольга, абдоминопластика — больше года спустя» (Drive folder 11aXAzmszOmdnSb89xkx98M9gv-2VtWCP, second batch).
+"""8 stories 9:16 «Пациентка, абдоминопластика — больше года спустя» (Drive folder 11aXAzmszOmdnSb89xkx98M9gv-2VtWCP, second batch).
 
 Every clip with the patient is anonymised first (anon_olga.py: head blurred from the crown to the neck; her nipples carry the clinic's
 stickers already). Speech has its pauses, hesitations and filler sounds cut out (cuts only inside silence, see tighten()), at one
 fixed gain (no loudness levelling, so the room stays quiet); subtitles are her / the surgeon's real words, one at a time.
 All text stays inside Instagram's safe area (y 270–1600) and off the face and the abdomen.
-1 — the interview's opening (the surgeon off-screen, then Ольга introduces herself): headline + text + a drawn sparkle at the bottom;
+1 — the interview's opening (the surgeon off-screen, then the patient introduces herself; her name is cut out): headline + text + a drawn sparkle at the bottom;
 2 — ДО: the surgeon's examination (o0191) with her own words: ДО pill + the first text at the top, the diagnosis at the bottom;
 3 — ПОСЛЕ on the turntable (o4375) with the same turn of the ДО (o3082) in a circle bottom-right; what was done, at the top;
 4 — «Что изменилось в жизни за этот год?»: the question and her key line over the sweater, subtitles over the knees;
@@ -292,7 +292,7 @@ def interview(n, a, b, drop=()):
 
 
 def st1():
-    segs, ws = interview(1, 0.95, 19.6)
+    segs, ws = interview(1, 0.95, 19.6, drop=[(11.7667, 12.9)])   # without «меня зовут Ольга»
     im, dr = canvas(); fh, fp = mont(50, BOLD), mont(TXT, THIN)
     hr = wrap("ЧТО ГОВОРЯТ ПАЦИЕНТКИ\nОБ ОПЕРАЦИИ, КОГДА ПРОШЛО\nУЖЕ БОЛЬШЕ ГОДА?", fh, W - 2 * X)
     pr = wrap("Когда давно позади реабилитация,\nа изменения во внешности\nстали привычными?", fp, W - 2 * X)
@@ -384,7 +384,7 @@ def st3():
     y = pill(da, X, TOP, "ПОСЛЕ") + 24
     put(da, pr, fp, TXT, 1.32, X, y)
     b_im, db = canvas()
-    hr = wrap("А СЕГОДНЯ ОЛЬГА\nПРИЕХАЛА КО МНЕ\nНА ОСМОТР", fh, W - 2 * X)
+    hr = wrap("А СЕГОДНЯ ПАЦИЕНТКА\nПРИЕХАЛА КО МНЕ\nНА ОСМОТР", fh, W - 2 * X)
     y_end = TOP + 58 + 24 + lines_h(hr, 52, 1.12)
     shade(b_im, (-100, TOP - 160, W + 100, y_end + 60), 0.6)
     y = pill(db, W - X, TOP, "ПОСЛЕ", "r") + 24
@@ -431,7 +431,7 @@ def st6():
     fp, fs = mont(TXT, THIN), mont(SMALL, THIN)
     a_im, da = canvas()                                     # the surgeon's words over the sweater
     pr = wrap("Знаю, что многие из вас живут\nв других городах и переживают,\nкак организовать операцию в Москве.", fp, W - 2 * X)
-    qr = wrap("Поэтому попросила Ольгу\nподелиться своим опытом", mont(44, BOLD), W - 2 * X)
+    qr = wrap("Поэтому попросила пациентку\nподелиться своим опытом", mont(44, BOLD), W - 2 * X)
     top = 650; hgt = lines_h(pr, TXT, 1.32) + 24 + lines_h(qr, 44, 1.14)
     shade(a_im, (-100, top - 80, W + 100, top + hgt + 70), 0.55)
     y = put(da, pr, fp, TXT, 1.32, X, top) + 24
@@ -440,7 +440,7 @@ def st6():
     br = wrap("«В первую очередь очень подкупило,\nчто была онлайн-консультация.\nС доктором обсудили все вопросы»", fs, W - 2 * X)
     btop = BOT - lines_h(br, SMALL, 1.34) - 50
     shade(b_im, (-100, btop - 90, W + 100, BOT + 120), 0.55)
-    db.text((X * S, btop * S), "ОЛЬГА", font=mont(26, BOLD), fill=POWDER + (255,));
+    db.text((X * S, btop * S), "ПАЦИЕНТКА", font=mont(26, BOLD), fill=POWDER + (255,));
     put(db, br, fs, SMALL, 1.34, X, btop + 50)
     t_on = to_story(72.9, segs)                              # «…в первую очередь очень подкупило»
     render(6, seq(VI, segs), speech(6, VI, segs), [(0, 99, done(a_im)), (t_on, 99, done(b_im))], ws, (W / 2, 1180))
@@ -451,7 +451,7 @@ def st7():
     segs = tighten(VI, a, b, drop=DROP_I)
     fh, fp = mont(46, BOLD), mont(TXT, THIN)
     h_im, dh = canvas()
-    hr = wrap("ПОЖАЛУЙ, САМЫЙ ИНТЕРЕСНЫЙ\nВОПРОС, КОТОРЫЙ ХОТЕЛОСЬ\nЗАДАТЬ ОЛЬГЕ СПУСТЯ\nСТОЛЬКО ВРЕМЕНИ:", fh, W - 2 * X)
+    hr = wrap("ПОЖАЛУЙ, САМЫЙ ИНТЕРЕСНЫЙ\nВОПРОС, КОТОРЫЙ ХОТЕЛОСЬ\nЗАДАТЬ ПАЦИЕНТКЕ\nСПУСТЯ СТОЛЬКО ВРЕМЕНИ:", fh, W - 2 * X)
     top = 650; hgt = lines_h(hr, 46, 1.12)
     shade(h_im, (-100, top - 80, W + 100, top + hgt + 70), 0.55)
     put(dh, hr, fh, 46, 1.12, X, top)
@@ -484,7 +484,7 @@ def st7():
 def st8():
     a, b = 17.0, 27.0; d = b - a
     im, dr = canvas(); fp, fb = mont(46, THIN), mont(44, 600)
-    pr = wrap("Записаться можно как на личную\nконсультацию в Москве,\nтак и на онлайн-консультацию\nиз любого города, как это\nкогда-то сделала Ольга", fp, W - 2 * X)
+    pr = wrap("Записаться можно как на личную\nконсультацию в Москве,\nтак и на онлайн-консультацию\nиз любого города, как это\nкогда-то сделала моя пациентка", fp, W - 2 * X)
     hgt = lines_h(pr, 46, 1.3)
     shade(im, (-100, TOP - 160, W + 100, TOP + hgt + 60), 0.7)
     put(dr, pr, fp, 46, 1.3, W / 2, TOP, "c")
