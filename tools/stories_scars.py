@@ -7,8 +7,8 @@
 4 — implants: IMG_4112 full-screen (nipple under the brand sticker), the text and the term at the bottom;
 5 — T-shaped breast lift + implants: video IMG_7832 (chin at the top blurred), the operation pill at the top, the text at the bottom;
 6 — brachioplasty ДО / ПОСЛЕ: ПОСЛЕ (IMG_3121) on top, ДО marking (IMG_3120) below;
-7 — brachioplasty, the scar (IMG_3122, ear blurred) + her review (IMG_3129) as a small card, «на следующем слайде… крупнее»;
-8 — her review big: IMG_3129 without the chat wallpaper, her name and avatar blurred.
+7 — brachioplasty, the scar (IMG_3122, ear blurred) + her review (IMG_3156) as a small card, «на следующем слайде… крупнее»;
+8 — her review big: IMG_3156 (the white bubble) without the chat wallpaper and avatar, her name blurred.
 All text inside Instagram's safe area (y 270–1600), off the scars; static from the first frame; no sound.
 3 and 5 are videos (NN.mp4); the rest are photos (NN.jpg).
 
@@ -330,21 +330,16 @@ def st6():
 
 
 def review_cut():
-    """IMG_3129 with the chat wallpaper cut away (only the two bubbles stay), her name and avatar blurred -> RGBA"""
-    im = photo("IMG_3129.JPG")
-    for box in [(62, 36, 228, 84), (62, 394, 226, 440)]:                     # avatar + «Оля» in both bubbles
-        im = blur_region(im, box, 5, 12)
+    """her review (IMG_3156, the white chat bubble) with the chat wallpaper, avatar and forward button cut away,
+    her name blurred -> RGBA"""
+    im = photo("IMG_3156.jpg")
+    im = blur_region(im, (168, 26, 322, 84), 5, 14)                          # «Оля» + emoji
     a = np.asarray(im).astype(np.float32)
-    col = np.sqrt(((a[:, 2] - np.array([182, 159, 118], np.float32)) ** 2).sum(-1)) < 38   # rows framed by the wallpaper
-    r = np.flatnonzero(col); im = im.crop((4, r[0], im.width - 4, r[-1] + 1)); a = a[r[0]:r[-1] + 1, 4:-4]
-    tan = np.sqrt(((a - np.array([182, 159, 118], np.float32)) ** 2).sum(-1)) < 38
-    lab, _ = ndimage.label(tan)
-    edge = set(np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]]))) - {0}
-    bgm = np.isin(lab, list(edge))
-    bgm = ndimage.binary_opening(bgm, iterations=2)
-    fg, n = ndimage.label(~bgm); sz = ndimage.sum(np.ones_like(fg), fg, range(1, n + 1))
-    bgm = ~np.isin(fg, 1 + np.flatnonzero(sz > 5000))                        # only the two bubbles, no specks
-    al = Image.fromarray(((~bgm) * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(1.2))
+    bgm = np.sqrt(((a - np.array([178, 160, 124], np.float32)) ** 2).sum(-1)) < 40
+    fg, n = ndimage.label(ndimage.binary_opening(~bgm, iterations=2))
+    sz = ndimage.sum(np.ones_like(fg), fg, range(1, n + 1))
+    keep = ndimage.binary_fill_holes(fg == 1 + int(np.argmax(sz)))          # only the bubble
+    al = Image.fromarray((keep * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(1.2))
     out = im.convert("RGBA"); out.putalpha(al)
     return out.crop(al.point(lambda v: 255 if v > 128 else 0).getbbox())
 
@@ -368,7 +363,7 @@ def st7():
     k = np.clip(np.minimum((W - 1 - ys) / 260, ys / 200), 0, 1) * np.clip(xs / 160, 0, 1)   # soft edges into the background
     bg = np.asarray(base).astype(np.float32); bg[py:py + W] = bg[py:py + W] * (1 - k) + g * k
     base = Image.fromarray(bg.clip(0, 255).astype(np.uint8))
-    paste_card(base, review_cut(), X, 520, 470)
+    paste_card(base, review_cut(), X - 20, 600, 540)
     im, dr = canvas(); fh, fp = mont(44, BOLD), mont(TXT, THIN)
     pill(dr, X, TOP, "ПОСЛЕ · ПОЧТИ 3 ГОДА")
     pr = wrap("На следующем слайде\nприкреплю отзыв крупнее,\nчтобы вы могли прочитать", fp, W - 2 * X)
@@ -379,10 +374,9 @@ def st7():
 def st8():
     """her review, big: the screenshot without the chat wallpaper"""
     base = Image.new("RGB", (W, H), BG); im, dr = canvas()
-    y = pill(dr, X, TOP, "ОТЗЫВ ПАЦИЕНТКИ") + 34
-    card = review_cut(); w = W - 2 * X
-    hgt = card.height * w / card.width
-    if y + hgt > BOT: w = int(w * (BOT - y) / hgt)
+    card = review_cut(); w = W - 2 * X + 40
+    hgt = card.height * w / card.width; y0 = int((TOP + BOT) / 2 - (58 + 34 + hgt) / 2 - 60)   # the block a bit above the centre
+    y = pill(dr, X, y0, "ОТЗЫВ ПАЦИЕНТКИ") + 34
     paste_card(base, card, (W - w) // 2, y, w)
     picture(8, base, done(im))
 
