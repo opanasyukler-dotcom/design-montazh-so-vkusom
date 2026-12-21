@@ -5,11 +5,11 @@
 3 — abdominoplasty, the scar: the video (IMG_4380, slowed) on top, the close-up (IMG_3144) below, the ДО (IMG_3083) in a circle
     on the seam, «ПОСЛЕ · 1 год и 1,5 месяца»;
 4 — implants: IMG_4112 full-screen (nipple under the brand sticker), the text and the term at the bottom;
-5 — breast lift: IMG_3131 (collarbone tattoo blurred, «Bazaart» mark cropped off), the text at the bottom;
+5 — T-shaped breast lift + implants: video IMG_7832 (chin at the top blurred), the operation pill at the top, the text at the bottom;
 6 — brachioplasty ДО / ПОСЛЕ: ПОСЛЕ on top (IMG_3121, then the scar IMG_3122 with a pan, her ear/cheek blurred), ДО marking below;
 7 — her review without the chat background: the key line as the headline, the rest of her words under it (from IMG_3129).
 All text inside Instagram's safe area (y 270–1600), off the scars; static from the first frame; no sound.
-1, 2, 4, 5 and 7 are photos (NN.jpg); 3 and 6 are videos (NN.mp4).
+1, 2, 4 and 7 are photos (NN.jpg); 3, 5 and 6 are videos (NN.mp4).
 
 usage: python3 stories_scars.py DL_DIR OUT_DIR [story numbers]
 """
@@ -284,28 +284,23 @@ def st4():
 
 
 def st5():
-    im = photo("IMG_3131.jpg")                              # sent in chat; hair only at the top, no face
-    w, h = im.size
-    im = blur_region(im, (int(w * 0.58), int(h * 0.215), int(w * 0.77), int(h * 0.26)), 14, 18)   # the collarbone tattoo
-    ch = int(h * 0.75); cw = int(ch * 9 / 16); x0 = int(w * 0.51 - cw / 2); y0 = int(h * 0.15)
-    fr = im.crop((x0, y0, x0 + cw, y0 + ch)).resize((W, H), Image.LANCZOS)   # the body fills the frame; the black margins
-    #                                                        and the «Bazaart» mark at the bottom-right stay outside
+    """breast lift: video IMG_7832 (T-shaped lift + implants), the camera goes from side to side; chin at the top blurred"""
     ov, dr = canvas(); fp, fh = mont(TXT, THIN), mont(46, BOLD)
+    pill(dr, W / 2, TOP + 10, "Т-ОБРАЗНАЯ ПОДТЯЖКА ГРУДИ + ИМПЛАНТЫ", "c", size=26)
     hr = wrap("ЕСЛИ У ВАС ОПУЩЕНИЕ ГРУДИ\nИ ТРЕБУЕТСЯ ПОДТЯЖКА,", fh, W - 2 * X)
     pr = wrap("рубец может выглядеть вот так", fp, W - 2 * X)
     top = BOT - lines_h(hr, 46, 1.12) - 16 - lines_h(pr, TXT, 1.32)
-    shade(ov, (-100, top - 110, W + 100, BOT + 120), 0.62)
+    shade(ov, (-100, top - 90, W + 100, BOT + 140), 0.6)
     y = put(dr, hr, fh, 46, 1.12, W / 2, top, "c") + 16
     put(dr, pr, fp, TXT, 1.32, W / 2, y, "c")
-    picture(5, fr, done(ov))
+    hb = 300; fm = np.clip((hb - np.arange(hb)) / 120, 0, 1)[:, None, None].astype(np.float32)   # chin at the top edge
 
-
-REVIEW = ("Доброго времени суток, я не стесняюсь ходить с этими шрамами и спокойно оголяю руки, я стеснялась ходить "
-          "с такими обвисшими руками. Кто не был в моей ситуации, и не поймёт.",
-          "Руки всегда была моя большая боль, при лишнем весе эта часть тела была самой массивной, после сильного похудения "
-          "сильно руки обвисли, почти три года назад я сделала эту операцию, и, как пишут выше комментарии, надо продолжать "
-          "прятать руки из-за шрамов, нет! Я их не прячу, и комплексов из-за этого у меня нет, я 33 года прятала руки, а сейчас "
-          "они прекрасны, пусть и со шрамами, но для меня это мелочи по сравнению с тем, что было. Анна Романовна, спасибо вам большое")
+    def gen():
+        for fr in frames_video(P("IMG_7832.mov"), 0, 5.7):
+            fr = fr.copy(); band = Image.fromarray(fr[:hb]).filter(ImageFilter.GaussianBlur(45))
+            fr[:hb] = (np.asarray(band, np.float32) * fm + fr[:hb].astype(np.float32) * (1 - fm)).astype(np.uint8)
+            yield fr
+    render(5, gen(), [(0, 99, done(ov))])
 
 
 def greedy(text, f, width):
