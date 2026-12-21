@@ -1,6 +1,6 @@
 """5 stories 9:16 «Рубцы после операций» (Drive folder 1ud9321045lnPxv9CpaBhlpaMr780ZQhz «Рубцы»).
 
-1 — the patient's question in a white bubble + the surgeon's answer, over the abdominoplasty scar video (IMG_4380, slowed);
+1 — cover: the surgeon in the operating room (IMG_9779, sent in chat); the patient's question in a white bubble + the answer at the bottom;
 2 — abdominoplasty: headline + text at the top, two framed photos (IMG_4379 front, IMG_4381 side) with the term,
     then the close-up video (IMG_4380) with «Но всё, конечно, зависит от анатомии»;
 3 — implants: IMG_4112 full-screen (nipple under the brand sticker), the term under the scar, the text at the bottom;
@@ -180,17 +180,21 @@ VID = P("IMG_4380.MP4")
 
 def st1():
     d = 8.0
+    ph_ = photo("IMG_9779.jpg")                            # the surgeon in the operating room (sent in chat)
+    w, h = ph_.size; cw = int(h * 9 / 16); x0 = min(w - cw, max(0, int(w * 0.6 - cw / 2)))
+    cover = ph_.crop((x0, 0, x0 + cw, h)).resize((W, H), Image.LANCZOS)
     im, dr = canvas()
     fq, fp = mont(40, 600), mont(TXT, THIN)
     qr = wrap("Анна Романовна, а вдруг я потом\nбуду стесняться шрама ещё больше,\nчем сейчас стесняюсь форм?", fq, W - 2 * X - 80)
     pr = wrap("Знаю, что многих из вас\nименно это и останавливает.\nПоэтому сегодня хочу показать вам\nреальные рубцы моих пациенток\nна разных сроках после операции.", fp, W - 2 * X)
     qh = lines_h(qr, 40, 1.3) + 76
     ph = lines_h(pr, TXT, 1.32)
-    shade(im, (-100, TOP - 160, W + 100, TOP + qh + 40 + ph + 80), 0.7)
-    dr.rounded_rectangle((X * S, TOP * S, (W - X) * S, (TOP + qh) * S), 40 * S, fill=WHITE + (245,))
-    put(dr, qr, fq, 40, 1.3, X + 40, TOP + 36, col=NAVY)
-    put(dr, pr, fp, TXT, 1.32, X, TOP + qh + 40)
-    render(1, frames_video(VID, 0, d, speed=4.0 / d), [(0, 99, done(im))])
+    top = BOT - qh - 40 - ph                                # at the bottom, over the gown — the face stays clear
+    shade(im, (-100, top - 120, W + 100, BOT + 120), 0.7)
+    dr.rounded_rectangle((X * S, top * S, (W - X) * S, (top + qh) * S), 40 * S, fill=WHITE + (245,))
+    put(dr, qr, fq, 40, 1.3, X + 40, top + 36, col=NAVY)
+    put(dr, pr, fp, TXT, 1.32, X, top + qh + 40)
+    render(1, still(cover, d, z=0.03, cy=0.25), [(0, 99, done(im))])
 
 
 def st2():
