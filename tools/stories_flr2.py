@@ -22,12 +22,12 @@ from stories_flr import (W, H, FPS, X, BOT, BOLD, THIN, mont, wrap, lines_h, put
                          speech, words_in, render)  # noqa: E402
 
 
-def do_box(w=320, h=505):
+def do_box(w=300, h=551):
     """her ДО (IMG_4476, front, from the neck to the knees; the clinic's stickers on the nipples) in a framed box at the top left"""
     from PIL import ImageOps, ImageDraw
     from stories_flr import S, POWDER, pill
     x0, y0 = X, 350
-    do = ImageOps.exif_transpose(Image.open(os.path.join(F.SRC, "IMG_4476.JPG"))).convert("RGB").crop((236, 330, 1300, 2010))
+    do = ImageOps.exif_transpose(Image.open(os.path.join(F.SRC, "IMG_4476.JPG"))).convert("RGB").crop((180, 0, 1356, 2160))
     im, dr = canvas()
     m = Image.new("L", (w * S, h * S), 0); ImageDraw.Draw(m).rounded_rectangle((0, 0, w * S - 1, h * S - 1), 18 * S, fill=255)
     im.paste(do.resize((w * S, h * S), Image.LANCZOS), (x0 * S, y0 * S), m)
