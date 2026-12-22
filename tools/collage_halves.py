@@ -7,7 +7,8 @@ usage: python3 tools/collage_halves.py <pose_landmarker.task> <selfie_multiclass
   writes <pub>/hb_<view>_before.jpg, <pub>/hb_<view>_after.jpg (1080x960)
 Landmarks: MediaPipe pose (shoulders 11/12, hips 23/24, knees 25/26); the cut-out: MediaPipe selfie multiclass.
 Where the pose model fails (profiles with the head out of frame): env HALVES_LM='{"side_before": [shoulder_y, hip_y, knee_y, centre_x], ...}'
-in the 1080x1920 photo's pixels."""
+in the 1080x1920 photo's pixels. Photos already cut out on black: env HALVES_BLACK="front_before,q_before" (the cut-out is then
+the non-black pixels, the segmentation model is not used for them)."""
 import sys, os, json, numpy as np, cv2, mediapipe as mp
 from mediapipe.tasks.python import vision, BaseOptions
 POSE, SEG, PUB = sys.argv[1:4]; VIEWS = sys.argv[4:]
@@ -17,15 +18,24 @@ W, HH = 1080, 960
 SH_Y, KNEE_Y = 95, 905                                             # the shoulder line and the lowest knee in each half
 
 LMO = json.loads(os.environ.get("HALVES_LM", "{}"))
+BLACK = set(filter(None, os.environ.get("HALVES_BLACK", "").split(",")))
 def measure(path, key=None):
     bgr = cv2.imread(path); rgb = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB); im = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
+    if key in BLACK:
+        class _S:   # the cut-out: everything that is not the black background
+            @staticmethod
+            def segment(_):
+                m = (cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY) > 14).astype(np.uint8)
+                return type("R", (), {"category_mask": type("M", (), {"numpy_view": staticmethod(lambda: m)})()})()
+        seg_ = _S
+    else: seg_ = seg
     if key in LMO:
-        shy, hy, ky, cx = LMO[key]; m = (seg.segment(im).category_mask.numpy_view() != 0).astype(np.float32)
+        shy, hy, ky, cx = LMO[key]; m = (seg_.segment(im).category_mask.numpy_view() != 0).astype(np.float32)
         m = cv2.morphologyEx(m, cv2.MORPH_OPEN, np.ones((5, 5), np.uint8))
         return bgr, m, np.array([cx, shy]), np.array([cx, hy]), ky, cx
     lm = pose.detect(im).pose_landmarks[0]; P = lambda i: np.array([lm[i].x * bgr.shape[1], lm[i].y * bgr.shape[0]])
     sh = (P(11) + P(12)) / 2; hip = (P(23) + P(24)) / 2; knee = max(P(25)[1], P(26)[1])
-    cat = seg.segment(im).category_mask.numpy_view()
+    cat = seg_.segment(im).category_mask.numpy_view()
     m = (cat != 0).astype(np.float32)
     m = cv2.morphologyEx(m, cv2.MORPH_OPEN, np.ones((5, 5), np.uint8))
     # the body's centre: the middle of the cut-out across the torso rows
