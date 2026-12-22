@@ -175,7 +175,6 @@ export const Reel: React.FC = () => {
   const L = (name: string, tr: Tr, node: React.ReactNode) => <Layer key={name} t={t} a={S[name]} b={end(name)} tr={tr}>{node}</Layer>;
   const A91 = (s: number) => at('IMG_0191', s), A83 = (s: number) => at('IMG_4383', s);
   const prof = A91(7.3);                                   // «…и это не жир…»: the before profile
-  const capY = (t0: number) => (t0 >= S.col1 - 0.05 && t0 < S.fin ? 790 : 1462);
   return (
     <AbsoluteFill style={{background: NAVY}}>
       <Fonts />
@@ -221,7 +220,7 @@ export const Reel: React.FC = () => {
         {text: 'а вы тоже думаете, что', size: 44, thin: true, italic: true}, {text: '*ВЫПИРАЮЩИЙ ЖИВОТ*', size: 104}, {text: 'МОЖНО УБРАТЬ', size: 96}, {text: 'ТОЛЬКО СПОРТОМ?', size: 96}]} />
       <Note t={t} a={S.fin + 1.6} b={DUR + 1} y={1380} w={780} size={25} text="Причины изменения формы живота бывают разными. Разобраться в них можно на консультации." />
 
-      <Captions t={t} y={capY} />
+      <Captions t={t} />
       <Img src={staticFile('logo.png')} style={{position: 'absolute', left: 390, top: 1545, width: 300, opacity: 0.92, filter: 'brightness(0) invert(1)'}} />
     </AbsoluteFill>
   );
