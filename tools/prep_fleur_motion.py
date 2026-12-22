@@ -54,9 +54,9 @@ def piece(f, a, b, at, exact=False, max_end=None):
     PIECES.append((f, a2, b2, at - (a - a2))); return at - (a - a2) + (b2 - a2)
 T = {}
 T["hook"] = 0.0
-e = piece(F31, 18.78, 20.76, 0.8, exact=True, max_end=20.9)          # «Пациентка сбросила 48 кг.» — after a calm start: the picture and the headline first
-FADE[len(PIECES) - 1] = (0.06, 0.16)
-T["ex"] = e + 0.5
+e = piece(F31, 18.78, 20.76, 0.8, exact=True, max_end=20.79)         # «Пациентка сбросила 48 кг.» — after a calm start: the picture and the headline first;
+FADE[len(PIECES) - 1] = (0.06, 0.08)                     #   it ends in the dip after «кг», before «Смотрите…» begins
+T["ex"] = 3.42                                           # (fixed: the picture was cut to it)
 e = piece(F96, 4.80, 9.72, T["ex"] + 0.05)              # «Появились большие избытки на животе, груди, руках, ногах.»
 T["fdl"] = e + 0.3
 e = piece(F98, 4.26, 8.10, T["fdl"] + 0.1)              # «Мы сегодня делаем абдоминопластику флёр-де-лис.»
@@ -114,6 +114,15 @@ if not os.path.exists(os.path.join(PUB, "cover_bg.jpg")):   # the cover: the bef
     run("ffmpeg", "-v", "error", "-y", "-ss", "21.0", "-i", os.path.join(PUB, "v_before.mp4"), "-frames:v", "1", "-q:v", "2", os.path.join(PUB, "cover_bg.jpg"))
 
 # ---------------------------------------------------------------- audio: the voices (each piece brought to one level) and the pack's quiet accents
+def clean(f):
+    """the voice, lightly denoised and a touch brighter (FFT noise reduction that follows the room noise; the operating room the most), cached"""
+    o = os.path.join(PUB, "_dn", f + ".wav")
+    if not os.path.exists(o):
+        os.makedirs(os.path.dirname(o), exist_ok=True)
+        nr = 14 if f == F31 else 10
+        run("ffmpeg", "-v", "error", "-y", "-i", os.path.join(SRC, f), "-map", "0:a:0", "-ac", "1", "-ar", str(SR),
+            "-af", f"highpass=f=80,afftdn=nr={nr}:nf=-40:tn=1,equalizer=f=3000:t=q:w=1.2:g=3,lowpass=f=11000", o)   # + a little presence: the words read clearer
+    return o
 def load_audio(path, a=None, b=None):
     cmd = ["ffmpeg", "-v", "error"] + (["-ss", str(a), "-t", str(b - a)] if a is not None else []) + ["-i", path, "-map", "0:a:0", "-ac", "1", "-ar", str(SR), "-f", "f32le", "-"]
     return np.frombuffer(subprocess.run(cmd, capture_output=True, check=True).stdout, np.float32).astype(np.float64)
@@ -121,7 +130,7 @@ def hp(x, fc):
     X = np.fft.rfft(x); f = np.fft.rfftfreq(len(x), 1 / SR); return np.fft.irfft(X * (f / np.sqrt(f ** 2 + fc ** 2)), len(x))
 n = int(DUR * SR); vo = np.zeros(n); act = np.zeros(n)
 for k_, (f, a, b, t) in enumerate(PIECES):
-    x = hp(load_audio(os.path.join(SRC, f), a, b), 80)
+    x = hp(load_audio(clean(f), a, b), 80)
     fi, fo = (int(v * SR) for v in FADE.get(k_, (0.03, 0.16))); x[:fi] *= np.linspace(0, 1, fi); x[-fo:] *= np.linspace(1, 0, fo)
     r = np.sqrt(np.mean(x[:len(x) // 960 * 960].reshape(-1, 960) ** 2, 1)); g = 0.1 / (np.sqrt(np.mean(np.sort(r)[-max(1, len(r) * 2 // 5):] ** 2)) + 1e-6)
     i = int(t * SR); vo[i:i + len(x)] += (x * g)[:n - i]; act[max(0, i - int(0.2 * SR)):i + len(x) + int(0.1 * SR)] = 1
@@ -157,7 +166,7 @@ S_("snap", T["st2"], 0.35)
 for j in range(3): S_("click", at(F98, [59.84, 60.46, 61.14][j]), 0.3)
 S_("card", T["fin"], 0.4); S_("flutter", T["fin"] + 2.4, 0.2)
 dd = np.convolve(act, np.ones(int(0.25 * SR)) / int(0.25 * SR), "same")
-mix = vo + sfx[:n] * 0.32 * (1 - 0.5 * np.clip(dd, 0, 1))
+mix = vo + sfx[:n] * 0.24 * (1 - 0.5 * np.clip(dd, 0, 1))
 mix /= max(1, np.abs(mix).max() / 0.95)
 tmp = os.path.join(PUB, "audio.raw.wav")
 with wave.open(tmp, "wb") as w: w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR); w.writeframes((mix * 32767).astype(np.int16).tobytes())
