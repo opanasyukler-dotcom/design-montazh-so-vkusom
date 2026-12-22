@@ -54,8 +54,8 @@ def piece(f, a, b, at, exact=False, max_end=None):
     PIECES.append((f, a2, b2, at - (a - a2))); return at - (a - a2) + (b2 - a2)
 T = {}
 T["hook"] = 0.0
-e = piece(F31, 18.78, 20.76, 0.8, exact=True, max_end=20.79)         # «Пациентка сбросила 48 кг.» — after a calm start: the picture and the headline first;
-FADE[len(PIECES) - 1] = (0.06, 0.08)                     #   it ends in the dip after «кг», before «Смотрите…» begins
+e = piece(F31, 18.78, 21.08, 0.8, exact=True, max_end=21.08)         # «Пациентка сбросила 48 килограмм.» — after a calm start: the picture and the headline first;
+FADE[len(PIECES) - 1] = (0.06, 0.10)                     #   «килограмм» said whole, it ends in the pause before «Смотрите…» (from 21.1)
 T["ex"] = 3.42                                           # (fixed: the picture was cut to it)
 e = piece(F96, 4.80, 9.72, T["ex"] + 0.05)              # «Появились большие избытки на животе, груди, руках, ногах.»
 T["fdl"] = e + 0.3
@@ -84,7 +84,7 @@ def at(f, s):
 
 # the spoken lines (clean wording, as said); who = a small label above the line
 LINES = [
-    (F31, 18.78, 20.76, "хирург", "Пациентка сбросила 48 кг."),
+    (F31, 18.78, 21.08, "хирург", "Пациентка сбросила 48 килограмм."),
     (F96, 4.80, 6.64, "", "Появились большие избытки"), (F96, 6.64, 9.72, "", "на животе, груди, руках, ногах."),
     (F98, 4.26, 5.94, "", "Мы сегодня делаем"), (F98, 5.94, 8.10, "", "абдоминопластику флёр-де-лис."),
     (F98, 8.22, 10.74, "", "Это когда мы натягиваем живот"), (F98, 10.74, 12.36, "", "в горизонтальной плоскости"),
