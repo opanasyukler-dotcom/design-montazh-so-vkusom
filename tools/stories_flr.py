@@ -11,7 +11,7 @@ Instagram's safe area (y 270–1600).
 3 — «И на этом наша работа не закончится»: the lower body lift and fat to the buttocks, IMG_4498 in sync (back view);
 4 — the operating room: the whole IMG_4531 take in sync, with a 2.7 s cut to IMG_4532 (she shakes the flap) under the same voice;
 5 — the second stage (arms, legs, implants): IMG_4498 in sync, one clip;
-6 — the bridge to other weight-loss stories: the operating room through the open door (IMG_8056), silent video.
+6 — the bridge to other weight-loss stories: the operating room through the open door (IMG_8056, the operating field blurred), silent video.
 Headlines at the bottom (off the body), the surgeon's words as subtitles one at a time above them; coughs, «а», «э»,
 false starts cut out (found as voiced stretches without words: ASR with a filler prompt + the energy envelope).
 
@@ -92,8 +92,34 @@ def done(im): return im.resize((W, H), Image.LANCZOS)
 CHIN = np.clip(np.minimum((170 - np.arange(H))[:, None] / 50, (760 - np.arange(W))[None, :] / 60), 0, 1)[..., None].astype(np.float32)
 
 
+FIELD = {"c": None}
+
+
+def field(fr):
+    """IMG_8056: the operating field (the body on the table and the blood) blurred: an ellipse around the red gauze,
+    found in every frame (the camera moves a little) and smoothed"""
+    reg = fr[820:1120, 280:820].astype(np.int16)
+    m = (reg[..., 0] > 140) & (reg[..., 1] < 95) & (reg[..., 2] < 100)
+    if m.sum() > 60:
+        ys, xs = np.nonzero(m); c = np.array([xs.mean() + 280, ys.mean() + 820])
+        FIELD["c"] = c if FIELD["c"] is None else FIELD["c"] * 0.7 + c * 0.3
+    if FIELD["c"] is None: FIELD["c"] = np.array([510.0, 940.0])
+    cx, cy = FIELD["c"]; cy -= 15
+    x0, y0, x1, y1 = int(cx - 330), int(cy - 170), int(cx + 330), int(cy + 170)
+    x0, y0 = max(0, x0), max(0, y0)
+    yy, xx = np.mgrid[y0:y1, x0:x1].astype(np.float32)
+    d = np.sqrt(((xx - cx) / 240) ** 2 + ((yy - cy) / 95) ** 2)
+    k = np.clip((1.35 - d) / 0.35, 0, 1)[..., None]
+    part = fr[y0:y1, x0:x1]
+    b = np.asarray(Image.fromarray(part).filter(ImageFilter.GaussianBlur(36))).astype(np.float32)
+    g = b.mean(-1, keepdims=True); b = b * 0.45 + g * 0.55                  # the red washed out too
+    fr = fr.copy(); fr[y0:y1, x0:x1] = (b * k + part.astype(np.float32) * (1 - k)).astype(np.uint8)
+    return fr
+
+
 def anon(name, fr):
-    """IMG_4498: the patient's chin at the top-left edge blurred (the surgeon, on the right, stays)"""
+    """IMG_4498: the patient's chin at the top-left edge blurred (the surgeon, on the right, stays); IMG_8056: the operating field"""
+    if name == "8056": return field(fr)
     if name != "4498": return fr
     band = fr[:200].copy()
     b = np.asarray(Image.fromarray(band).filter(ImageFilter.GaussianBlur(28))).astype(np.float32)
