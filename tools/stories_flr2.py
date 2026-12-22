@@ -4,7 +4,7 @@ Original sound, few words on screen: her first reaction in the mirror and the ta
 The patient's head, nipples and bare pubic area are anonymised beforehand by anon_flr2.py (IMG_4558, IMG_4559); in the operating room
 (IMG_4531/4532) her face is under the drapes. Subtitles: the real words, one at a time (corrected faster-whisper word timings).
 1 — «Помните нашу пациентку…»: the whole operating-room take with the surgeon (IMG_4531 + 2.7 s of IMG_4532), in sync, with
-    subtitles; the recap text at the bottom (static), her ДО (IMG_4476) in a circle at the top left;
+    subtitles; the recap text at the bottom (static), her ДО (IMG_4476, neck to knees) in a box at the top left;
 2 — «Ой, мама, это я?!»: IMG_4558, her first look (3.5–6.3 s), then «Что такое, дыхание перехватило? — Да.» (23.7–27.2 s);
 3 — «Никогда у меня не было такой талии»: IMG_4558 27.2–38.9 s in one piece (no cuts): the waist, the breasts, the back;
 4 — the dressing (IMG_4559): the surgeon on the next stage, then her «У меня шкура не висит, уже кайф!… я и швов не боюсь… шкура ушла» —
@@ -22,17 +22,17 @@ from stories_flr import (W, H, FPS, X, BOT, BOLD, THIN, mont, wrap, lines_h, put
                          speech, words_in, render)  # noqa: E402
 
 
-def do_circle(R=190):
-    """her ДО (IMG_4476, front, from below the chin to the hips; the clinic's stickers on the nipples) in a circle at the top left"""
+def do_box(w=320, h=505):
+    """her ДО (IMG_4476, front, from the neck to the knees; the clinic's stickers on the nipples) in a framed box at the top left"""
     from PIL import ImageOps, ImageDraw
     from stories_flr import S, POWDER, pill
-    cx, cy = X + R + 10, 545
-    do = ImageOps.exif_transpose(Image.open(os.path.join(F.SRC, "IMG_4476.JPG"))).convert("RGB").crop((218, 360, 1318, 1460))
+    x0, y0 = X, 350
+    do = ImageOps.exif_transpose(Image.open(os.path.join(F.SRC, "IMG_4476.JPG"))).convert("RGB").crop((236, 330, 1300, 2010))
     im, dr = canvas()
-    m = Image.new("L", (2 * R * S, 2 * R * S), 0); ImageDraw.Draw(m).ellipse((0, 0, 2 * R * S - 1, 2 * R * S - 1), fill=255)
-    im.paste(do.resize((2 * R * S, 2 * R * S), Image.LANCZOS), ((cx - R) * S, (cy - R) * S), m)
-    dr.ellipse(((cx - R - 5) * S, (cy - R - 5) * S, (cx + R + 5) * S, (cy + R + 5) * S), outline=POWDER + (255,), width=6 * S)
-    pill(dr, cx, cy - R - 5 - 58 - 14, "ДО", "c")
+    m = Image.new("L", (w * S, h * S), 0); ImageDraw.Draw(m).rounded_rectangle((0, 0, w * S - 1, h * S - 1), 18 * S, fill=255)
+    im.paste(do.resize((w * S, h * S), Image.LANCZOS), (x0 * S, y0 * S), m)
+    dr.rounded_rectangle(((x0 - 4) * S, (y0 - 4) * S, (x0 + w + 4) * S, (y0 + h + 4) * S), 22 * S, outline=POWDER + (255,), width=5 * S)
+    pill(dr, x0, y0 - 58 - 14, "ДО")
     return done(im).convert("RGBA")
 
 
@@ -51,7 +51,7 @@ def st1():
     ov, sy = bottom("ПОМНИТЕ НАШУ ПАЦИЕНТКУ,\nКОТОРАЯ ПОХУДЕЛА\nНА 48 КГ?", size=54,
                     foot="Вчера мы показывали её ДО\nи рассказывали о предстоящей операции.\n"
                          "А сегодня уже готовы поделиться\nпервым результатом!")
-    ov = Image.alpha_composite(ov.convert("RGBA"), do_circle())
+    ov = Image.alpha_composite(ov.convert("RGBA"), do_box())
     render(1, gen(), speech(1, segs), ov, words_in(segs), sy)
 
 
