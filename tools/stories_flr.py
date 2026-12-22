@@ -1,4 +1,4 @@
-"""5 live stories 9:16 «Минус 48 кг: абдоминопластика fleur-de-lis» (Drive folder 1wdIM49CzNAEmiNA2HznZQ0Es2ih__czd), almost all on
+"""5 live stories + a closing slide 9:16 «Минус 48 кг: абдоминопластика fleur-de-lis» (Drive folder 1wdIM49CzNAEmiNA2HznZQ0Es2ih__czd), almost all on
 the surgeon's own speech: the examination (IMG_4496 / IMG_4498), the operating room (IMG_4531 / IMG_4532), the turntable (IMG_4494).
 
 The patient's chin at the top edge of IMG_4498 is blurred in every frame (the surgeon is not); IMG_4494 is cropped below the neck;
@@ -10,7 +10,8 @@ Instagram's safe area (y 270–1600).
 2 — why one incision is not enough: IMG_4498 in sync (her gestures: horizontal and vertical pull), caption about fleur-de-lis;
 3 — «И на этом наша работа не закончится»: the lower body lift and fat to the buttocks, IMG_4498 in sync (back view);
 4 — the operating room: the whole IMG_4531 take in sync, with a 2.7 s cut to IMG_4532 (she shakes the flap) under the same voice;
-5 — the second stage (arms, legs, implants): IMG_4498 in sync, one clip.
+5 — the second stage (arms, legs, implants): IMG_4498 in sync, one clip;
+6 — the bridge to other weight-loss stories: the surgeon in the operating room (IMG_9779), a photo.
 Headlines at the bottom (off the body), the surgeon's words as subtitles one at a time above them; coughs, «а», «э»,
 false starts cut out (found as voiced stretches without words: ASR with a filler prompt + the energy envelope).
 
@@ -323,5 +324,26 @@ def st5():
     render(5, sync(segs), speech(5, segs), ov, words_in(segs), sy)
 
 
-for n, f in [(1, st1), (2, st2), (3, st3), (4, st4), (5, st5)]:
+def st6():
+    """the bridge to the next stories: the surgeon in the operating room (IMG_9779, as on the scars cover), the text at the bottom
+    over the gown, the face clear; a photo (06.jpg)"""
+    from PIL import ImageOps
+    ph = ImageOps.exif_transpose(Image.open(os.path.join(SRC, "IMG_9779.jpg"))).convert("RGB")
+    w, h = ph.size; cw = int(h * 9 / 16); x0 = min(w - cw, max(0, int(w * 0.6 - cw / 2)))
+    cover = ph.crop((x0, 0, x0 + cw, h)).resize((W, H), Image.LANCZOS)
+    im, dr = canvas(); fh, fp = mont(54, BOLD), mont(TXT, THIN)
+    hr = wrap("ЭТО НЕ ЕДИНСТВЕННАЯ\nТАКАЯ ИСТОРИЯ", fh, W - 2 * X)
+    pr = wrap("Дальше покажу вам другие работы,\nгде мои пациентки тоже прошли\nбольшой путь снижения веса", fp, W - 2 * X)
+    lr = wrap("Листайте дальше", fp, W - 2 * X)
+    top = BOT - lines_h(hr, 54, 1.12) - 24 - lines_h(pr, TXT, 1.32) - 22 - lines_h(lr, TXT, 1.32)
+    shade(im, (-100, top - 130, W + 100, BOT + 140), 0.7)
+    y = put(dr, hr, fh, 54, 1.12, X, top) + 24
+    y = put(dr, pr, fp, TXT, 1.32, X, y) + 22
+    put(dr, lr, fp, TXT, 1.32, X, y, col=POWDER)
+    ov = done(im)
+    Image.alpha_composite(cover.convert("RGBA"), ov).convert("RGB").save(os.path.join(OUT, "06.jpg"), quality=94)
+    print("done 6 photo")
+
+
+for n, f in [(1, st1), (2, st2), (3, st3), (4, st4), (5, st5), (6, st6)]:
     if not ONLY or n in ONLY: f()
