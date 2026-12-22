@@ -104,14 +104,14 @@ def field(fr):
         ys, xs = np.nonzero(m); c = np.array([xs.mean() + 280, ys.mean() + 820])
         FIELD["c"] = c if FIELD["c"] is None else FIELD["c"] * 0.7 + c * 0.3
     if FIELD["c"] is None: FIELD["c"] = np.array([510.0, 940.0])
-    cx, cy = FIELD["c"]; cy -= 15
-    x0, y0, x1, y1 = int(cx - 330), int(cy - 170), int(cx + 330), int(cy + 170)
+    cx, cy = FIELD["c"]; cx -= 30; cy -= 5                                  # the gauze and the bit of skin left of it
+    x0, y0, x1, y1 = int(cx - 220), int(cy - 120), int(cx + 220), int(cy + 120)
     x0, y0 = max(0, x0), max(0, y0)
     yy, xx = np.mgrid[y0:y1, x0:x1].astype(np.float32)
-    d = np.sqrt(((xx - cx) / 240) ** 2 + ((yy - cy) / 95) ** 2)
-    k = np.clip((1.35 - d) / 0.35, 0, 1)[..., None]
+    d = np.sqrt(((xx - cx) / 125) ** 2 + ((yy - cy) / 52) ** 2)
+    k = np.clip((1.3 - d) / 0.3, 0, 1)[..., None]
     part = fr[y0:y1, x0:x1]
-    b = np.asarray(Image.fromarray(part).filter(ImageFilter.GaussianBlur(36))).astype(np.float32)
+    b = np.asarray(Image.fromarray(part).filter(ImageFilter.GaussianBlur(24))).astype(np.float32)
     g = b.mean(-1, keepdims=True); b = b * 0.45 + g * 0.55                  # the red washed out too
     fr = fr.copy(); fr[y0:y1, x0:x1] = (b * k + part.astype(np.float32) * (1 - k)).astype(np.uint8)
     return fr
