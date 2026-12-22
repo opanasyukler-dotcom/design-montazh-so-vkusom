@@ -56,7 +56,8 @@ def piece(f, a, b, at, exact=False, max_end=None):
     PIECES.append((f, a2, b2, at - (a - a2))); return at - (a - a2) + (b2 - a2)
 T = {}
 T["hook"] = 0.0
-e = piece(F58, 1.85, 5.72, 0.6, max_end=6.05)           # «Ой, мама, это я?!» (her own voice, at the mirror)
+e = piece(F58, 4.62, 5.85, 0.15, exact=True, max_end=6.05)   # «Ой, мама, это я?!» (her own voice, at the mirror) — the reel opens on it
+FADE[len(PIECES) - 1] = (0.02, 0.12)                     #   (the «Класс!» before it, at 2.2 s, is left out)
 T["hook2"] = e + 0.45                                    # a breath, then the surgeon
 e = piece(F58, 22.72, 26.62, T["hook2"], max_end=27.4)   # «Что такое? Дыхание перехватило?»
 T["kg"] = e + 0.4
@@ -119,8 +120,12 @@ for f, o, keys, nodet in ((F58, "v4558.mp4", None, False), (F59, "v4559.mp4", "f
         os.makedirs(os.path.dirname(fb), exist_ok=True)
         subprocess.run(["python3", os.path.join(HERE, "face_blur_patient.py"), YUNET, os.path.join(SRC, f), fb] + ([os.path.join(HERE, keys)] if keys else []),
                        check=True, env={**os.environ, "NODETECT": "1" if nodet else "0"})
+    cz = os.path.join(PUB, "_cz", f)                              # then the clinic stickers on the nipples and the groin blurred (tools/censor_keys_*.json)
+    if not os.path.exists(cz):
+        os.makedirs(os.path.dirname(cz), exist_ok=True)
+        run("python3", os.path.join(HERE, "censor_keys.py"), fb, cz, os.path.join(HERE, "censor_keys_" + f.split("_")[1].split(".")[0] + ".json"), os.path.join(PACK, "sticker.png"))
     if not os.path.exists(os.path.join(PUB, o)):
-        run("ffmpeg", "-v", "error", "-y", "-i", fb, "-an", "-vf", "scale=1080:1920:flags=lanczos,fps=30", "-c:v", "libx264", "-crf", "17", "-preset", "medium", "-pix_fmt", "yuv420p", os.path.join(PUB, o))
+        run("ffmpeg", "-v", "error", "-y", "-i", cz, "-an", "-vf", "scale=1080:1920:flags=lanczos,fps=30", "-c:v", "libx264", "-crf", "17", "-preset", "medium", "-pix_fmt", "yuv420p", os.path.join(PUB, o))
     VID[o] = (f, 0.0, None)
 if not os.path.exists(os.path.join(PUB, "cover_mirror.jpg")):   # the cover: her at the mirror, the surgeon beside her (her face blurred)
     run("ffmpeg", "-v", "error", "-y", "-ss", "50.5", "-i", os.path.join(PUB, "v4558.mp4"), "-frames:v", "1", "-q:v", "2", os.path.join(PUB, "cover_mirror.jpg"))
