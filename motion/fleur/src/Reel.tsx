@@ -25,11 +25,12 @@ const useBody = () => {
 /* ------------------------------------------------------------------ scenes and transitions */
 const ORDER = Object.entries(S).sort((a, b) => a[1] - b[1]);
 const end = (name: string) => { const i = ORDER.findIndex(([n]) => n === name); return i + 1 < ORDER.length ? ORDER[i + 1][1] : DUR; };
-type Tr = 'cut' | 'zoom' | 'iris' | 'card' | 'slide' | 'wipe' | 'up';
+type Tr = 'cut' | 'zoom' | 'iris' | 'card' | 'slide' | 'wipe' | 'up' | 'fade';
 const Layer: React.FC<{t: number; a: number; b: number; tr?: Tr; children: React.ReactNode}> = ({t, a, b, tr = 'cut', children}) => {
   if (t < a || t >= b + 0.5) return null;
   const d = tr === 'card' ? 0.55 : 0.42, p = io(t, a, d), q = eo(t, a, d);
   let style: React.CSSProperties = {};
+  if (tr === 'fade') style = {opacity: io(t, a, 0.6)};
   if (tr === 'zoom') style = {transform: `scale(${lerp(1.35, 1, q)})`, opacity: clamp(p * 2.2)};
   if (tr === 'iris') style = {clipPath: `circle(${lerp(0, 78, p)}% at 50% 48%)`};
   if (tr === 'card') style = {transform: `scale(${lerp(0.72, 1, spr(t, a, 14, 0.8, 150))}) rotate(${lerp(-4, 0, q)}deg)`, borderRadius: lerp(60, 0, q), overflow: 'hidden', opacity: clamp(p * 3)};
@@ -167,7 +168,7 @@ export const Reel: React.FC = () => {
   const L = (name: string, tr: Tr, node: React.ReactNode) => <Layer key={name} t={t} a={S[name]} b={end(name)} tr={tr}>{node}</Layer>;
   const vis = (name: string) => t >= S[name] - 0.05 && t < end(name) + 0.55;
   const A98 = (s: number) => at('IMG_4498', s), A31 = (s: number) => at('IMG_4531', s);
-  const cut1 = 1.15, ex2 = S.ex + 1.75, ex3 = S.ex + 3.5;
+  const ex2 = S.ex + 1.75, ex3 = S.ex + 3.5;
   const keys = {a: S.d3, draw: S.d3 + 0.55, hor: A98(10.9), ver: A98(12.6), res: A98(13.9), b: S.lift};
   return (
     <AbsoluteFill style={{background: NAVY}}>
@@ -176,14 +177,15 @@ export const Reel: React.FC = () => {
 
       {/* the hook: the skin on the exam, close, two quick angles */}
       {L('hook', 'cut', <>
-        {t < cut1 && <AbsoluteFill style={{transform: `scale(${lerp(1.18, 1.08, io(t, 0, cut1))})`, transformOrigin: '50% 45%'}}><Clip file="v4498.mp4" a={0} from={0.9} /></AbsoluteFill>}
-        {t >= cut1 && <AbsoluteFill style={{transform: `scale(${lerp(1.22, 1.1, io(t, cut1, 1.4))})`, transformOrigin: '50% 50%'}}><Clip file="v4498.mp4" a={cut1} from={12.1} /></AbsoluteFill>}
+        {/* one calm shot: the surgeon's hands on the skin, a slow push-in (no quick cuts before the first words) */}
+        <AbsoluteFill style={{transform: `scale(${lerp(1.04, 1.16, io(t, 0, S.ex + 0.6))})`, transformOrigin: '50% 45%', opacity: eo(t, 0, 0.5)}}><Clip file="v4498.mp4" a={0} from={0.9} /></AbsoluteFill>
       </>)}
       {/* before: the figure turning, three angles */}
-      {L('ex', 'zoom', <>
-        {t < ex2 && <Clip file="v_before.mp4" a={S.ex} from={0.2} />}
-        {t >= ex2 && t < ex3 && <Clip file="v_before.mp4" a={ex2} from={20.2} />}
-        {t >= ex3 && <Clip file="v_before.mp4" a={ex3} from={25.4} />}
+      {L('ex', 'fade', <>
+        {/* three angles, each dissolving into the next */}
+        {t < ex2 + 0.5 && <Clip file="v_before.mp4" a={S.ex} from={0.2} />}
+        {t >= ex2 && t < ex3 + 0.5 && <AbsoluteFill style={{opacity: io(t, ex2, 0.5)}}><Clip file="v_before.mp4" a={ex2} from={20.2} /></AbsoluteFill>}
+        {t >= ex3 && <AbsoluteFill style={{opacity: io(t, ex3, 0.5)}}><Clip file="v_before.mp4" a={ex3} from={25.4} /></AbsoluteFill>}
       </>)}
       {L('fdl', 'wipe', <Sync file="v4498.mp4" src="IMG_4498" a={S.fdl} />)}
       {vis('d3') && L('d3', 'iris', <FleurDeLis3D t={t} k={keys} d={body} />)}
@@ -192,10 +194,10 @@ export const Reel: React.FC = () => {
       {L('why', 'cut', <Sync file="v4531.mp4" src="IMG_4531" a={S.why} />)}
       {L('st2', 'up', <Sync file="v4498.mp4" src="IMG_4498" a={S.st2} />)}
       {L('fin', 'iris', <Sync file="v4531.mp4" src="IMG_4531" a={S.fin} />)}
-      <Flash t={t} at={[cut1, S.ex, ex2, ex3, S.lift, S.st2]} />
+      <Flash t={t} at={[S.lift, S.st2]} />
 
       {/* ---------------- the words */}
-      <Kg t={t} a={0.12} b={S.ex + 0.2} />
+      <Kg t={t} a={0.4} b={S.ex + 0.2} />
       <Stack t={t} a={0.3} b={S.ex + 1.3} y={1390} anchor="bottom" lines={[
         {text: 'ПОХУДЕЛА НА *48 КГ.*', size: 104}, {text: 'почему живот всё равно', size: 44, thin: true, italic: true, dy: 2},
         {text: '*НЕ СТАЛ ПЛОСКИМ?*', size: 112}]} />

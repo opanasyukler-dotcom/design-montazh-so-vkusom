@@ -54,8 +54,9 @@ def piece(f, a, b, at, exact=False, max_end=None):
     PIECES.append((f, a2, b2, at - (a - a2))); return at - (a - a2) + (b2 - a2)
 T = {}
 T["hook"] = 0.0
-e = piece(F31, 18.78, 20.76, 0.15, exact=True, max_end=20.9)         # «Пациентка сбросила 48 кг.»
-T["ex"] = e + 0.2
+e = piece(F31, 18.78, 20.76, 0.8, exact=True, max_end=20.9)          # «Пациентка сбросила 48 кг.» — after a calm start: the picture and the headline first
+FADE[len(PIECES) - 1] = (0.06, 0.16)
+T["ex"] = e + 0.5
 e = piece(F96, 4.80, 9.72, T["ex"] + 0.05)              # «Появились большие избытки на животе, груди, руках, ногах.»
 T["fdl"] = e + 0.3
 e = piece(F98, 4.26, 8.10, T["fdl"] + 0.1)              # «Мы сегодня делаем абдоминопластику флёр-де-лис.»
@@ -70,7 +71,8 @@ T["why"] = e + 0.2
 e = piece(F31, 39.20, 41.03, T["why"], max_end=41.03)   # «Импланты мы пока не ставим.» (her slip after it — «будем ставить следующий имплант…» — is left out)
 FADE[len(PIECES) - 1] = (0.03, 0.03)                     # «ставим» runs straight into «будем»: cut between them, a 30 ms fade
 T["st2"] = e + 0.8                                       # a moment to read the question
-e = piece(F98, 57.30, 62.74, T["st2"] + 0.1)            # «И на втором этапе мы уже будем делать руки, ноги и увеличение груди имплантами.»
+e = piece(F98, 57.27, 62.74, T["st2"] + 0.1, exact=True)   # «И на втором этапе мы уже будем делать руки, ноги и увеличение груди имплантами.»
+FADE[len(PIECES) - 1] = (0.02, 0.16)                     # starts on «И»: the tail of «…подтяжку груди» before it is left out
 T["fin"] = e + 0.3
 e = piece(F31, 43.88, 46.18, T["fin"] + 0.1, exact=True)   # «Результатами обязательно поделимся.»
 DUR = round(e + 0.6, 2)                                  # the reel ends as her last word ends
@@ -91,7 +93,7 @@ LINES = [
     (F98, 18.36, 20.94, "", "И также делаем нижний бодилифт."),
     (F31, 35.94, 38.22, "", "Также делаем подтяжку груди."),
     (F31, 39.20, 41.03, "", "Импланты мы пока не ставим."),
-    (F98, 57.30, 59.12, "", "И на втором этапе"), (F98, 59.12, 61.00, "", "мы будем делать руки, ноги"), (F98, 61.00, 62.74, "", "и увеличение груди имплантами."),
+    (F98, 57.27, 59.12, "", "И на втором этапе"), (F98, 59.12, 61.00, "", "мы будем делать руки, ноги"), (F98, 61.00, 62.74, "", "и увеличение груди имплантами."),
     (F31, 43.88, 46.18, "", "Результатами обязательно поделимся."),
 ]
 lines = [{"t": at(f, a), "e": at(f, b), "who": w, "text": x} for f, a, b, w, x in LINES]
@@ -142,9 +144,9 @@ def typing(t0, t1, step=0.075, g=0.18):
     for j, t in enumerate(np.arange(t0, t1, step)): put(KEYS[j % len(KEYS)], t, g)
 SFXT = []
 def S_(k, t, g): SFXT.append((k, round(t, 3), g)); put(U[k], t, g)
-# the hook: quick cuts on the skin, the number
-S_("title_hit", 0.12, 0.30); S_("snap", 1.15, 0.3)
-for j in range(3): S_("click", T["ex"] + j * 1.6, 0.3)               # the angle changes on the before clip
+# the hook: one calm push-in on the skin, the number
+S_("title_hit", 0.3, 0.26)
+for j in (1, 2): S_("click", T["ex"] + j * 1.75, 0.22)               # the soft angle changes on the before clip
 S_("card", T["fdl"], 0.35); typing(T["fdl"] + 2.0, T["fdl"] + 2.8)
 # the 3D scheme: the marking draws, the two closures
 S_("bloom", T["d3"], 0.3)
