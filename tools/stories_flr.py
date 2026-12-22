@@ -11,7 +11,7 @@ Instagram's safe area (y 270–1600).
 3 — «И на этом наша работа не закончится»: the lower body lift and fat to the buttocks, IMG_4498 in sync (back view);
 4 — the operating room: the whole IMG_4531 take in sync, with a 2.7 s cut to IMG_4532 (she shakes the flap) under the same voice;
 5 — the second stage (arms, legs, implants): IMG_4498 in sync, one clip;
-6 — the bridge to other weight-loss stories: the surgeon in the operating room (the photo of story_questions.jpg), a photo.
+6 — the bridge to other weight-loss stories: the operating room through the open door (IMG_8056), silent video.
 Headlines at the bottom (off the body), the surgeon's words as subtitles one at a time above them; coughs, «а», «э»,
 false starts cut out (found as voiced stretches without words: ASR with a filler prompt + the energy envelope).
 
@@ -26,7 +26,7 @@ SRC, OUT = sys.argv[1:3]
 ONLY = {int(a) for a in sys.argv[3:]}
 TMP = os.path.join(OUT, ".tmp"); os.makedirs(TMP, exist_ok=True)
 HERE = os.path.dirname(os.path.abspath(__file__))
-P = lambda n: os.path.join(SRC, f"IMG_{n}.MP4")
+P = lambda n: os.path.join(SRC, f"IMG_{n}.MP4") if os.path.exists(os.path.join(SRC, f"IMG_{n}.MP4")) else os.path.join(SRC, f"IMG_{n}.mp4")
 sys.path.insert(0, HERE)
 _argv = sys.argv; sys.argv = [_argv[0], os.path.join(HERE, "..", "assets", "brand_sticker.png"), TMP]
 from surgeon_style import mont, POWDER, WHITE, NAVY, S  # noqa: E402
@@ -324,22 +324,27 @@ def st5():
     render(5, sync(segs), speech(5, segs), ov, words_in(segs), sy)
 
 
+def silence(n, total):
+    out = os.path.join(TMP, f"a{n}.m4a")
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", "-t", f"{total}",
+                    "-c:a", "aac", "-b:a", "128k", out], check=True)
+    return out
+
+
 def st6():
-    """the bridge to other weight-loss stories: the surgeon in the operating room (the photo of the earlier story
-    story_questions.jpg — its own text under a dark fill, the original photo is not kept), our text above her head; a photo (06.jpg)"""
-    cover = Image.open(os.path.join(SRC, "story_questions.jpg")).convert("RGB").resize((W, H))
-    ys = np.arange(H, dtype=np.float32)
-    k = np.clip(1 - (ys - 680) / 110, 0, 1)[:, None, None]                  # dark over the old text, fading out above her cap
-    c = np.asarray(cover).astype(np.float32); c = c * (1 - k) + np.array([22, 32, 42], np.float32) * k
-    cover = Image.fromarray(c.clip(0, 255).astype(np.uint8))
+    """the bridge to other weight-loss stories: the operating room through the open door (IMG_8056, sent in chat), silent;
+    the text at the bottom over the floor, a light shade only"""
+    d = 10.0
     im, dr = canvas(); fh, fp = mont(54, BOLD), mont(TXT, THIN)
-    y = put(dr, wrap("ЭТО НЕ ЕДИНСТВЕННАЯ\nТАКАЯ ИСТОРИЯ", fh, W - 2 * X), fh, 54, 1.12, X, TOP) + 24
-    y = put(dr, wrap("Дальше покажу вам другие работы,\nгде мои пациентки тоже прошли\nбольшой путь снижения веса", fp, W - 2 * X),
-            fp, TXT, 1.32, X, y) + 22
-    y = put(dr, wrap("Листайте дальше", fp, W - 2 * X), fp, TXT, 1.32, X, y, col=POWDER)
-    print("text ends at", int(y))
-    Image.alpha_composite(cover.convert("RGBA"), done(im)).convert("RGB").save(os.path.join(OUT, "06.jpg"), quality=94)
-    print("done 6 photo")
+    hr = wrap("ЭТО НЕ ЕДИНСТВЕННАЯ\nТАКАЯ ИСТОРИЯ", fh, W - 2 * X)
+    pr = wrap("Дальше покажу вам другие работы,\nгде мои пациентки тоже прошли\nбольшой путь снижения веса", fp, W - 2 * X)
+    lr = wrap("Листайте дальше", fp, W - 2 * X)
+    top = BOT - lines_h(hr, 54, 1.12) - 24 - lines_h(pr, TXT, 1.32) - 22 - lines_h(lr, TXT, 1.32)
+    shade(im, (-100, top - 60, W + 100, BOT + 160), 0.5, 90)
+    y = put(dr, hr, fh, 54, 1.12, X, top) + 24
+    y = put(dr, pr, fp, TXT, 1.32, X, y) + 22
+    put(dr, lr, fp, TXT, 1.32, X, y, col=POWDER)
+    render(6, frames("8056", 0.0, d), silence(6, d), done(im))
 
 
 for n, f in [(1, st1), (2, st2), (3, st3), (4, st4), (5, st5), (6, st6)]:
