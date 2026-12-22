@@ -11,7 +11,7 @@ Instagram's safe area (y 270–1600).
 3 — «И на этом наша работа не закончится»: the lower body lift and fat to the buttocks, IMG_4498 in sync (back view);
 4 — the operating room: the whole IMG_4531 take in sync, with a 2.7 s cut to IMG_4532 (she shakes the flap) under the same voice;
 5 — the second stage (arms, legs, implants): IMG_4498 in sync, one clip;
-6 — the bridge to other weight-loss stories: the surgeon in the operating room (IMG_9779), a photo.
+6 — the bridge to other weight-loss stories: the surgeon in the operating room (the photo of story_questions.jpg), a photo.
 Headlines at the bottom (off the body), the surgeon's words as subtitles one at a time above them; coughs, «а», «э»,
 false starts cut out (found as voiced stretches without words: ASR with a filler prompt + the energy envelope).
 
@@ -325,23 +325,20 @@ def st5():
 
 
 def st6():
-    """the bridge to the next stories: the surgeon in the operating room (IMG_9779, as on the scars cover), the text at the bottom
-    over the gown, the face clear; a photo (06.jpg)"""
-    from PIL import ImageOps
-    ph = ImageOps.exif_transpose(Image.open(os.path.join(SRC, "IMG_9779.jpg"))).convert("RGB")
-    w, h = ph.size; cw = int(h * 9 / 16); x0 = min(w - cw, max(0, int(w * 0.6 - cw / 2)))
-    cover = ph.crop((x0, 0, x0 + cw, h)).resize((W, H), Image.LANCZOS)
+    """the bridge to other weight-loss stories: the surgeon in the operating room (the photo of the earlier story
+    story_questions.jpg — its own text under a dark fill, the original photo is not kept), our text above her head; a photo (06.jpg)"""
+    cover = Image.open(os.path.join(SRC, "story_questions.jpg")).convert("RGB").resize((W, H))
+    ys = np.arange(H, dtype=np.float32)
+    k = np.clip(1 - (ys - 680) / 110, 0, 1)[:, None, None]                  # dark over the old text, fading out above her cap
+    c = np.asarray(cover).astype(np.float32); c = c * (1 - k) + np.array([22, 32, 42], np.float32) * k
+    cover = Image.fromarray(c.clip(0, 255).astype(np.uint8))
     im, dr = canvas(); fh, fp = mont(54, BOLD), mont(TXT, THIN)
-    hr = wrap("ЭТО НЕ ЕДИНСТВЕННАЯ\nТАКАЯ ИСТОРИЯ", fh, W - 2 * X)
-    pr = wrap("Дальше покажу вам другие работы,\nгде мои пациентки тоже прошли\nбольшой путь снижения веса", fp, W - 2 * X)
-    lr = wrap("Листайте дальше", fp, W - 2 * X)
-    top = BOT - lines_h(hr, 54, 1.12) - 24 - lines_h(pr, TXT, 1.32) - 22 - lines_h(lr, TXT, 1.32)
-    shade(im, (-100, top - 130, W + 100, BOT + 140), 0.7)
-    y = put(dr, hr, fh, 54, 1.12, X, top) + 24
-    y = put(dr, pr, fp, TXT, 1.32, X, y) + 22
-    put(dr, lr, fp, TXT, 1.32, X, y, col=POWDER)
-    ov = done(im)
-    Image.alpha_composite(cover.convert("RGBA"), ov).convert("RGB").save(os.path.join(OUT, "06.jpg"), quality=94)
+    y = put(dr, wrap("ЭТО НЕ ЕДИНСТВЕННАЯ\nТАКАЯ ИСТОРИЯ", fh, W - 2 * X), fh, 54, 1.12, X, TOP) + 24
+    y = put(dr, wrap("Дальше покажу вам другие работы,\nгде мои пациентки тоже прошли\nбольшой путь снижения веса", fp, W - 2 * X),
+            fp, TXT, 1.32, X, y) + 22
+    y = put(dr, wrap("Листайте дальше", fp, W - 2 * X), fp, TXT, 1.32, X, y, col=POWDER)
+    print("text ends at", int(y))
+    Image.alpha_composite(cover.convert("RGBA"), done(im)).convert("RGB").save(os.path.join(OUT, "06.jpg"), quality=94)
     print("done 6 photo")
 
 
