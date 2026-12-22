@@ -6,13 +6,13 @@ Story (the producer's second brief): her first reaction at the mirror after the 
 дыхание перехватило?») as the hook; back to before (the weight lost, the skin left); the method (fleur-de-lis, two directions of
 tightening — a 3D scheme while the surgeon explains it); the operating room (the breast lift, no implants yet); the dressing
 («шкура не висит, уже кайф»); the mirror again (the waist, the back); the promise to show how the result changes while she recovers.
-Every phrase is whole; the patient's face is blurred everywhere (tools/face_blur_patient.py), the surgeon's is not.
+Every phrase is whole; the patient's face and groin are blurred and her nipples carry the clinic sticker (tools/censor_keys.py), the surgeon's face is not blurred.
 
 Writes into <pub>:
   v4498.mp4   the exam (IMG_4498: her body, the surgeon's hands; her face is out of frame), 1080x1920 30 fps, no audio
   v4531.mp4   the operating room (IMG_4531), no audio
-  v4558.mp4   the first look in the mirror (IMG_4558), her face and its reflection blurred
-  v4559.mp4   the dressing, lying (IMG_4559), her face blurred along hand-placed keys (tools/face_keys_4559.json)
+  v4558.mp4   the first look in the mirror (IMG_4558), her face, groin and nipples covered
+  v4559.mp4   the dressing, lying (IMG_4559), her face blurred, nipples covered
   v_before.mp4  IMG_4494 (before, turning), her head blurred (tools/body_clip.py); cover_bg.jpg its front frame
   timeline.json, audio.wav  the voices and quiet sounds from the client's pack (no music, no whooshes)
 
@@ -113,17 +113,15 @@ def seg(src, a, b, out):
         "-c:v", "libx264", "-crf", "17", "-preset", "medium", "-pix_fmt", "yuv420p", o)
 VID = {"v4498.mp4": (F98, 0.0, 63.7), "v4531.mp4": (F31, 0.0, 48.8)}
 for o, (f, a, b) in VID.items(): seg(f, a, b, o)
-# the new clips: her face blurred first (at the source size), then brought to the reel's frame
-for f, o, keys, nodet in ((F58, "v4558.mp4", None, False), (F59, "v4559.mp4", "face_keys_4559.json", True)):
-    fb = os.path.join(PUB, "_fb", f)
-    if not os.path.exists(fb):
-        os.makedirs(os.path.dirname(fb), exist_ok=True)
-        subprocess.run(["python3", os.path.join(HERE, "face_blur_patient.py"), YUNET, os.path.join(SRC, f), fb] + ([os.path.join(HERE, keys)] if keys else []),
-                       check=True, env={**os.environ, "NODETECT": "1" if nodet else "0"})
-    cz = os.path.join(PUB, "_cz", f)                              # then the clinic stickers on the nipples and the groin blurred (tools/censor_keys_*.json)
+# the new clips: her face and groin blurred and the clinic stickers on the nipples, all along hand-placed keys refined
+# frame by frame (tools/censor_keys.py, tools/censor_keys_*.json -> censor_dense_*.json, keys every 0.1 s), then the reel's frame
+for f, o in ((F58, "v4558.mp4"), (F59, "v4559.mp4")):
+    n = f.split("_")[1].split(".")[0]
+    cz = os.path.join(PUB, "_cz", f)
     if not os.path.exists(cz):
         os.makedirs(os.path.dirname(cz), exist_ok=True)
-        run("python3", os.path.join(HERE, "censor_keys.py"), fb, cz, os.path.join(HERE, "censor_keys_" + f.split("_")[1].split(".")[0] + ".json"), os.path.join(PACK, "sticker.png"))
+        run("python3", os.path.join(HERE, "censor_keys.py"), os.path.join(SRC, f), cz, os.path.join(HERE, f"censor_keys_{n}.json"),
+            os.path.join(PACK, "sticker.png"), os.path.join(HERE, f"censor_dense_{n}.json"))
     if not os.path.exists(os.path.join(PUB, o)):
         run("ffmpeg", "-v", "error", "-y", "-i", cz, "-an", "-vf", "scale=1080:1920:flags=lanczos,fps=30", "-c:v", "libx264", "-crf", "17", "-preset", "medium", "-pix_fmt", "yuv420p", os.path.join(PUB, o))
     VID[o] = (f, 0.0, None)
