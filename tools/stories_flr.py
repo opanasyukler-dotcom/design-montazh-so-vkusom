@@ -261,8 +261,9 @@ def word_png(w, cy, size=58):
     return np.asarray(im.resize((W, H), Image.LANCZOS)).astype(np.float32) / 255
 
 
-def render(n, gen, aud, overlay, subs=(), sub_y=1100, name=None):
-    o = np.asarray(overlay).astype(np.float32) / 255; al = o[..., 3:]; rgb = o[..., :3] * 255 * al
+def render(n, gen, aud, overlay, subs=(), sub_y=1100, name=None, fade=None):
+    """fade=(t0, t1): the overlay fades out between t0 and t1 s (the subtitles stay)"""
+    o = np.asarray(overlay).astype(np.float32) / 255; al0 = o[..., 3:]; rgb0 = o[..., :3] * 255 * al0
     cache = {}
     out = os.path.join(OUT, name or f"{n:02d}.mp4")
     p = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
@@ -270,7 +271,8 @@ def render(n, gen, aud, overlay, subs=(), sub_y=1100, name=None):
                           "-c:a", "copy", "-shortest", "-movflags", "+faststart", out], stdin=subprocess.PIPE)
     fi = snaps = 0
     for fr in gen:
-        t = fi / FPS; f = fr.astype(np.float32) * (1 - al) + rgb
+        t = fi / FPS; k = 1.0 if not fade else float(np.clip((fade[1] - t) / (fade[1] - fade[0]), 0, 1))
+        f = fr.astype(np.float32) * (1 - al0 * k) + rgb0 * k if k > 0 else fr.astype(np.float32)
         for a, b, w in subs:
             if a <= t < b:
                 if w not in cache: cache[w] = word_png(w, sub_y)
