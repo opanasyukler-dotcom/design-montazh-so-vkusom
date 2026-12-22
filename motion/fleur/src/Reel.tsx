@@ -218,7 +218,7 @@ export const Reel: React.FC = () => {
           {text: 'ПОДТЯЖКА ГРУДИ', a: A31(36.3), tick: A31(37.6)}]} />
       <Stack t={t} a={S.why + 0.1} b={S.st2} y={560} w={600} lines={[
         {text: 'почему', size: 46, thin: true, italic: true}, {text: 'ВСЁ НЕ ДЕЛАЕМ', size: 104}, {text: '*ЗА ОДИН РАЗ?*', size: 112}]} />
-      <Note t={t} a={A31(40.6)} b={S.st2} text="Объём операции делим на этапы с учётом состояния пациентки" y={900} w={560} size={30} />
+      <Note t={t} a={S.why + 0.6} b={S.st2} text="Объём операции делим на этапы с учётом состояния пациентки" y={900} w={560} size={30} />
       <StageList t={t} a={S.st2 + 0.15} b={S.fin} y={1390} anchor="bottom" head="ВТОРОЙ ЭТАП" size={58}
         items={[{text: 'РУКИ', a: A98(59.84)}, {text: 'НОГИ', a: A98(60.46)}, {text: 'УВЕЛИЧЕНИЕ ГРУДИ ИМПЛАНТАМИ', a: A98(61.14)}]} />
       {/* the end: the promise, over the surgeon's gown (her face and the patient's body clear) */}
