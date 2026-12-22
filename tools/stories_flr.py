@@ -11,6 +11,7 @@ Instagram's safe area (y 270–1600).
 3 — «И на этом наша работа не закончится»: the lower body lift and fat to the buttocks, IMG_4498 in sync (back view);
 4 — the operating room: the whole IMG_4531 take in sync, with a 2.7 s cut to IMG_4532 (she shakes the flap) under the same voice;
 5 — the second stage (arms, legs, implants): IMG_4498 in sync, one clip;
+7 (04_subtitles_only.mp4) — story 4 without the headline, subtitles only;
 6 — the bridge to other weight-loss stories: the operating room through the open door (IMG_8056, the operating field blurred), silent video.
 Headlines at the bottom (off the body), the surgeon's words as subtitles one at a time above them; coughs, «а», «э»,
 false starts cut out (found as voiced stretches without words: ASR with a filler prompt + the energy envelope).
@@ -260,10 +261,10 @@ def word_png(w, cy, size=58):
     return np.asarray(im.resize((W, H), Image.LANCZOS)).astype(np.float32) / 255
 
 
-def render(n, gen, aud, overlay, subs=(), sub_y=1100):
+def render(n, gen, aud, overlay, subs=(), sub_y=1100, name=None):
     o = np.asarray(overlay).astype(np.float32) / 255; al = o[..., 3:]; rgb = o[..., :3] * 255 * al
     cache = {}
-    out = os.path.join(OUT, f"{n:02d}.mp4")
+    out = os.path.join(OUT, name or f"{n:02d}.mp4")
     p = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
                           "-i", aud, "-map", "0:v", "-map", "1:a", "-c:v", "libx264", "-crf", "18", "-preset", "medium", "-pix_fmt", "yuv420p",
                           "-c:a", "copy", "-shortest", "-movflags", "+faststart", out], stdin=subprocess.PIPE)
@@ -277,7 +278,7 @@ def render(n, gen, aud, overlay, subs=(), sub_y=1100):
                 f = f * (1 - m) + im[..., :3] * 255 * m
         f = f.clip(0, 255).astype(np.uint8); p.stdin.write(f.tobytes())
         if fi % (FPS * 3) == FPS and snaps < 12:
-            snaps += 1; Image.fromarray(f).save(os.path.join(OUT, f"{n:02d}_frame{snaps}.jpg"), quality=86)
+            snaps += 1; Image.fromarray(f).save(os.path.join(OUT, (name or f"{n:02d}.mp4")[:-4] + f"_frame{snaps}.jpg"), quality=86)
         fi += 1
     p.stdin.close(); p.wait()
     print("done", n, round(fi / FPS, 2), flush=True)
@@ -327,7 +328,7 @@ def st3():
     render(3, sync(segs), speech(3, segs), ov, words_in(segs), sy)
 
 
-def st4():
+def st4(clean=False):
     """the whole operating-room clip (the second take, from «Сегодня у нас» to «Результатами обязательно поделимся»),
     without the false start «следующим…» before «следующим этапом»; a 2.7 s cut to IMG_4532 under the same voice"""
     segs = tighten("4531", 15.0, 46.4, drop=[(41.73, 42.76)])
@@ -339,6 +340,9 @@ def st4():
                 if t1 - t0 < 1 / FPS: continue
                 if src: yield from frames("4532", 2.0 + (t0 - cut0), t1 - t0)
                 else: yield from frames(name, t0, t1 - t0)
+    if clean:                                                              # the same cut, subtitles only (no headline)
+        render(4, gen(), speech(4, segs), Image.new("RGBA", (W, H), (0, 0, 0, 0)), words_in(segs), 1420, "04_subtitles_only.mp4")
+        return
     ov, sy = bottom("А ВОТ МЫ УЖЕ\nВ ОПЕРАЦИОННОЙ", "l", 56)
     render(4, gen(), speech(4, segs), ov, words_in(segs), sy)
 
@@ -361,17 +365,17 @@ def st6():
     """the bridge to other weight-loss stories: the operating room through the open door (IMG_8056, sent in chat), silent;
     the text at the bottom over the floor, a light shade only"""
     d = 10.0
-    im, dr = canvas(); fh, fp = mont(54, BOLD), mont(TXT, THIN)
-    hr = wrap("ЭТО НЕ ЕДИНСТВЕННАЯ\nТАКАЯ ИСТОРИЯ", fh, W - 2 * X)
-    pr = wrap("Дальше покажу вам другие работы,\nгде мои пациентки тоже прошли\nбольшой путь снижения веса", fp, W - 2 * X)
+    im, dr = canvas(); fh, fp = mont(50, BOLD), mont(TXT, THIN)
+    hr = wrap("ПОКА МЫ ЖДЁМ РЕЗУЛЬТАТ\nМОЕЙ ПАЦИЕНТКИ\nПОСЛЕ ОПЕРАЦИИ,", fh, W - 2 * X)
+    pr = wrap("хочу показать вам другие работы:\nпациенток, которые тоже прошли\nпуть снижения веса", fp, W - 2 * X)
     lr = wrap("Листайте дальше", fp, W - 2 * X)
-    top = BOT - lines_h(hr, 54, 1.12) - 24 - lines_h(pr, TXT, 1.32) - 22 - lines_h(lr, TXT, 1.32)
+    top = BOT - lines_h(hr, 50, 1.12) - 24 - lines_h(pr, TXT, 1.32) - 22 - lines_h(lr, TXT, 1.32)
     shade(im, (-100, top - 60, W + 100, BOT + 160), 0.5, 90)
-    y = put(dr, hr, fh, 54, 1.12, X, top) + 24
+    y = put(dr, hr, fh, 50, 1.12, X, top) + 24
     y = put(dr, pr, fp, TXT, 1.32, X, y) + 22
     put(dr, lr, fp, TXT, 1.32, X, y, col=POWDER)
     render(6, frames("8056", 0.0, d), silence(6, d), done(im))
 
 
-for n, f in [(1, st1), (2, st2), (3, st3), (4, st4), (5, st5), (6, st6)]:
+for n, f in [(1, st1), (2, st2), (3, st3), (4, st4), (5, st5), (6, st6), (7, lambda: st4(clean=True))]:
     if not ONLY or n in ONLY: f()
