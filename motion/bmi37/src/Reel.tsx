@@ -1,8 +1,16 @@
 import React, {useEffect, useState} from 'react';
-import {AbsoluteFill, Audio, Img, OffthreadVideo, Sequence, continueRender, delayRender, staticFile, useCurrentFrame} from 'remotion';
+import {AbsoluteFill, Audio, Img, OffthreadVideo, Sequence, continueRender, delayRender, getInputProps, staticFile, useCurrentFrame} from 'remotion';
 import {BEBAS, CHUNKS, DUR, FPS, K, MONT, NAVY, NAVY2, P, PINK, S, STRONG, WHITE, bare, clamp, eo, io, lerp, spr, win} from './lib';
 import {Check, Cursor, Glass, MaskLine, Pill, Tag, Toggle, Words} from './ui';
 import {Breast3D, Split3D, Tile3D} from './scenes3d';
+
+/* ------------------------------------------------------------------ variants (input props): {"mirror": true} flips the footage left to right
+ * (the photos, the tablet recording, the surgeon, the schemes drawn on her) — the words, captions and logo stay readable;
+ * {"noTitle": true} leaves out the hook headline «ИМТ: 37 / Буду ли я оперировать пациентку?» */
+const IP = getInputProps() as {mirror?: boolean; noTitle?: boolean};
+const MIR = !!IP.mirror, NO_TITLE = !!IP.noTitle;
+const mx = (x: number) => (MIR ? 1080 - x : x);
+const Mir: React.FC<{children: React.ReactNode}> = ({children}) => (MIR ? <div style={{position: 'absolute', inset: 0, transform: 'scaleX(-1)'}}>{children}</div> : <>{children}</>);
 
 /* ------------------------------------------------------------------ fonts */
 const Fonts: React.FC = () => {
@@ -63,7 +71,7 @@ const Surgeon: React.FC<{t: number}> = ({t}) => {
   if (ir === 0 || b.w < 2 || b.h < 2 || b.op <= 0.01) return null;
   const push = 1 + 0.012 * Math.sin(t * 0.4);
   return (
-    <div style={{position: 'absolute', left: b.x, top: b.y, width: b.w, height: b.h, overflow: 'hidden', opacity: b.op, borderRadius: b.r,
+    <div style={{position: 'absolute', left: b.x, top: b.y, width: b.w, height: b.h, overflow: 'hidden', opacity: b.op, borderRadius: b.r, transform: MIR ? 'scaleX(-1)' : undefined,
       clipPath: ir !== null ? `circle(${ir}px at ${c[0] - b.x}px ${c[1] - b.y}px)` : undefined,
       boxShadow: b.r > 0 ? `0 0 0 6px ${PINK}, 0 24px 50px rgba(0,5,20,0.45)` : 'none'}}>
       <div style={{position: 'absolute', left: b.vx - b.x, top: b.vy - b.y, width: 1080 * b.s * push, height: 1920 * b.s * push}}>
@@ -220,8 +228,8 @@ export const Reel: React.FC = () => {
       <Backdrop t={t} />
 
       {/* --- hook: her photo on the whole screen, plain text: «ИМТ: 37 / Буду ли я оперировать пациентку?» */}
-      {t < S.surg1 + 0.4 && <AbsoluteFill style={{opacity: 1 - io(t, S.surg1 - 0.1, 0.45)}}><FullPhoto src="photo_clean.png" z={1.05 - 0.05 * eo(t, 0, 2.6)} /></AbsoluteFill>}
-      {t < S.surg1 + 0.1 && (
+      {t < S.surg1 + 0.4 && <AbsoluteFill style={{opacity: 1 - io(t, S.surg1 - 0.1, 0.45)}}><Mir><FullPhoto src="photo_clean.png" z={1.05 - 0.05 * eo(t, 0, 2.6)} /></Mir></AbsoluteFill>}
+      {!NO_TITLE && t < S.surg1 + 0.1 && (
         <div style={{position: 'absolute', left: 80, width: 920, top: 1000, opacity: 1 - io(t, S.surg1 - 0.35, 0.35)}}>
           <div style={{position: 'absolute', left: -200, right: -200, top: -150, bottom: -150, opacity: eo(t, 0.05, 0.5),
             background: 'radial-gradient(closest-side, rgba(0,12,40,0.72) 0%, rgba(0,12,40,0.5) 55%, rgba(0,12,40,0) 100%)'}} />
@@ -232,31 +240,32 @@ export const Reel: React.FC = () => {
       )}
 
       {/* --- photo panels */}
-      <Panel t={t} a={S.mark_abd} b={S.abd} y={0} h={1920}><Full><FullVid start={S.mark_abd - 0.35} src={100.6 - 0.35 * 3.9} rate={3.9} /></Full></Panel>
+      <Panel t={t} a={S.mark_abd} b={S.abd} y={0} h={1920}><Mir><Full><FullVid start={S.mark_abd - 0.35} src={100.6 - 0.35 * 3.9} rate={3.9} /></Full></Mir></Panel>
       {t >= S.abd - 0.35 && t < S.surg2 + 0.35 && (() => {
         const k = FK * lerp(1.05, 1.0, io(t, S.abd - 0.3, 2.2)); const m = (x: number, y: number) => [540 + (x - ABD_CX) * k, FCY + (y - 584) * k];
         return <Panel t={t} a={S.abd} b={S.surg2} y={0} h={1920}>
-          <Full k={k} cx={ABD_CX}><FullImg src="photo_clean.png" /><AbdScheme t={t} /></Full>
-          <Pill t={t} a={K.dia - 0.6} text="АБДОМИНОПЛАСТИКА" x={610} y={m(0, 800)[1]} size={26} />
-          <Pill t={t} a={K.dia - 0.2} text="ДИАСТАЗ" x={m(572, 0)[0]} y={m(0, 380)[1]} light size={24} />
-          <Pill t={t} a={K.dia + 0.9} text="УШИВАНИЕ ДИАСТАЗА" x={m(572, 0)[0]} y={m(0, 300)[1]} size={26} />
-          <Pill t={t} a={K.dia + 0.9} text="(если имеется диастаз)" x={m(572, 0)[0]} y={m(0, 300)[1] - 64} light size={26} />
-          <Pill t={t} a={K.tal + 0.3} text="ТАЛИЯ" x={m(840, 0)[0]} y={m(0, 501)[1] - 60} light size={24} />
+          <Mir><Full k={k} cx={ABD_CX}><FullImg src="photo_clean.png" /><AbdScheme t={t} /></Full></Mir>
+          <Pill t={t} a={K.dia - 0.6} text="АБДОМИНОПЛАСТИКА" x={mx(610)} y={m(0, 800)[1]} size={26} />
+          <Pill t={t} a={K.dia - 0.2} text="ДИАСТАЗ" x={mx(m(572, 0)[0])} y={m(0, 380)[1]} light size={24} />
+          <Pill t={t} a={K.dia + 0.9} text="УШИВАНИЕ ДИАСТАЗА" x={mx(m(572, 0)[0])} y={m(0, 300)[1]} size={26} />
+          <Pill t={t} a={K.dia + 0.9} text="(если имеется диастаз)" x={mx(m(572, 0)[0])} y={m(0, 300)[1] - 64} light size={26} />
+          <Pill t={t} a={K.tal + 0.3} text="ТАЛИЯ" x={mx(m(840, 0)[0])} y={m(0, 501)[1] - 60} light size={24} />
         </Panel>;
       })()}
-      <Panel t={t} a={S.mark_br} b={S.breast} y={0} h={1920}><Full><FullVid start={S.mark_br - 0.35} src={110.2 - 0.35 * 2.5} rate={2.5} /></Full></Panel>
+      <Panel t={t} a={S.mark_br} b={S.breast} y={0} h={1920}><Mir><Full><FullVid start={S.mark_br - 0.35} src={110.2 - 0.35 * 2.5} rate={2.5} /></Full></Mir></Panel>
       <Panel t={t} a={S.wide} b={S.close} y={0} h={1920}>
-        <FullPhoto src="photo_clean.png" z={1.05 - 0.05 * eo(t, S.wide - 0.3, 2.2)} />
+        <Mir><FullPhoto src="photo_clean.png" z={1.05 - 0.05 * eo(t, S.wide - 0.3, 2.2)} /></Mir>
       </Panel>
       <Panel t={t} a={S.plan} b={S.final} y={0} h={1920}>
-        <Full>
+        <Mir><Full>
           <FullImg src="photo_marked.png" />
           {t >= K.lipo - 0.8 && <div style={{position: 'absolute', inset: 0, opacity: eo(t, K.lipo - 0.8, 0.25)}}><FullVid start={K.lipo - 0.8} src={150} rate={4.2} /></div>}
-          <Pill t={t} a={K.gr1} text="1 ЭТАП" x={900} y={P(0, 170)[1]} anchor="r" size={24} />
-        </Full>
+          {!MIR && <Pill t={t} a={K.gr1} text="1 ЭТАП" x={900} y={P(0, 170)[1]} anchor="r" size={24} />}
+        </Full></Mir>
+        {MIR && <Full><Pill t={t} a={K.gr1} text="1 ЭТАП" x={1060 - 900} y={P(0, 170)[1]} anchor="l" size={24} /></Full>}
       </Panel>
       <Panel t={t} a={S.final} b={DUR + 1} y={0} h={1920}>
-        <FullPhoto src="photo_final.png" z={1.04 - 0.04 * eo(t, S.final, 3.5)} />
+        <Mir><FullPhoto src="photo_final.png" z={1.04 - 0.04 * eo(t, S.final, 3.5)} /></Mir>
       </Panel>
 
       {/* --- 3D scenes */}
