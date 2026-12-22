@@ -366,8 +366,8 @@ def st6():
     the text at the bottom over the floor, a light shade only"""
     d = 10.0
     im, dr = canvas(); fh, fp = mont(50, BOLD), mont(TXT, THIN)
-    hr = wrap("ПОКА МЫ ЖДЁМ РЕЗУЛЬТАТ\nМОЕЙ ПАЦИЕНТКИ\nПОСЛЕ ОПЕРАЦИИ,", fh, W - 2 * X)
-    pr = wrap("хочу показать вам другие работы:\nпациенток, которые тоже прошли\nпуть снижения веса", fp, W - 2 * X)
+    hr = wrap("СКОРО ПОКАЖУ РЕЗУЛЬТАТ\nПОСЛЕ ОПЕРАЦИИ,", fh, W - 2 * X)
+    pr = wrap("а пока поделюсь другими работами,\nгде пациентки тоже прошли\nпуть снижения веса", fp, W - 2 * X)
     lr = wrap("Листайте дальше", fp, W - 2 * X)
     top = BOT - lines_h(hr, 50, 1.12) - 24 - lines_h(pr, TXT, 1.32) - 22 - lines_h(lr, TXT, 1.32)
     shade(im, (-100, top - 60, W + 100, BOT + 160), 0.5, 90)
