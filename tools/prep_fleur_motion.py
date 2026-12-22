@@ -2,29 +2,31 @@
 """Reel «Минус 48 кг. А кожа осталась» (abdominoplasty fleur-de-lis, a lower body lift, a breast lift; the first stage after a big
 weight loss) — asset prep for the Remotion project motion/fleur.
 
-Story (the producer's brief): the skin excess on the exam (her hands move it), the weight lost, the method (fleur-de-lis, two
-directions of tightening — shown as a 3D scheme while the surgeon explains it), the first stage (tummy, lower body lift, breast lift),
-why not everything at once (the second stage: arms, legs, implants), the promise of the result. Every phrase is whole.
-The weight: the surgeon says «48 кг» in the operating room (on the exam she says 47), so the hook takes the operating-room line and
-the headline matches it.
+Story (the producer's second brief): her first reaction at the mirror after the operation («Ой, мама, это я?!» — «Что такое,
+дыхание перехватило?») as the hook; back to before (the weight lost, the skin left); the method (fleur-de-lis, two directions of
+tightening — a 3D scheme while the surgeon explains it); the operating room (the breast lift, no implants yet); the dressing
+(«шкура не висит, уже кайф»); the mirror again (the waist, the back); the promise to show how the result changes while she recovers.
+Every phrase is whole; the patient's face is blurred everywhere (tools/face_blur_patient.py), the surgeon's is not.
 
 Writes into <pub>:
   v4498.mp4   the exam (IMG_4498: her body, the surgeon's hands; her face is out of frame), 1080x1920 30 fps, no audio
   v4531.mp4   the operating room (IMG_4531), no audio
+  v4558.mp4   the first look in the mirror (IMG_4558), her face and its reflection blurred
+  v4559.mp4   the dressing, lying (IMG_4559), her face blurred along hand-placed keys (tools/face_keys_4559.json)
   v_before.mp4  IMG_4494 (before, turning), her head blurred (tools/body_clip.py); cover_bg.jpg its front frame
   timeline.json, audio.wav  the voices and quiet sounds from the client's pack (no music, no whooshes)
 
-usage: python3 tools/prep_fleur_motion.py <drive dir> <sound pack dir (sounds.wav, keys/, sfx_ref/)> <pub dir>
+usage: python3 tools/prep_fleur_motion.py <drive dir> <sound pack dir (sounds.wav, keys/, sfx_ref/)> <pub dir> <yunet.onnx>
 """
 import os, sys, json, subprocess, wave, numpy as np
 
-SRC, PACK, PUB = sys.argv[1:4]
+SRC, PACK, PUB, YUNET = sys.argv[1:5]
 HERE = os.path.dirname(os.path.abspath(__file__))
 os.makedirs(PUB, exist_ok=True)
 SR = 48000
 def run(*a): subprocess.run(list(a), check=True)
 
-F96, F98, F31, F94 = "IMG_4496.MP4", "IMG_4498.MP4", "IMG_4531.MP4", "IMG_4494.MP4"
+F96, F98, F31, F94, F58, F59 = "IMG_4496.MP4", "IMG_4498.MP4", "IMG_4531.MP4", "IMG_4494.MP4", "IMG_4558.MP4", "IMG_4559.MP4"
 
 # ---------------------------------------------------------------- the timeline (reel seconds); voice pieces: (file, a, b, at)
 PIECES = []
@@ -54,28 +56,31 @@ def piece(f, a, b, at, exact=False, max_end=None):
     PIECES.append((f, a2, b2, at - (a - a2))); return at - (a - a2) + (b2 - a2)
 T = {}
 T["hook"] = 0.0
-e = piece(F31, 18.78, 21.08, 0.8, exact=True, max_end=21.08)         # «Пациентка сбросила 48 килограмм.» — after a calm start: the picture and the headline first;
-FADE[len(PIECES) - 1] = (0.06, 0.10)                     #   «килограмм» said whole, it ends in the pause before «Смотрите…» (from 21.1)
-T["ex"] = 3.42                                           # (fixed: the picture was cut to it)
-e = piece(F96, 4.80, 9.72, T["ex"] + 0.05)              # «Появились большие избытки на животе, груди, руках, ногах.»
+e = piece(F58, 1.85, 5.72, 0.6, max_end=6.05)           # «Ой, мама, это я?!» (her own voice, at the mirror)
+T["hook2"] = e + 0.45                                    # a breath, then the surgeon
+e = piece(F58, 22.72, 26.62, T["hook2"], max_end=27.4)   # «Что такое? Дыхание перехватило?»
+T["kg"] = e + 0.4
+e = piece(F96, 1.12, 4.24, T["kg"] + 0.3)               # «Пациентка похудела на 47 кг за полтора года.»
 T["fdl"] = e + 0.3
 e = piece(F98, 4.26, 8.10, T["fdl"] + 0.1)              # «Мы сегодня делаем абдоминопластику флёр-де-лис.»
 T["d3"] = e + 0.25
-e = piece(F98, 8.22, 18.18, T["d3"] + 0.45, max_end=18.32)   # «Это когда мы натягиваем живот в горизонтальной плоскости и ещё вертикальной.
-                                                        #   Потому что здесь достаточно большие избытки, только горизонтального не хватит.»
-T["lift"] = e + 0.3
-e = piece(F98, 18.36, 20.94, T["lift"] + 0.1)           # «И также делаем нижний бодилифт.»
-T["or"] = e + 0.25
+e = piece(F98, 13.72, 18.18, T["d3"] + 0.7, max_end=18.32)   # «Потому что здесь достаточно большие избытки, только горизонтального не хватит.»
+                                                        #   (the medical part shortened: the 3D shows the two directions itself)
+T["or"] = e + 0.3
 e = piece(F31, 35.94, 38.22, T["or"] + 0.1, exact=True, max_end=38.9)   # «Также делаем подтяжку груди.»
 T["why"] = e + 0.2
-e = piece(F31, 39.20, 41.03, T["why"], max_end=41.03)   # «Импланты мы пока не ставим.» (her slip after it — «будем ставить следующий имплант…» — is left out)
-FADE[len(PIECES) - 1] = (0.03, 0.03)                     # «ставим» runs straight into «будем»: cut between them, a 30 ms fade
-T["st2"] = e + 0.8                                       # a moment to read the question
-e = piece(F98, 57.27, 62.74, T["st2"] + 0.1, exact=True)   # «И на втором этапе мы уже будем делать руки, ноги и увеличение груди имплантами.»
-FADE[len(PIECES) - 1] = (0.02, 0.16)                     # starts on «И»: the tail of «…подтяжку груди» before it is left out
-T["fin"] = e + 0.3
-e = piece(F31, 43.88, 46.18, T["fin"] + 0.1, exact=True)   # «Результатами обязательно поделимся.»
-DUR = round(e + 0.6, 2)                                  # the reel ends as her last word ends
+e = piece(F31, 39.20, 41.03, T["why"], max_end=41.03)   # «Импланты мы пока не ставим.» (her slip after it is left out)
+FADE[len(PIECES) - 1] = (0.03, 0.03)
+T["dress"] = e + 0.35
+e = piece(F59, 6.08, 10.42, T["dress"] + 0.2, max_end=10.45)   # «У меня шкура не висит, уже кайф. Мне кажется, я и швов не боюсь.»
+FADE[len(PIECES) - 1] = (0.03, 0.08)                     #   «…которые…» follows at once: cut right after «боюсь»
+T["mir"] = e + 0.35
+e = piece(F58, 30.1, 32.6, T["mir"] + 0.2, max_end=32.85)   # «Никогда не было, правда, талии и груди.»
+T["back"] = e + 0.3
+e = piece(F58, 34.2, 38.1, T["back"], max_end=38.6)      # «Вот, здесь ещё отёк. Вот, посмотрите, как у вас всё сзади.»
+T["fin"] = e + 0.35
+e = piece(F31, 43.88, 46.18, T["fin"] + 0.3, exact=True)   # «Результатами обязательно поделимся.»
+DUR = round(e + 2.4, 2)                                  # a moment to read the promise after the last word
 
 def at(f, s):
     for f_, a, b, t in PIECES:
@@ -84,16 +89,16 @@ def at(f, s):
 
 # the spoken lines (clean wording, as said); who = a small label above the line
 LINES = [
-    (F31, 18.78, 21.08, "хирург", "Пациентка сбросила 48 килограмм."),
-    (F96, 4.80, 6.64, "", "Появились большие избытки"), (F96, 6.64, 9.72, "", "на животе, груди, руках, ногах."),
+    (F58, 22.72, 26.62, "хирург", "Что такое? Дыхание перехватило?"),
+    (F96, 1.12, 4.24, "", "Пациентка похудела на 47 кг за полтора года."),
     (F98, 4.26, 5.94, "", "Мы сегодня делаем"), (F98, 5.94, 8.10, "", "абдоминопластику флёр-де-лис."),
-    (F98, 8.22, 10.74, "", "Это когда мы натягиваем живот"), (F98, 10.74, 12.36, "", "в горизонтальной плоскости"),
-    (F98, 12.36, 13.50, "", "и ещё вертикальной."), (F98, 13.72, 16.62, "", "Потому что здесь большие избытки,"),
+    (F98, 13.72, 16.62, "", "Потому что здесь большие избытки,"),
     (F98, 16.62, 18.18, "", "только горизонтального не хватит."),
-    (F98, 18.36, 20.94, "", "И также делаем нижний бодилифт."),
     (F31, 35.94, 38.22, "", "Также делаем подтяжку груди."),
     (F31, 39.20, 41.03, "", "Импланты мы пока не ставим."),
-    (F98, 57.27, 59.12, "", "И на втором этапе"), (F98, 59.12, 61.00, "", "мы будем делать руки, ноги"), (F98, 61.00, 62.74, "", "и увеличение груди имплантами."),
+    (F59, 6.08, 8.20, "пациентка", "У меня шкура не висит, уже кайф."), (F59, 8.40, 10.42, "", "Мне кажется, я и швов не боюсь."),
+    (F58, 30.1, 32.6, "", "Никогда не было, правда, талии и груди."),
+    (F58, 34.2, 36.2, "хирург", "Вот, здесь ещё отёк."), (F58, 36.2, 38.1, "", "Посмотрите, как у вас всё сзади."),
     (F31, 43.88, 46.18, "", "Результатами обязательно поделимся."),
 ]
 lines = [{"t": at(f, a), "e": at(f, b), "who": w, "text": x} for f, a, b, w, x in LINES]
@@ -107,6 +112,18 @@ def seg(src, a, b, out):
         "-c:v", "libx264", "-crf", "17", "-preset", "medium", "-pix_fmt", "yuv420p", o)
 VID = {"v4498.mp4": (F98, 0.0, 63.7), "v4531.mp4": (F31, 0.0, 48.8)}
 for o, (f, a, b) in VID.items(): seg(f, a, b, o)
+# the new clips: her face blurred first (at the source size), then brought to the reel's frame
+for f, o, keys, nodet in ((F58, "v4558.mp4", None, False), (F59, "v4559.mp4", "face_keys_4559.json", True)):
+    fb = os.path.join(PUB, "_fb", f)
+    if not os.path.exists(fb):
+        os.makedirs(os.path.dirname(fb), exist_ok=True)
+        subprocess.run(["python3", os.path.join(HERE, "face_blur_patient.py"), YUNET, os.path.join(SRC, f), fb] + ([os.path.join(HERE, keys)] if keys else []),
+                       check=True, env={**os.environ, "NODETECT": "1" if nodet else "0"})
+    if not os.path.exists(os.path.join(PUB, o)):
+        run("ffmpeg", "-v", "error", "-y", "-i", fb, "-an", "-vf", "scale=1080:1920:flags=lanczos,fps=30", "-c:v", "libx264", "-crf", "17", "-preset", "medium", "-pix_fmt", "yuv420p", os.path.join(PUB, o))
+    VID[o] = (f, 0.0, None)
+if not os.path.exists(os.path.join(PUB, "cover_mirror.jpg")):   # the cover: her at the mirror, the surgeon beside her (her face blurred)
+    run("ffmpeg", "-v", "error", "-y", "-ss", "50.5", "-i", os.path.join(PUB, "v4558.mp4"), "-frames:v", "1", "-q:v", "2", os.path.join(PUB, "cover_mirror.jpg"))
 if not os.path.exists(os.path.join(PUB, "v_before.mp4")):
     run("python3", os.path.join(HERE, "body_clip.py"), os.path.join(SRC, F94), os.path.join(PUB, "v_before.mp4"), "0", "34.9", "0.085")
 VID["v_before.mp4"] = (F94, 0.0, 34.9)
@@ -153,18 +170,15 @@ def typing(t0, t1, step=0.075, g=0.18):
     for j, t in enumerate(np.arange(t0, t1, step)): put(KEYS[j % len(KEYS)], t, g)
 SFXT = []
 def S_(k, t, g): SFXT.append((k, round(t, 3), g)); put(U[k], t, g)
-# the hook: one calm push-in on the skin, the number
-S_("title_hit", 0.3, 0.26)
-for j in (1, 2): S_("click", T["ex"] + j * 1.75, 0.22)               # the soft angle changes on the before clip
+# the hook: nothing under her first words; then quiet accents on the turns of the story
+S_("card", T["kg"], 0.3)
+for j in (1, 2): S_("click", T["kg"] + j * 1.3, 0.2)                 # the soft angle changes on the before clip
 S_("card", T["fdl"], 0.35); typing(T["fdl"] + 2.0, T["fdl"] + 2.8)
-# the 3D scheme: the marking draws, the two closures
 S_("bloom", T["d3"], 0.3)
-S_("squish", at(F98, 11.0), 0.3); S_("squish", at(F98, 12.8), 0.3); S_("click", at(F98, 16.9), 0.35)
-S_("snap", T["lift"], 0.35); S_("click", at(F98, 18.9), 0.35); S_("click", at(F98, 20.0), 0.35); S_("click", T["or"] + 0.4, 0.35)
-S_("card", T["why"], 0.4); typing(T["why"] + 0.1, T["why"] + 0.9)
-S_("snap", T["st2"], 0.35)
-for j in range(3): S_("click", at(F98, [59.84, 60.46, 61.14][j]), 0.3)
-S_("card", T["fin"], 0.4); S_("flutter", T["fin"] + 2.4, 0.2)
+S_("squish", T["d3"] + 1.85, 0.3); S_("squish", T["d3"] + 2.85, 0.3); S_("click", T["d3"] + 4.1, 0.35)
+for j in range(3): S_("click", T["or"] + 0.3 + j * 0.7, 0.38)       # the operating room: the three procedures tick in (a little louder here)
+S_("snap", T["dress"], 0.3); S_("snap", T["mir"], 0.3)
+S_("card", T["fin"], 0.4); typing(T["fin"] + 2.4, T["fin"] + 3.2); S_("flutter", T["fin"] + 3.6, 0.2)
 dd = np.convolve(act, np.ones(int(0.25 * SR)) / int(0.25 * SR), "same")
 mix = vo + sfx[:n] * 0.24 * (1 - 0.5 * np.clip(dd, 0, 1))
 mix /= max(1, np.abs(mix).max() / 0.95)

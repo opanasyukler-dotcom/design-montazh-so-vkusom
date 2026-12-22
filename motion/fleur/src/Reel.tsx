@@ -161,6 +161,13 @@ const Pip: React.FC<{t: number; a: number; b: number}> = ({t, a, b}) => {
   );
 };
 
+/** a small scene label, pink, top left */
+const Pill: React.FC<{t: number; a: number; b: number; text: string; y: number}> = ({t, a, b, text, y}) => {
+  const o = win(t, a, b, 0.25, 0.25); if (o <= 0) return null; const s = spr(t, a, 12, 0.7, 180);
+  return <div style={{position: 'absolute', left: 72, top: y, padding: '6px 26px 2px', borderRadius: 40, background: PINK, fontFamily: BEBAS, fontSize: 46, lineHeight: 1.05, color: NAVY,
+    opacity: o * clamp(s * 2), transform: `scale(${lerp(0.6, 1, s)})`, transformOrigin: '0% 50%'}}>{text}</div>;
+};
+
 /* ------------------------------------------------------------------ the reel */
 export const Reel: React.FC = () => {
   const t = useCurrentFrame() / FPS;
@@ -168,68 +175,65 @@ export const Reel: React.FC = () => {
   const L = (name: string, tr: Tr, node: React.ReactNode) => <Layer key={name} t={t} a={S[name]} b={end(name)} tr={tr}>{node}</Layer>;
   const vis = (name: string) => t >= S[name] - 0.05 && t < end(name) + 0.55;
   const A98 = (s: number) => at('IMG_4498', s), A31 = (s: number) => at('IMG_4531', s);
-  const ex2 = S.ex + 1.75, ex3 = S.ex + 3.5;
-  const keys = {a: S.d3, draw: S.d3 + 0.55, hor: A98(10.9), ver: A98(12.6), res: A98(13.9), b: S.lift};
+  const kb = S.kg + 1.4, kb2 = S.kg + 2.7;                // the before clip: two soft angle changes
+  const keys = {a: S.d3, draw: S.d3 + 0.3, hor: S.d3 + 1.6, ver: S.d3 + 2.6, res: S.d3 + 3.8, b: S.or};
+  const fin2 = S.fin + 1.7;                                  // the final shot: the surgeon beside her
+  const promise = S.fin + 2.5;
   return (
     <AbsoluteFill style={{background: NAVY}}>
       <Fonts />
       <Audio src={staticFile('audio.wav')} />
 
-      {/* the hook: the skin on the exam, close, two quick angles */}
-      {L('hook', 'cut', <>
-        {/* one calm shot: the surgeon's hands on the skin, a slow push-in (no quick cuts before the first words) */}
-        <AbsoluteFill style={{transform: `scale(${lerp(1.04, 1.16, io(t, 0, S.ex + 0.6))})`, transformOrigin: '50% 45%', opacity: eo(t, 0, 0.5)}}><Clip file="v4498.mp4" a={0} from={0.9} /></AbsoluteFill>
+      {/* the hook: her first look in the mirror after the operation, the surgeon beside her */}
+      {L('hook', 'cut', <AbsoluteFill style={{opacity: eo(t, 0, 0.35)}}><Sync file="v4558.mp4" src="IMG_4558" a={0} /></AbsoluteFill>)}
+      {L('hook2', 'fade', <Sync file="v4558.mp4" src="IMG_4558" a={S.hook2} />)}
+      {/* back to before: the skin on the exam, then the before clip */}
+      {L('kg', 'wipe', <>
+        <Clip file="v4498.mp4" a={S.kg} from={0.9} />
+        {t >= kb && t < kb2 + 0.5 && <AbsoluteFill style={{opacity: io(t, kb, 0.45)}}><Clip file="v_before.mp4" a={kb} from={0.2} /></AbsoluteFill>}
+        {t >= kb2 && <AbsoluteFill style={{opacity: io(t, kb2, 0.45)}}><Clip file="v_before.mp4" a={kb2} from={20.2} /></AbsoluteFill>}
       </>)}
-      {/* before: the figure turning, three angles */}
-      {L('ex', 'fade', <>
-        {/* three angles, each dissolving into the next */}
-        {t < ex2 + 0.5 && <Clip file="v_before.mp4" a={S.ex} from={0.2} />}
-        {t >= ex2 && t < ex3 + 0.5 && <AbsoluteFill style={{opacity: io(t, ex2, 0.5)}}><Clip file="v_before.mp4" a={ex2} from={20.2} /></AbsoluteFill>}
-        {t >= ex3 && <AbsoluteFill style={{opacity: io(t, ex3, 0.5)}}><Clip file="v_before.mp4" a={ex3} from={25.4} /></AbsoluteFill>}
-      </>)}
-      {L('fdl', 'wipe', <Sync file="v4498.mp4" src="IMG_4498" a={S.fdl} />)}
+      {L('fdl', 'fade', <Sync file="v4498.mp4" src="IMG_4498" a={S.fdl} />)}
       {vis('d3') && L('d3', 'iris', <FleurDeLis3D t={t} k={keys} d={body} />)}
-      {L('lift', 'slide', <Sync file="v4498.mp4" src="IMG_4498" a={S.lift} />)}
       {L('or', 'zoom', <Sync file="v4531.mp4" src="IMG_4531" a={S.or} />)}
       {L('why', 'cut', <Sync file="v4531.mp4" src="IMG_4531" a={S.why} />)}
-      {L('st2', 'up', <Sync file="v4498.mp4" src="IMG_4498" a={S.st2} />)}
-      {L('fin', 'iris', <Sync file="v4531.mp4" src="IMG_4531" a={S.fin} />)}
-      <Flash t={t} at={[S.lift, S.st2]} />
+      {L('dress', 'slide', <Sync file="v4559.mp4" src="IMG_4559" a={S.dress} />)}
+      {L('mir', 'fade', <Sync file="v4558.mp4" src="IMG_4558" a={S.mir} />)}
+      {L('back', 'cut', <Sync file="v4558.mp4" src="IMG_4558" a={S.back} />)}
+      {L('fin', 'fade', <>
+        <AbsoluteFill style={{transform: `scale(${lerp(1.08, 1.16, io(t, S.fin, 2))})`}}><Clip file="v4559.mp4" a={S.fin} from={13.0} /></AbsoluteFill>
+        {t >= fin2 && <AbsoluteFill style={{opacity: io(t, fin2, 0.5)}}><Clip file="v4558.mp4" a={fin2} from={47.6} /></AbsoluteFill>}
+      </>)}
 
       {/* ---------------- the words */}
-      <Kg t={t} a={0.4} b={S.ex + 0.2} />
-      <Stack t={t} a={0.3} b={S.ex + 1.3} y={1390} anchor="bottom" lines={[
-        {text: 'ПОХУДЕЛА НА *48 КГ.*', size: 104}, {text: 'почему живот всё равно', size: 44, thin: true, italic: true, dy: 2},
-        {text: '*НЕ СТАЛ ПЛОСКИМ?*', size: 112}]} />
-      <Stack t={t} a={S.ex + 1.35} b={S.fdl} y={1390} anchor="bottom" lines={[
-        {text: 'ВЕС УШЁЛ.', size: 110}, {text: '*А ИЗБЫТОК КОЖИ*', size: 104}, {text: '*ОСТАЛСЯ*', size: 104}]} />
+      <Stack t={t} a={0.5} b={S.hook2 + 0.2} y={1390} anchor="bottom" lines={[
+        {text: 'ОЙ, МАМА,', size: 128}, {text: '*ЭТО Я?!*', size: 150}]} />
+      <Pill t={t} a={S.hook2 + 0.3} b={S.kg} text="ПЕРВЫЙ ВЗГЛЯД В ЗЕРКАЛО" y={262} />
+      <Kg t={t} a={S.kg + 0.3} b={S.fdl + 0.2} />
+      <Stack t={t} a={S.kg + 0.5} b={S.fdl} y={1390} anchor="bottom" lines={[
+        {text: 'МИНУС 48 КГ.', size: 110}, {text: '*А КОЖА ОСТАЛАСЬ.*', size: 104}]} />
       <Stack t={t} a={S.fdl + 0.3} b={S.d3} y={1390} anchor="bottom" lines={[
         {text: 'абдоминопластика', size: 46, thin: true, italic: true, a: A98(5.9)}, {text: '*FLEUR-DE-LIS*', size: 132, a: A98(7.2), dy: 0},
         {text: '«флёр-де-лис» — как цветок лилии', size: 30, thin: true, a: A98(7.6), dy: 6}]} />
-      {/* the scheme: the question it answers, top left; the scars' names come in the 3D */}
-      <Stack t={t} a={S.d3 + 0.4} b={S.lift} y={262} w={520} shade={false} lines={[
-        {text: 'поэтому здесь будет', size: 36, thin: true, italic: true}, {text: '*ДВА НАПРАВЛЕНИЯ*', size: 76}, {text: 'КОРРЕКЦИИ', size: 76}]} />
-      <Note t={t} a={A98(13.9)} b={S.lift} text="Горизонтальный и вертикальный рубцы" y={462} w={460} size={26} plate />
-      <Pip t={t} a={S.d3 + 0.6} b={S.lift} />
-      {/* the first stage: on the exam (bottom), then in the operating room (top left, the drape and her body stay clear) */}
-      <StageList t={t} a={S.lift + 0.15} b={S.or} y={1390} anchor="bottom" head="ПЕРВЫЙ ЭТАП" size={60}
-        items={[{text: 'ЖИВОТ — FLEUR-DE-LIS', a: S.lift + 0.3, tick: S.lift + 0.6}, {text: 'НИЖНИЙ БОДИЛИФТ', a: A98(19.5), tick: A98(20.2)}]}
-        note="Планируем липофилинг ягодиц при наличии достаточного объёма жировой ткани" />
-      <StageList t={t} a={S.or + 0.1} b={S.why} y={560} head="ПЕРВЫЙ ЭТАП" size={58}
-        items={[{text: 'ЖИВОТ — FLEUR-DE-LIS', a: S.or + 0.1, tick: S.or + 0.1}, {text: 'НИЖНИЙ БОДИЛИФТ', a: S.or + 0.1, tick: S.or + 0.1},
-          {text: 'ПОДТЯЖКА ГРУДИ', a: A31(36.3), tick: A31(37.6)}]} />
-      <Stack t={t} a={S.why + 0.1} b={S.st2} y={560} w={600} lines={[
-        {text: 'почему', size: 46, thin: true, italic: true}, {text: 'ВСЁ НЕ ДЕЛАЕМ', size: 104}, {text: '*ЗА ОДИН РАЗ?*', size: 112}]} />
-      <Note t={t} a={S.why + 0.6} b={S.st2} text="Объём операции делим на этапы с учётом состояния пациентки" y={900} w={560} size={30} />
-      <StageList t={t} a={S.st2 + 0.15} b={S.fin} y={1390} anchor="bottom" head="ВТОРОЙ ЭТАП" size={58}
-        items={[{text: 'РУКИ', a: A98(59.84)}, {text: 'НОГИ', a: A98(60.46)}, {text: 'УВЕЛИЧЕНИЕ ГРУДИ ИМПЛАНТАМИ', a: A98(61.14)}]} />
-      {/* the end: the promise, over the surgeon's gown (her face and the patient's body clear) */}
+      <Stack t={t} a={S.d3 + 0.4} b={S.or} y={262} w={520} shade={false} lines={[
+        {text: 'одного горизонтального', size: 36, thin: true, italic: true}, {text: '*НЕ ХВАТИТ*', size: 84}, {text: 'НУЖНО ДВА НАПРАВЛЕНИЯ', size: 56}]} />
+      <Note t={t} a={keys.res} b={S.or} text="Горизонтальный и вертикальный рубцы" y={480} w={460} size={26} plate />
+      <Pip t={t} a={S.d3 + 0.6} b={S.or} />
+      <StageList t={t} a={S.or + 0.1} b={S.dress} y={560} head="ПЕРВЫЙ ЭТАП" size={54}
+        items={[{text: 'АБДОМИНОПЛАСТИКА FLEUR-DE-LIS', a: S.or + 0.3, tick: S.or + 0.6}, {text: 'НИЖНИЙ БОДИЛИФТ', a: S.or + 1.0, tick: S.or + 1.3},
+          {text: 'Т-ПОДТЯЖКА ГРУДИ', a: S.or + 1.7, tick: A31(37.6)}]} />
+      <Note t={t} a={S.why + 0.3} b={S.dress} text="Импланты — следующим этапом" y={900} w={560} size={30} plate />
+      <Pill t={t} a={S.dress + 0.3} b={S.mir} text="ПЕРВАЯ ПЕРЕВЯЗКА" y={262} />
+      {/* the end: the first days; then the promise */}
       {t >= S.fin && <div style={{position: 'absolute', left: 0, top: 0, width: W_, height: 1920, opacity: 0.6 * eo(t, S.fin + 0.2, 0.6),
-        background: 'linear-gradient(180deg, rgba(0,12,40,0) 22%, rgba(0,12,40,0.7) 40%, rgba(0,12,40,0.7) 62%, rgba(0,12,40,0) 80%)'}} />}
-      <Stack t={t} a={S.fin + 0.3} b={DUR + 1} y={560} align="center" x={72} w={936} shade={false} lines={[
-        {text: 'совсем скоро поделимся с вами', size: 44, thin: true, italic: true}, {text: '*РЕЗУЛЬТАТОМ*', size: 150}, {text: 'НАШЕЙ ПАЦИЕНТКИ', size: 104}]} />
-      {t >= S.fin + 1.6 && <div style={{position: 'absolute', left: 540, top: 1030, transform: `translate(-50%, -50%) scale(${lerp(0.6, 1, spr(t, S.fin + 1.6, 12))})`,
-        opacity: clamp(spr(t, S.fin + 1.6, 12) * 2), padding: '16px 34px', borderRadius: 999, background: PINK, fontFamily: MONT, fontWeight: 600, fontSize: 32, color: NAVY,
+        background: 'linear-gradient(180deg, rgba(0,12,40,0) 10%, rgba(0,12,40,0.7) 26%, rgba(0,12,40,0.7) 58%, rgba(0,12,40,0) 76%)'}} />}
+      <Stack t={t} a={S.fin + 0.2} b={promise} y={560} align="center" x={72} w={936} shade={false} lines={[
+        {text: 'ЭТО ТОЛЬКО *ПЕРВЫЕ ДНИ*', size: 96}, {text: 'ПОСЛЕ ОПЕРАЦИИ', size: 96}, {text: 'впереди восстановление', size: 44, thin: true, italic: true, dy: 10}]} />
+      <Stack t={t} a={promise} b={DUR + 1} y={520} align="center" x={72} w={936} shade={false} lines={[
+        {text: 'совсем скоро покажем, как будет меняться', size: 40, thin: true, italic: true}, {text: '*РЕЗУЛЬТАТ*', size: 150},
+        {text: 'В ПРОЦЕССЕ ВОССТАНОВЛЕНИЯ', size: 78}]} />
+      {t >= promise + 0.8 && <div style={{position: 'absolute', left: 540, top: 1000, transform: `translate(-50%, -50%) scale(${lerp(0.6, 1, spr(t, promise + 0.8, 12))})`,
+        opacity: clamp(spr(t, promise + 0.8, 12) * 2), padding: '16px 34px', borderRadius: 999, background: PINK, fontFamily: MONT, fontWeight: 600, fontSize: 32, color: NAVY,
         whiteSpace: 'nowrap', boxShadow: '0 12px 30px rgba(0,5,20,0.35)'}}>Подписывайтесь, чтобы не пропустить!</div>}
 
       <Captions t={t} />
