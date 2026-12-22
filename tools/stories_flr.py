@@ -377,5 +377,6 @@ def st6():
     render(6, frames("8056", 0.0, d), silence(6, d), done(im))
 
 
-for n, f in [(1, st1), (2, st2), (3, st3), (4, st4), (5, st5), (6, st6), (7, lambda: st4(clean=True))]:
-    if not ONLY or n in ONLY: f()
+if __name__ == "__main__":
+    for n, f in [(1, st1), (2, st2), (3, st3), (4, st4), (5, st5), (6, st6), (7, lambda: st4(clean=True))]:
+        if not ONLY or n in ONLY: f()
