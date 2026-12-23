@@ -1,7 +1,7 @@
 import React from 'react';
 import {AbsoluteFill, Img, staticFile} from 'remotion';
 import {BEBAS, MONT, NAVY, PINK, WHITE} from './lib';
-import {Fonts} from './Reel';
+import {Fonts, Logo} from './Reel';
 
 /** the cover: the ready-made profile collage (ПОСЛЕ on top, ДО below), the brief's headline on the seam */
 export const Cover: React.FC = () => (
@@ -16,6 +16,6 @@ export const Cover: React.FC = () => (
       <div style={{fontFamily: BEBAS, fontSize: 112, lineHeight: 0.98, color: PINK}}>А КУДА ЕГО ПЕРЕНЕСЛИ?</div>
       <div style={{marginTop: 12, fontFamily: MONT, fontWeight: 300, fontSize: 30, color: WHITE}}>Показываю результат липомоделирования фигуры</div>
     </div>
-    <Img src={staticFile('logo.png')} style={{position: 'absolute', left: 390, top: 1545, width: 300, opacity: 0.92, filter: 'brightness(0) invert(1)'}} />
+    <Logo />
   </AbsoluteFill>
 );

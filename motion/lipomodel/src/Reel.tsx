@@ -107,15 +107,15 @@ const StageList: React.FC<{t: number; a: number; b: number; head: string; items:
   );
 };
 
-/* ------------------------------------------------------------------ the captions: the phrase, word by word, light Montserrat, low (above the logo),
-   left of the zone Instagram keeps for its buttons */
+/* ------------------------------------------------------------------ the captions: the phrase, word by word, light Montserrat, low, centred on the frame
+   (right above the logo) */
 const Captions: React.FC<{t: number; y?: (t0: number) => number}> = ({t, y = () => 1462}) => {
   const i = LINES.findIndex((c, k) => t >= c.t - 0.06 && t < Math.min(c.e + 0.3, k + 1 < LINES.length ? LINES[k + 1].t - 0.06 : 99));
   if (i < 0) return null; const c = LINES[i];
   const p = spr(t, c.t - 0.06, 14, 0.8, 200);
   const ws = c.text.split(' '), dur = Math.max(0.3, c.e - c.t);
   return (
-    <div style={{position: 'absolute', left: 72, width: 792, top: y(c.t + 0.01), display: 'flex', flexDirection: 'column', alignItems: 'center', transform: `translateY(-50%) scale(${lerp(0.88, 1, p)})`,
+    <div style={{position: 'absolute', left: 144, width: 792, top: y(c.t + 0.01), display: 'flex', flexDirection: 'column', alignItems: 'center', transform: `translateY(-50%) scale(${lerp(0.88, 1, p)})`,
       opacity: clamp(p * 2)}}>
       {c.who !== '' && <div style={{fontFamily: MONT, fontWeight: 600, fontSize: 20, letterSpacing: 4, color: PINK, textTransform: 'uppercase', marginBottom: 6, textShadow: '0 2px 10px rgba(0,5,20,0.7)'}}>{c.who}</div>}
       <div style={{display: 'flex', flexWrap: 'wrap', justifyContent: 'center', columnGap: 10, padding: '9px 24px', borderRadius: 999, background: 'rgba(0,12,40,0.58)',
@@ -141,16 +141,44 @@ export const Collage: React.FC<{t: number; a: number; v: string}> = ({t, a, v}) 
     </AbsoluteFill>
   );
 };
-export const Tag: React.FC<{t: number; a: number; text: string; y: number}> = ({t, a, text, y}) => {
+export const Tag: React.FC<{t: number; a: number; text: string; y: number; right?: number}> = ({t, a, text, y, right}) => {
   const s = spr(t, a, 12, 0.7, 180);
-  return <div style={{position: 'absolute', left: 72, top: y, padding: '6px 30px 2px', borderRadius: 40, background: PINK, fontFamily: BEBAS, fontSize: 56, lineHeight: 1.05, color: NAVY,
+  return <div style={{position: 'absolute', ...(right === undefined ? {left: 72} : {right}), top: y, padding: '6px 30px 2px', borderRadius: 40, background: PINK, fontFamily: BEBAS, fontSize: 56, lineHeight: 1.05, color: NAVY,
     opacity: clamp(s * 2), transform: `scale(${lerp(0.6, 1, s)})`, transformOrigin: '0% 50%'}}>{text}</div>;
 };
+
+/** the profile, before and after, as a slider: ДО on the left of the line, ПОСЛЕ on the right; the line sweeps across and settles mid-frame */
+const Slider: React.FC<{t: number; a: number; b: number}> = ({t, a, b}) => {
+  const d = b - a, u = t - a;
+  const x = u < 0.5 ? 1000 : u < 1.7 ? lerp(1000, 90, io(t, a + 0.5, 1.2)) : u < 2.9 ? lerp(90, 980, io(t, a + 1.7, 1.2)) : lerp(980, 540, io(t, a + 2.9, Math.max(0.4, d - 3.2)));
+  return (
+    <AbsoluteFill style={{background: '#000'}}>
+      <Img src={staticFile('sl_after.jpg')} style={{position: 'absolute', left: 0, top: 0, width: 1080, height: 1920}} />
+      <Img src={staticFile('sl_before.jpg')} style={{position: 'absolute', left: 0, top: 0, width: 1080, height: 1920, clipPath: `inset(0 ${1080 - x}px 0 0)`}} />
+      <div style={{position: 'absolute', left: x - 2, top: 0, width: 4, height: 1920, background: WHITE, boxShadow: '0 0 14px rgba(0,0,0,0.5)'}} />
+      <div style={{position: 'absolute', left: x - 34, top: 960 - 34, width: 68, height: 68, borderRadius: 34, background: PINK, display: 'flex', alignItems: 'center', justifyContent: 'center',
+        boxShadow: '0 6px 20px rgba(0,0,0,0.4)'}}>
+        <svg width={40} height={24} viewBox="0 0 40 24"><path d="M14 4 L6 12 L14 20 M26 4 L34 12 L26 20" fill="none" stroke={NAVY} strokeWidth={3.5} strokeLinecap="round" strokeLinejoin="round" /></svg>
+      </div>
+      <Tag t={t} a={a + 0.2} text="ДО" y={262} />
+      <Tag t={t} a={a + 0.35} text="ПОСЛЕ" y={262} right={216} />
+    </AbsoluteFill>
+  );
+};
+
+/** the surgeon's mark, white: the A in a thin circle, then the name in light Montserrat */
+export const Logo: React.FC = () => (
+  <div style={{position: 'absolute', left: 390, top: 1545, width: 300, height: 60, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12, opacity: 0.92}}>
+    <div style={{width: 40, height: 40, borderRadius: 20, border: `2px solid ${WHITE}`, display: 'flex', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box',
+      fontFamily: MONT, fontWeight: 300, fontSize: 22, color: WHITE, lineHeight: 1}}>A</div>
+    <div style={{fontFamily: MONT, fontWeight: 300, fontSize: 30, letterSpacing: 0.5, color: WHITE, whiteSpace: 'nowrap', lineHeight: 1}}>ANNA TVAURI</div>
+  </div>
+);
 
 /** the hook's map on her back: the waist and the flanks (where the fat is taken) and the buttocks (where it goes), a drawn arrow between */
 const FatMap: React.FC<{t: number; a: number; b: number}> = ({t, a, b}) => {
   const o = win(t, a, b, 0.3, 0.3); if (o <= 0) return null;
-  const p1 = io(t, a, 0.7), p2 = io(t, a + 0.9, 0.8), p3 = io(t, a + 1.5, 0.7);
+  const p1 = io(t, a, 0.5), p2 = io(t, a + 0.5, 0.5), p3 = io(t, a + 0.9, 0.5);
   const L1 = 2 * Math.PI * 200, L2 = 2 * Math.PI * 170;
   return (
     <AbsoluteFill style={{opacity: o}}>
@@ -163,8 +191,8 @@ const FatMap: React.FC<{t: number; a: number; b: number}> = ({t, a, b}) => {
         <ellipse cx={870} cy={1110} rx={215} ry={115} fill="rgba(233,197,193,0.12)" stroke={PINK} strokeWidth={5}
           strokeDasharray={L2} strokeDashoffset={L2 * (1 - p3)} />
       </svg>
-      <Pill t={t} a={a + 0.3} text="ЗАБИРАЕМ ЖИР" x={600} y={720} anchor="r" light size={30} />
-      <Pill t={t} a={a + 1.6} text="ПЕРЕНОСИМ В ЯГОДИЦЫ" x={630} y={1110} anchor="r" size={30} />
+      <Pill t={t} a={a + 0.15} text="ЗАБИРАЕМ ЖИР" x={600} y={720} anchor="r" light size={30} />
+      <Pill t={t} a={a + 0.95} text="ПЕРЕНОСИМ В ЯГОДИЦЫ" x={630} y={1110} anchor="r" size={30} />
     </AbsoluteFill>
   );
 };
@@ -180,8 +208,11 @@ export const Reel: React.FC<{clean?: boolean}> = ({clean = false}) => {
       <Audio src={staticFile('audio.wav')} />
 
       {/* the hook: her back and buttocks, the surgeon's hands, a slow push-in; then the front at «и в область груди» */}
-      {L('hook', 'cut', <AbsoluteFill style={{transform: `scale(${lerp(1.02, 1.1, io(t, 0, S.breastcut))})`, transformOrigin: '80% 55%', opacity: eo(t, 0, 0.4)}}>
-        <Clip file="v12b.mp4" a={0} from={83.0} /></AbsoluteFill>)}
+      {/* the operating room first: the fat taken out, in the syringes, under «мы весь забранный жир пересадим» */}
+      {L('or', 'cut', <AbsoluteFill style={{transform: `scale(${lerp(1.04, 1.14, io(t, 0, S.hook))})`, transformOrigin: '50% 45%', opacity: eo(t, 0, 0.3)}}>
+        <Clip file="v_or.mp4" a={0} from={0.4} /></AbsoluteFill>)}
+      {L('hook', 'zoom', <AbsoluteFill style={{transform: `scale(${lerp(1.02, 1.08, io(t, S.hook, S.breastcut - S.hook))})`, transformOrigin: '80% 55%'}}>
+        <Clip file="v12b.mp4" a={S.hook} from={84.2} /></AbsoluteFill>)}
       {L('breastcut', 'zoom', <AbsoluteFill style={{transform: `scale(${lerp(1.05, 1.12, io(t, S.breastcut, 1.5))})`, transformOrigin: '75% 30%'}}>
         <Sync file="v12b.mp4" src="IMG_0612" a={S.breastcut} /></AbsoluteFill>)}
       {/* the tummy before (her own video), then the before profile */}
@@ -198,7 +229,7 @@ export const Reel: React.FC<{clean?: boolean}> = ({clean = false}) => {
       {L('res', 'iris', <Clip file="v93.mp4" a={S.res} from={15.5} />)}
       {L('col1', 'fade', <Collage t={t} a={S.col1} v="front" />)}
       {L('col2', 'slide', <Collage t={t} a={S.col2} v="q" />)}
-      {L('col3', 'slide', <Collage t={t} a={S.col3} v="side" />)}
+      {L('col3', 'slide', <Slider t={t} a={S.col3} b={S.col4} />)}
       {L('col4', 'slide', <Collage t={t} a={S.col4} v="back" />)}
       {L('fin', 'fade', <AbsoluteFill style={{transform: `scale(${lerp(1.0, 1.06, io(t, S.fin, S.split - S.fin))})`}}><Clip file="v93.mp4" a={S.fin} from={3.0} /></AbsoluteFill>)}
       {L('split', 'up', <Collage t={t} a={S.split} v="back" />)}
@@ -208,7 +239,7 @@ export const Reel: React.FC<{clean?: boolean}> = ({clean = false}) => {
       {!clean && <>
         <Stack t={t} a={0.5} b={S.before} y={250} w={540} plate lines={[
           {text: 'А ЧТО, ЕСЛИ ЖИР', size: 84}, {text: '*С ЖИВОТА И СПИНЫ*', size: 84}, {text: 'ПЕРЕНЕСТИ', size: 84}, {text: '*В ГРУДЬ И ЯГОДИЦЫ?*', size: 84}]} />
-        <FatMap t={t} a={0.9} b={S.breastcut} />
+        <FatMap t={t} a={S.hook + 0.15} b={S.breastcut} />
         <Stack t={t} a={S.before + 0.4} b={S.plan1} y={1380} w={800} plate anchor="bottom" lines={[
           {text: 'ЖИВОТ, КОТОРЫЙ', size: 96}, {text: '*НЕ ИСПРАВИТЬ*', size: 112}, {text: 'одними тренировками', size: 46, thin: true, italic: true, dy: 6}]} />
         <Stack t={t} a={S.plan1 + 0.4} b={S.plan2} y={1380} w={540} plate anchor="bottom" lines={[
@@ -230,7 +261,7 @@ export const Reel: React.FC<{clean?: boolean}> = ({clean = false}) => {
       </>}
 
       <Captions t={t} />
-      <Img src={staticFile('logo.png')} style={{position: 'absolute', left: 390, top: 1545, width: 300, opacity: 0.92, filter: 'brightness(0) invert(1)'}} />
+      <Logo />
     </AbsoluteFill>
   );
 };

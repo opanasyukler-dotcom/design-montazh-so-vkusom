@@ -10,6 +10,8 @@ four ready-made collages, the question «более женственную фи�
 Writes into <pub>:
   v12b.mp4     the consultation (IMG_0612, 0–134 s), 1080x1920 30 fps, no audio, her chin / the back of her head at the top edge blurred
   v11.mp4      IMG_0611 (the tummy before), her lower face at the top edge blurred (tools/body_clip.py)
+  v_or.mp4     the operating room (the fat in the syringes, OR_lipofilling.mov: the clip from the client's second link)
+  sl_<after|before>.jpg   the profile slider (the side collage's halves, full frame)
   v93.mp4      IMG_4593 (the result on the turntable), her lower face at the top edge blurred
   ph_prof.jpg  the before profile (IMG_0597), her face blurred
   col_<front|q|side|back>.jpg   the ready-made collages (ПОСЛЕ on top, ДО below) at 1080x1920
@@ -41,7 +43,7 @@ def load_audio(path, a=None, b=None):
     return np.frombuffer(subprocess.run(cmd, capture_output=True, check=True).stdout, np.float32).astype(np.float64)
 
 
-F12, F11, F93 = "IMG_0612.MOV", "IMG_0611.MOV", "IMG_4593.MP4"
+F12, F11, F93, FOR = "IMG_0612.MOV", "IMG_0611.MOV", "IMG_4593.MP4", "OR_lipofilling.mov"
 
 # ---------------------------------------------------------------- the timeline (reel seconds); voice pieces: (file, a, b, at)
 PIECES = []
@@ -77,7 +79,7 @@ def piece(f, a, b, at, exact=False, max_end=None, fade=None, cuts=()):
         PIECES.append((f, s0, s1, round(t, 3))); t += s1 - s0
     return t
 T = {}
-T["hook"] = 0.0
+T["or"] = 0.0                                             # the operating room: the fat in the syringes, under «мы весь забранный жир пересадим»
 e = piece(F12, 33.56, 37.26, 0.5, exact=True, max_end=37.28)          # «Мы весь забранный жир пересадим в область ягодиц.»
 T["breastcut"] = e + 0.25
 e = piece(F12, 40.56, 41.48, T["breastcut"], exact=True)   # «И в область груди.»
@@ -95,7 +97,7 @@ e = piece(F12, 121.74, 132.88, T["breast"] + 0.1, exact=True, max_end=132.9, cut
                                                        #   сделаем, для этого нужен имплант, понимаете?»
 T["res"] = e + 0.4
 T["col1"] = T["res"] + 2.6
-T["col2"] = T["col1"] + 2.2; T["col3"] = T["col2"] + 2.0; T["col4"] = T["col3"] + 2.0
+T["col2"] = T["col1"] + 2.2; T["col3"] = T["col2"] + 2.0; T["col4"] = T["col3"] + 4.2   # col3: the profile as a before/after slider
 T["fin"] = T["col4"] + 2.0
 e = piece(F12, 106.95, 109.00, T["fin"] + 0.4, exact=True, max_end=109.06)   # «Более женственную фигуру хотим, правильно?»
 T["split"] = e + 0.4
@@ -105,6 +107,7 @@ def at(f, s):
     for f_, a, b, t in PIECES:
         if f_ == f and a - 0.01 <= s <= b + 0.01: return round(t + s - a, 3)
     raise ValueError((f, s))
+T["hook"] = at(F12, 35.26) - 0.04                       # «…в область ягодиц»: her back, the map
 T["prof"] = at(F12, 19.46)                              # «Плюс жировые отложения…»: the before profile
 T["hips"] = at(F12, 97.16)                              # «И добавим, конечно же, проекцию.»
 
@@ -132,7 +135,8 @@ def seg(src, a, b, out):
     run("ffmpeg", "-v", "error", "-y", "-ss", str(a), "-t", str(b - a), "-i", os.path.join(SRC, src), "-an",
         "-vf", "scale=1080:1920:flags=lanczos:force_original_aspect_ratio=increase,crop=1080:1920,fps=30",
         "-c:v", "libx264", "-crf", "17", "-preset", "medium", "-pix_fmt", "yuv420p", o)
-VID = {"v12.mp4": (F12, 0.0, 134.0)}
+VID = {"v12.mp4": (F12, 0.0, 134.0), "v_or.mp4": (FOR, 4.6, 8.2)}
+seg(FOR, 4.6, 8.2, "v_or.mp4")
 seg(F12, 0.0, 134.0, "v12.mp4")
 # her chin and, in the back views, the back of her head touch the top edge: blurred, following her head (tools/body_clip.py)
 if not os.path.exists(os.path.join(PUB, "v12b.mp4")):
@@ -158,6 +162,12 @@ if not os.path.exists(o):
     cv2.imwrite(o, strong_blur(strong_blur(im, 590, 60, 360, 360), 590, 60, 300, 300), [cv2.IMWRITE_JPEG_QUALITY, 93])   # her face, ear to chin
 COL = {"front": "copy_234B3564-F2B3-48C4-ADC9-ADBCB3F22B20.jpeg", "q": "copy_FA578B41-640C-43B8-BEED-440DA474B90D.jpeg",
        "side": "copy_52232FA2-A129-4918-B41B-ABC7C6F28361.jpeg", "back": "copy_442C84AA-ACCA-43B1-A6F2-331A193D823D.jpeg"}
+# the profile slider: the collage's halves (ПОСЛЕ on top, ДО below, already aligned) each blown up to the full frame
+for k, y0 in (("after", 0), ("before", 1280)):
+    o = os.path.join(PUB, f"sl_{k}.jpg")
+    if not os.path.exists(o):
+        h = cv2.resize(cv2.imread(os.path.join(SRC, COL["side"]))[y0:y0 + 1280], (2160, 1920), interpolation=cv2.INTER_CUBIC)
+        cv2.imwrite(o, h[:, 540:1620], [cv2.IMWRITE_JPEG_QUALITY, 93])
 for k, fn in COL.items():
     o = os.path.join(PUB, f"col_{k}.jpg")
     if not os.path.exists(o): cv2.imwrite(o, cv2.resize(cv2.imread(os.path.join(SRC, fn)), (1080, 1920), interpolation=cv2.INTER_AREA), [cv2.IMWRITE_JPEG_QUALITY, 93])
@@ -186,22 +196,24 @@ def wav(fn):
     if w.getnchannels() == 2: x = x.reshape(-1, 2).mean(1)
     if w.getframerate() != SR: x = np.interp(np.arange(int(len(x) * SR / w.getframerate())) * w.getframerate() / SR, np.arange(len(x)), x)
     return x / (np.abs(x).max() + 1e-9)
-pack = wav(os.path.join(PACK, "sounds.wav"))
+HAVE_PACK = os.path.exists(os.path.join(PACK, "sounds.wav"))   # without the pack: the voice alone
+pack = wav(os.path.join(PACK, "sounds.wav")) if HAVE_PACK else np.zeros(5 * SR)
 def cut(a, b):
     x = pack[int(a * SR):int(b * SR)].copy(); f_ = int(0.008 * SR); x[:f_] *= np.linspace(0, 1, f_); x[-f_:] *= np.linspace(1, 0, f_); return x / (np.abs(x).max() + 1e-9)
 U = {"snap": cut(0.58, 0.72), "card": cut(3.15, 3.58), "roll": cut(3.98, 4.56)}
-for k in ("click", "bloom", "squish", "title_hit", "flutter"): U[k] = wav(os.path.join(PACK, "sfx_ref", f"{k}.wav"))
-KEYS = [wav(os.path.join(PACK, "keys", f)) for f in sorted(os.listdir(os.path.join(PACK, "keys")))]
+for k in ("click", "bloom", "squish", "title_hit", "flutter"): U[k] = wav(os.path.join(PACK, "sfx_ref", f"{k}.wav")) if HAVE_PACK else np.zeros(SR)
+KEYS = [wav(os.path.join(PACK, "keys", f)) for f in sorted(os.listdir(os.path.join(PACK, "keys")))] if HAVE_PACK else [np.zeros(SR)]
 sfx = np.zeros(n + 4 * SR)
 def put(x, t, g): i = int(max(0, t) * SR); s = sfx[i:i + len(x)]; s += x[:len(s)] * g
 def typing(t0, t1, step=0.075, g=0.18):
     for j, t in enumerate(np.arange(t0, t1, step)): put(KEYS[j % len(KEYS)], t, g)
 SFXT = []
 def S_(k, t, g): SFXT.append((k, round(t, 3), g)); put(U[k], t, g)
-S_("title_hit", 0.3, 0.26)
+S_("title_hit", 0.3, 0.26); S_("click", T["hook"], 0.22)
 for k in ("before", "plan1", "plan2", "breast"): S_("click", T[k] + 0.3, 0.22)
 S_("card", T["res"], 0.35)
 for k in ("col1", "col2", "col3", "col4"): S_("snap", T[k] + 0.3, 0.28)
+S_("roll", T["col3"] + 0.8, 0.2)
 S_("card", T["split"], 0.35); typing(T["split"] + 0.2, T["split"] + 1.0)
 dd = np.convolve(act, np.ones(int(0.25 * SR)) / int(0.25 * SR), "same")
 mix = vo + sfx[:n] * 0.24 * (1 - 0.5 * np.clip(dd, 0, 1))
