@@ -1,0 +1,124 @@
+"""5 live stories 9:16 «Липомоделирование: жир с живота и спины — в ягодицы и грудь» (Drive folder 1kIS2PYmQQeWKvNNhPItWMxQkF8cTe0GE):
+from the examination (the surgeon shows the zones) to the result.
+
+The patient's face is blurred beforehand by anon_lf.py (it only enters at the top edge); her nipples carry the clinic's stickers,
+the disposable briefs are opaque; the ДО profile photo (IMG_0597) is cropped below the neck. Subtitles: the surgeon's (and the
+patient's) real words, one at a time (faster-whisper word timings, checked). Every text static from the first frame, inside y 270–1600.
+1 — «А что, если жир с живота и спины не выбрасывать?»: IMG_0612 in sync, «кроме абдоминопластики, мы весь забранный жир пересадим
+    в область ягодиц… и в область груди»;
+2 — «А вот что пациентка хотела изменить в груди»: IMG_0612 in sync, «А что вас беспокоит в груди… — Размер. — Липофилинг…»;
+3 — «А вот какие зоны мы корректировали»: the surgeon's «Сделаем липосакцию полностью живота, спинки…» (IMG_0612 23.5 s) over
+    IMG_0611 (she shows the belly), the back view (IMG_0612, the surgeon's hand on the hip) and the ДО profile photo;
+4 — «А теперь посмотрите, как изменилась фигура»: the ready collages (ПОСЛЕ above, ДО below) front, three-quarter, back; silent;
+5 — «А вот так результат выглядит в движении»: the turntable IMG_4593 in one piece, from the back round to the front (it ends there),
+    the surgeon's «…более женственную фигуру хотим, правильно?» (IMG_0612 101 s) over its start; the video scaled to 84 %, its edges faded, on its own
+    black backdrop so the caption sits below the hips.
+
+usage: python3 stories_lf.py UP_DIR OUT_DIR [story numbers]
+(UP_DIR: anonymised IMG_0611/0612/4593.MP4, IMG_0597.jpg, c1/c2/c4.jpeg (the collages); its parent: fill.json, fill2.json)
+"""
+import os, sys, subprocess
+import numpy as np
+from PIL import Image
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import stories_flr as F  # noqa: E402  (reads UP_DIR OUT_DIR [n] from sys.argv)
+from stories_flr import (W, H, FPS, X, TOP, BOLD, THIN, mont, wrap, lines_h, put, pill, canvas, done, bottom, frames, sync,
+                         speech, words_in, render, dur, tighten, broll)  # noqa: E402
+
+
+def padded(n, segs, total, fo=0.4):
+    """the speech of `segs`, then silence up to `total` s"""
+    a = speech(n, segs, fo); out = a[:-4] + "p.m4a"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", a, "-af", "apad", "-t", f"{total}", "-c:a", "aac", "-b:a", "192k", out], check=True)
+    return out
+
+
+def silent(n, total):
+    out = os.path.join(F.TMP, f"s{n}.m4a")
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", "-t", f"{total}", "-c:a", "aac", out],
+                   check=True)
+    return out
+
+
+def still(img, d, z0=1.0, z1=1.06):
+    """a photo filling 9:16, slowly pushed in"""
+    im = img.convert("RGB"); n = int(round(d * FPS))
+    for i in range(n):
+        z = z0 + (z1 - z0) * i / max(1, n - 1); w, h = im.size; cw, ch = w / z, h / z
+        yield np.asarray(im.crop(((w - cw) / 2, (h - ch) / 2, (w + cw) / 2, (h + ch) / 2)).resize((W, H), Image.BICUBIC))
+
+
+def st1():
+    segs = tighten("0612", 32.05, 41.85)            # «Кроме абдоминопластики, мы весь забранный жир пересадим … и в область груди.»
+    ov, sy = bottom("А ЧТО, ЕСЛИ ЖИР\nС ЖИВОТА И СПИНЫ\nНЕ ВЫБРАСЫВАТЬ?", "l", 58,
+                    "Сегодня покажу результат\nодной из наших комплексных операций")
+    render(1, sync(segs), speech(1, segs), ov, words_in(segs), sy)
+
+
+def st2():
+    segs = tighten("0612", 121.75, 133.4)          # «А что вас беспокоит в груди, вы мне скажите? — Размер. — Липофилинг … Понимаете?»
+    ov, sy = bottom("А ВОТ ЧТО ПАЦИЕНТКА\nХОТЕЛА ИЗМЕНИТЬ В ГРУДИ", "l", 54,
+                    "В этом случае выбрали увеличение\nсобственной жировой тканью\nбез подтяжки")
+    render(2, sync(segs), speech(2, segs), ov, words_in(segs), sy)
+
+
+def st3():
+    voice = tighten("0612", 23.35, 30.95)           # «Сделаем липосакцию полностью живота, спинки, липосакция у нас 360, руки мы будем делать.»
+    prof = Image.open(os.path.join(F.SRC, "IMG_0597.jpg")).crop((175, 560, 1885, 3600))     # ДО in profile, below the neck
+    total = dur(voice) + 0.6
+
+    def gen():
+        yield from broll([("0611", 1.0, 3.0), ("0612", 87.6, 2.3)], 5.3)
+        yield from still(prof, total - 5.3)
+    ov, sy = bottom("А ВОТ КАКИЕ ЗОНЫ\nМЫ КОРРЕКТИРОВАЛИ", "l", 56,
+                    "Также выполнили абдоминопластику,\nкоррекцию внутренней поверхности бёдер\nи липофилинг ягодиц")
+    render(3, gen(), padded(3, voice, total), ov, words_in(voice), sy)
+
+
+def st4():
+    im, dr = canvas(); fh, fp = mont(52, BOLD), mont(38, THIN)
+    hr = wrap("А ТЕПЕРЬ ПОСМОТРИТЕ,\nКАК ИЗМЕНИЛАСЬ ФИГУРА", fh, W - 2 * X)
+    pr = wrap("Убрали избытки кожи живота,\nскорректировали жировые отложения\nи добавили объём там, где его не хватало", fp, W - 2 * X)
+    y = put(dr, hr, fh, 52, 1.12, W / 2, TOP, "c") + 18
+    y = put(dr, pr, fp, 38, 1.32, W / 2, y, "c") + 34
+    ch = H - int(y); cw = int(round(ch * 1440 / 2560)); cx = (W - cw) // 2; cy = int(y)
+    pill(dr, X, cy + 14, "ПОСЛЕ"); pill(dr, X, cy + ch // 2 + 14, "ДО")
+    ov = done(im)
+    cols = []
+    for c in ("c1", "c4", "c2"):                    # front, three-quarter, back
+        bg = np.zeros((H, W, 3), np.uint8)
+        bg[cy:cy + ch, cx:cx + cw] = np.asarray(Image.open(os.path.join(F.SRC, c + ".jpeg")).convert("RGB").resize((cw, ch), Image.LANCZOS))
+        cols.append(bg.astype(np.float32))
+    hold, xf = 3.4, 0.4
+    total = len(cols) * hold + (len(cols) - 1) * xf
+
+    def gen():
+        for i, c in enumerate(cols):
+            for _ in range(int(round(hold * FPS))): yield c.astype(np.uint8)
+            if i + 1 < len(cols):
+                n = int(round(xf * FPS))
+                for k in range(n): a = (k + 1) / (n + 1); yield (c * (1 - a) + cols[i + 1] * a).astype(np.uint8)
+    render(4, gen(), silent(4, total), ov)
+
+
+def st5():
+    voice = tighten("0612", 101.17, 109.03)          # «Нужно просто убрать объёмы, чтобы спинка казалась меньше, а бёдра казались шире. Более женственную фигуру хотим, правильно?»
+    a, b = 4.0, 21.2                                 # the turntable from the back round to the front
+    sc = 0.84; vw, vh = int(W * sc), int(H * sc); x0 = (W - vw) // 2
+    fade = (np.clip((vh - np.arange(vh)) / 220, 0, 1)[:, None] *
+            np.clip(np.minimum(np.arange(vw), vw - 1 - np.arange(vw)) / 90, 0, 1)[None, :])[..., None].astype(np.float32)
+
+    def gen():
+        for fr in frames("4593", a, b - a):
+            bg = np.zeros((H, W, 3), np.uint8)
+            small = np.asarray(Image.fromarray(fr).resize((vw, vh), Image.LANCZOS)).astype(np.float32) * fade
+            bg[:vh, x0:x0 + vw] = small.astype(np.uint8); yield bg
+    ov, sy = bottom("А ВОТ ТАК РЕЗУЛЬТАТ\nВЫГЛЯДИТ В ДВИЖЕНИИ", "l", 54,
+                    "При липомоделировании мы учитываем\nпропорции всей фигуры.\nВозможность переноса жира и объём\n"
+                    "коррекции определяются индивидуально")
+    render(5, gen(), padded(5, voice, b - a, 0.06), ov, words_in(voice), sy)
+
+
+if __name__ == "__main__":
+    for n, f in [(1, st1), (2, st2), (3, st3), (4, st4), (5, st5)]:
+        if not F.ONLY or n in F.ONLY: f()
