@@ -169,7 +169,7 @@ const Pill: React.FC<{t: number; a: number; b: number; text: string; y: number}>
 };
 
 /* ------------------------------------------------------------------ the reel */
-export const Reel: React.FC = () => {
+export const Reel: React.FC<{clean?: boolean}> = ({clean = false}) => {
   const t = useCurrentFrame() / FPS;
   const body = useBody();
   const L = (name: string, tr: Tr, node: React.ReactNode) => <Layer key={name} t={t} a={S[name]} b={end(name)} tr={tr}>{node}</Layer>;
@@ -194,7 +194,7 @@ export const Reel: React.FC = () => {
         {t >= kb2 && <AbsoluteFill style={{opacity: io(t, kb2, 0.45)}}><Clip file="v_before.mp4" a={kb2} from={20.2} /></AbsoluteFill>}
       </>)}
       {L('fdl', 'fade', <Sync file="v4498.mp4" src="IMG_4498" a={S.fdl} />)}
-      {vis('d3') && L('d3', 'iris', <FleurDeLis3D t={t} k={keys} d={body} />)}
+      {vis('d3') && L('d3', 'iris', <FleurDeLis3D t={t} k={keys} d={body} clean={clean} />)}
       {L('or', 'zoom', <Sync file="v4531.mp4" src="IMG_4531" a={S.or} />)}
       {L('why', 'cut', <Sync file="v4531.mp4" src="IMG_4531" a={S.why} />)}
       {L('dress', 'slide', <Sync file="v4559.mp4" src="IMG_4559" a={S.dress} />)}
@@ -205,7 +205,8 @@ export const Reel: React.FC = () => {
         {t >= fin2 && <AbsoluteFill style={{opacity: io(t, fin2, 0.5)}}><Clip file="v4558.mp4" a={fin2} from={47.6} /></AbsoluteFill>}
       </>)}
 
-      {/* ---------------- the words */}
+      {/* ---------------- the words (left out of the clean archive version) */}
+      {!clean && <>
       <Stack t={t} a={0.5} b={S.hook2 + 0.2} y={1390} anchor="bottom" lines={[
         {text: 'ОЙ, МАМА,', size: 128}, {text: '*ЭТО Я?!*', size: 150}]} />
       <Pill t={t} a={S.hook2 + 0.3} b={S.kg} text="ПЕРВЫЙ ВЗГЛЯД В ЗЕРКАЛО" y={262} />
@@ -235,6 +236,8 @@ export const Reel: React.FC = () => {
       {t >= promise + 0.8 && <div style={{position: 'absolute', left: 540, top: 1000, transform: `translate(-50%, -50%) scale(${lerp(0.6, 1, spr(t, promise + 0.8, 12))})`,
         opacity: clamp(spr(t, promise + 0.8, 12) * 2), padding: '16px 34px', borderRadius: 999, background: PINK, fontFamily: MONT, fontWeight: 600, fontSize: 32, color: NAVY,
         whiteSpace: 'nowrap', boxShadow: '0 12px 30px rgba(0,5,20,0.35)'}}>Подписывайтесь, чтобы не пропустить!</div>}
+
+      </>}
 
       <Captions t={t} />
       <Img src={staticFile('logo.png')} style={{position: 'absolute', left: 390, top: 1545, width: 300, opacity: 0.92, filter: 'brightness(0) invert(1)'}} />

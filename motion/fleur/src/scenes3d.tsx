@@ -137,7 +137,7 @@ export type FdlKeys = {a: number; draw: number; hor: number; ver: number; res: n
 /** abdominoplasty fleur-de-lis as a 3D scheme: the torso after a big weight loss (the apron, the rolls), the marking (the low
     transverse lens and the midline lens), the skin pulled down (the horizontal scar), then from the sides to the midline (the
     vertical scar): the inverted T. Labels sit beside the torso, inside the safe area. */
-export const FleurDeLis3D: React.FC<{t: number; k: FdlKeys; d: BodyData | null}> = ({t, k, d}) => {
+export const FleurDeLis3D: React.FC<{t: number; k: FdlKeys; d: BodyData | null; clean?: boolean}> = ({t, k, d, clean = false}) => {
   const skin = useSkin();
   const anchors = useMemo(() => d ? {
     hScar: surf(d, 0.95, 1.30 + 0.16 * 0.95 * 0.95), vScar: surf(d, 0.0, 3.3),
@@ -189,7 +189,7 @@ export const FleurDeLis3D: React.FC<{t: number; k: FdlKeys; d: BodyData | null}>
       </ThreeCanvas>
       {/* the figure fades out above the bottom edge of the safe area */}
       <div style={{position: 'absolute', left: 0, top: 1380, width: W, height: H - 1380, background: `linear-gradient(180deg, rgba(0,12,40,0) 0%, ${NAVY} 40%, ${NAVY} 100%)`}} />
-      {labels.map((L, i) => {
+      {!clean && labels.map((L, i) => {
         const p = eo(t, L.a, 0.45) * o; if (p <= 0) return null;
         const q = scr(L.at);
         const tx = 590, ty = L.y;
