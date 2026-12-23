@@ -1,6 +1,7 @@
 """A 'before' video at its own framing (scaled to 1080x1920, nothing cut off, nothing blacked out): her face, at the top
 of the frame, blurred (a soft ellipse that follows her head), and a tattoo blurred.
 usage: python3 tools/body_clip.py SRC OUT START END HEAD [TATTOO]
+  (env HEAD_BLUR=strong: a wider, taller ellipse over the head, pixelated and then blurred)
   HEAD    how far down from the top edge her face reaches, as a fraction of the height (the blur covers it with a margin)
   TATTOO  "x,y,r": the tattoo in the first frame (1080x1920 px), followed as the darkest spot near where it was; or
           "t:x:y/t:x:y/...@r": its positions at clip times (s), interpolated; blurred only within those times"""
@@ -25,6 +26,17 @@ def blur_ellipse(f, cx, cy, rx, ry, sigma):
     m = np.clip(cv2.GaussianBlur(m, (0, 0), max(rx, ry) * 0.18) * 1.5, 0, 1)[..., None]
     f[Y0:Y1, X0:X1] = (roi * (1 - m) + bl * m).astype(np.uint8)
 
+import os
+STRONG = os.environ.get('HEAD_BLUR') == 'strong'
+def pixel_ellipse(f, cx, cy, rx, ry):
+    X0, Y0, X1, Y1 = max(0, int(cx - rx * 1.3)), max(0, int(cy - ry * 1.3)), min(W, int(cx + rx * 1.3)), min(H, int(cy + ry * 1.3))
+    if X1 - X0 < 16 or Y1 - Y0 < 16: return
+    roi = f[Y0:Y1, X0:X1]; h, w = roi.shape[:2]
+    sm = cv2.resize(cv2.resize(roi, (max(1, w // 24), max(1, h // 24)), interpolation=cv2.INTER_AREA), (w, h), interpolation=cv2.INTER_LINEAR)
+    sm = cv2.GaussianBlur(sm, (0, 0), 16).astype(np.float32)
+    m = np.zeros((h, w), np.float32); cv2.ellipse(m, (int(cx - X0), int(cy - Y0)), (int(rx), int(ry)), 0, 0, 360, 1, -1)
+    m = np.clip(cv2.GaussianBlur(m, (0, 0), max(rx, ry) * 0.12) * 1.4, 0, 1)[..., None]
+    f[Y0:Y1, X0:X1] = (roi * (1 - m) + sm * m).astype(np.uint8)
 hd = int(head * H); hx = None; n = 0
 while True:
     buf = dec.stdout.read(W * H * 3)
@@ -33,7 +45,9 @@ while True:
     # the head: the lit (not black background) pixels in the top rows, their mean column
     g = cv2.cvtColor(f[:max(hd, 8)], cv2.COLOR_BGR2GRAY); cols = (g > 60).sum(0).astype(np.float32)
     if cols.sum() > 50: x = float((cols * np.arange(W)).sum() / cols.sum()); hx = x if hx is None else 0.8 * hx + 0.2 * x
-    if hx is not None: blur_ellipse(f, hx, 0, 270, hd * 1.35, 36)
+    if hx is not None:
+        if STRONG: pixel_ellipse(f, hx, 0, 380, hd * 1.9)
+        else: blur_ellipse(f, hx, 0, 270, hd * 1.35, 36)
     if track:
         x, y, r = track; gg0 = cv2.cvtColor(f, cv2.COLOR_BGR2GRAY)
         R = int(r * 1.3); x0, y0 = int(max(0, x - R)), int(max(0, y - R)); x1, y1 = int(min(W, x + R)), int(min(H, y + R))

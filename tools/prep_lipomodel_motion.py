@@ -18,6 +18,7 @@ Writes into <pub>:
 usage: python3 tools/prep_lipomodel_motion.py <drive dir> <models dir> <sound pack dir> <pub dir>
 """
 import os, sys, json, subprocess, wave, numpy as np, cv2
+os.environ["HEAD_BLUR"] = "strong"                        # her face and the back of her head: wide and strong
 
 SRC, MODELS, PACK, PUB = sys.argv[1:5]
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -62,26 +63,34 @@ def breath(f, a, b, max_end=None):
     if max_end is not None: e = min(e, max_end)
     return round(max(0, min(st, a)), 3), round(e, 3)
 FADE = {}
-def piece(f, a, b, at, exact=False, max_end=None, fade=None):
+def piece(f, a, b, at, exact=False, max_end=None, fade=None, cuts=()):
+    """a whole phrase from a to b, heard from reel time at; cuts: (c0, c1) source spans taken out (her «ааа», «ммм»), the rest
+    joined end to end with short fades"""
     a2, b2 = breath(f, a, b, max_end); a2 = max(a2, a - at + 0.01)
-    if exact: a2 = a; FADE[len(PIECES)] = (0.05, 0.16)
-    if fade: FADE[len(PIECES)] = fade
-    PIECES.append((f, a2, b2, at - (a - a2))); return at - (a - a2) + (b2 - a2)
+    fi, fo = (0.05, 0.16) if exact else (0.03, 0.16)
+    if exact: a2 = a
+    if fade: fi, fo = fade
+    t = at - (a - a2); edges = [a2] + [v for c in cuts for v in c] + [b2]
+    for k in range(0, len(edges), 2):
+        s0, s1 = edges[k], edges[k + 1]
+        FADE[len(PIECES)] = (fi if k == 0 else 0.012, fo if k + 2 == len(edges) else 0.012)
+        PIECES.append((f, s0, s1, round(t, 3))); t += s1 - s0
+    return t
 T = {}
 T["hook"] = 0.0
 e = piece(F12, 33.56, 37.26, 0.5, exact=True, max_end=37.28)          # «Мы весь забранный жир пересадим в область ягодиц.»
 T["breastcut"] = e + 0.25
 e = piece(F12, 40.56, 41.48, T["breastcut"], exact=True)   # «И в область груди.»
 T["before"] = e + 0.4
-e = piece(F12, 13.78, 23.28, T["before"] + 0.2, max_end=23.31)        # «Здесь достаточно большое количество растяжек, поэтому спортом, к сожалению, это не уберётся.
+e = piece(F12, 14.28, 23.28, T["before"] + 0.2, exact=True, max_end=23.31, cuts=[(20.86, 21.22)])        # «Здесь достаточно большое количество растяжек, поэтому спортом, к сожалению, это не уберётся.
                                                        #   Плюс жировые отложения есть, которые мы тоже уменьшим.»
 T["plan1"] = e + 0.3
 e = piece(F12, 23.32, 30.60, T["plan1"] + 0.1, max_end=30.78)         # «Сделаем липосакцию полностью живота, спинки. Липосакция у нас 360, руки мы будем делать.»
 T["plan2"] = e + 0.3
-e = piece(F12, 89.64, 99.24, T["plan2"] + 0.1, exact=True)         # «Добавим обязательно, немножко расширим бёдра в этой зоне, чтобы здесь более округлый контур был.
+e = piece(F12, 89.64, 99.24, T["plan2"] + 0.1, exact=True, cuts=[(90.62, 91.00), (95.00, 95.32)])         # «Добавим обязательно, немножко расширим бёдра в этой зоне, чтобы здесь более округлый контур был.
                                                        #   И добавим, конечно же, проекцию.»
 T["breast"] = e + 0.3
-e = piece(F12, 121.74, 132.88, T["breast"] + 0.1, exact=True, max_end=132.9)   # «А что вас беспокоит в груди? Вы мне скажите.» — «Размер.» — «Липофилинг
+e = piece(F12, 121.74, 132.88, T["breast"] + 0.1, exact=True, max_end=132.9, cuts=[(131.78, 132.35)])   # «А что вас беспокоит в груди? Вы мне скажите.» — «Размер.» — «Липофилинг
                                                        #   увеличивает на размер, на полтора, это вы тоже знаете. То есть какой-то огромный размер мы не
                                                        #   сделаем, для этого нужен имплант, понимаете?»
 T["res"] = e + 0.4
@@ -102,7 +111,7 @@ T["hips"] = at(F12, 97.16)                              # «И добавим, �
 LINES = [
     (F12, 33.56, 35.26, "хирург", "Мы весь забранный жир пересадим"), (F12, 35.26, 37.26, "", "в область ягодиц."),
     (F12, 40.56, 41.48, "", "И в область груди."),
-    (F12, 13.78, 16.70, "", "Здесь достаточно большое количество растяжек,"), (F12, 16.70, 19.46, "", "поэтому спортом, к сожалению, это не уберётся."),
+    (F12, 14.30, 16.70, "", "Здесь достаточно большое количество растяжек,"), (F12, 16.70, 19.46, "", "поэтому спортом, к сожалению, это не уберётся."),
     (F12, 19.46, 21.48, "", "Плюс жировые отложения есть,"), (F12, 21.58, 23.28, "", "которые мы тоже уменьшим."),
     (F12, 23.32, 27.20, "", "Сделаем липосакцию полностью живота, спинки."), (F12, 27.78, 28.86, "", "Липосакция у нас 360,"),
     (F12, 29.32, 30.60, "", "руки мы будем делать."),
@@ -127,9 +136,9 @@ VID = {"v12.mp4": (F12, 0.0, 134.0)}
 seg(F12, 0.0, 134.0, "v12.mp4")
 # her chin and, in the back views, the back of her head touch the top edge: blurred, following her head (tools/body_clip.py)
 if not os.path.exists(os.path.join(PUB, "v12b.mp4")):
-    run("python3", os.path.join(HERE, "body_clip.py"), os.path.join(PUB, "v12.mp4"), os.path.join(PUB, "v12b.mp4"), "0", "134", "0.07")
+    run("python3", os.path.join(HERE, "body_clip.py"), os.path.join(PUB, "v12.mp4"), os.path.join(PUB, "v12b.mp4"), "0", "134", "0.09")
 VID["v12b.mp4"] = VID.pop("v12.mp4")
-for o, f, b, head in (("v11.mp4", F11, 11.8, "0.08"), ("v93.mp4", F93, 36.3, "0.11")):
+for o, f, b, head in (("v11.mp4", F11, 11.8, "0.10"), ("v93.mp4", F93, 36.3, "0.13")):
     if not os.path.exists(os.path.join(PUB, o)):
         run("python3", os.path.join(HERE, "body_clip.py"), os.path.join(SRC, f), os.path.join(PUB, o), "0", str(b), head)
     VID[o] = (f, 0.0, b)
@@ -146,7 +155,7 @@ if not os.path.exists(o):
     import pillow_heif; pillow_heif.register_heif_opener()
     im = np.array(ImageOps.exif_transpose(Image.open(os.path.join(SRC, "IMG_0597.heic"))).convert("RGB"))[..., ::-1]
     im = cv2.resize(im, (1080, 1920), interpolation=cv2.INTER_AREA)
-    cv2.imwrite(o, strong_blur(im, 560, 70, 230, 230), [cv2.IMWRITE_JPEG_QUALITY, 93])   # her face, ear to chin
+    cv2.imwrite(o, strong_blur(strong_blur(im, 590, 60, 360, 360), 590, 60, 300, 300), [cv2.IMWRITE_JPEG_QUALITY, 93])   # her face, ear to chin
 COL = {"front": "copy_234B3564-F2B3-48C4-ADC9-ADBCB3F22B20.jpeg", "q": "copy_FA578B41-640C-43B8-BEED-440DA474B90D.jpeg",
        "side": "copy_52232FA2-A129-4918-B41B-ABC7C6F28361.jpeg", "back": "copy_442C84AA-ACCA-43B1-A6F2-331A193D823D.jpeg"}
 for k, fn in COL.items():
@@ -157,10 +166,19 @@ for k, fn in COL.items():
 def hp(x, fc):
     X = np.fft.rfft(x); f = np.fft.rfftfreq(len(x), 1 / SR); return np.fft.irfft(X * (f / np.sqrt(f ** 2 + fc ** 2)), len(x))
 n = int(DUR * SR); vo = np.zeros(n); act = np.zeros(n)
+XS, GRP = [], []
 for k_, (f, a, b, t) in enumerate(PIECES):
-    x = hp(load_audio(clean(f), a, b), 80)
+    x = hp(load_audio(clean(f), max(0, a - 0.02), b + 0.02), 80)[int(min(a, 0.02) * SR):]  # filtered with a margin: no click at a joint
+    x = x[:max(1, int((b - a) * SR))]
     fi, fo = (int(v * SR) for v in FADE.get(k_, (0.03, 0.16))); x[:fi] *= np.linspace(0, 1, fi); x[-fo:] *= np.linspace(1, 0, fo)
-    r = np.sqrt(np.mean(x[:len(x) // 960 * 960].reshape(-1, 960) ** 2, 1)); g = 0.1 / (np.sqrt(np.mean(np.sort(r)[-max(1, len(r) * 2 // 5):] ** 2)) + 1e-6)
+    joined = k_ and abs(t - (PIECES[k_ - 1][3] + PIECES[k_ - 1][2] - PIECES[k_ - 1][1])) < 2e-3
+    GRP.append(GRP[-1] if joined else k_); XS.append(x)
+GAIN = {}
+for g_ in set(GRP):                                      # one gain per phrase, whatever was cut out of it
+    x = np.concatenate([XS[k] for k in range(len(XS)) if GRP[k] == g_])
+    r = np.sqrt(np.mean(x[:len(x) // 960 * 960].reshape(-1, 960) ** 2, 1)); GAIN[g_] = 0.1 / (np.sqrt(np.mean(np.sort(r)[-max(1, len(r) * 2 // 5):] ** 2)) + 1e-6)
+for k_, (f, a, b, t) in enumerate(PIECES):
+    x = XS[k_]; g = GAIN[GRP[k_]]
     i = int(t * SR); vo[i:i + len(x)] += (x * g)[:n - i]; act[max(0, i - int(0.2 * SR)):i + len(x) + int(0.1 * SR)] = 1
 vo = np.tanh(vo * 2.2) / 2.2
 def wav(fn):
