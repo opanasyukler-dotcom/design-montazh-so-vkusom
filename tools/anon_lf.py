@@ -10,9 +10,9 @@ import numpy as np
 from PIL import Image, ImageFilter
 
 W, H, FPS = 1080, 1920, 30
-BAND = {"0611": (250, 330, [(0, 99)]),                          # she stands close: lips/chin at the top all the way
-        "0612": (250, 330, [(0, 77), (109.5, 999)]),             # not over the back view (her head is out of the frame there)
-        "4593": (310, 380, [(0, 99)])}                           # the turntable: the profile reaches lower
+BAND = {"0611": (150, 200, [(0, 99)]),                          # she stands close: lips/chin at the top all the way
+        "0612": (130, 180, [(0, 77), (109.5, 999)]),             # not over the back view (her head is out of the frame there)
+        "4593": (300, 340, [(0, 99)])}                           # the turntable: the profile reaches lower
 
 
 def run(src, out, name):
