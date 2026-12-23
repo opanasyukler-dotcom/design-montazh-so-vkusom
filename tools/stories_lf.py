@@ -4,7 +4,7 @@ from the examination (the surgeon shows the zones) to the result.
 The patient's face is blurred beforehand by anon_lf.py (it only enters at the top edge); her nipples carry the clinic's stickers,
 the disposable briefs are opaque; the ДО profile photo (IMG_0597) is cropped below the neck. Subtitles: the surgeon's (and the
 patient's) real words, one at a time (faster-whisper word timings, checked). Every text static from the first frame, inside y 270–1600.
-1 — «А что, если жир с живота и спины не выбрасывать?»: IMG_0612 in sync, «кроме абдоминопластики, мы весь забранный жир пересадим
+1 — «Не спешите снижать вес»: IMG_0612 in sync, «кроме абдоминопластики, мы весь забранный жир пересадим
     в область ягодиц… и в область груди»;
 2 — «А вот что пациентка хотела изменить в груди»: IMG_0612 in sync, «А что вас беспокоит в груди… — Размер. — Липофилинг…»;
 3 — «А вот какие зоны мы корректировали»: the surgeon's «Сделаем липосакцию полностью живота, спинки…» (IMG_0612 23.5 s) over
@@ -12,7 +12,8 @@ patient's) real words, one at a time (faster-whisper word timings, checked). Eve
 4 — «А теперь посмотрите, как изменилась фигура»: the ready collages full screen (ПОСЛЕ above, ДО below) front, three-quarter, back, the text in the middle; silent;
 5 — «А вот так результат выглядит в движении»: the turntable IMG_4593 in one piece, from the back round to the front (it ends there),
     the surgeon's «…более женственную фигуру хотим, правильно?» (IMG_0612 101 s) over its start; the video scaled to 84 %, its edges faded, on its own
-    black backdrop so the caption sits below the hips.
+    black backdrop so the caption sits below the hips;
+6 — the closing slide: the three breast lipofilling cases (cases.jpg, the card sent in the chat) and the test.
 
 usage: python3 stories_lf.py UP_DIR OUT_DIR [story numbers]
 (UP_DIR: anonymised IMG_0611/0612/4593.MP4, IMG_0597.jpg, c1/c2/c4.jpeg (the collages); its parent: fill.json, fill2.json)
@@ -50,8 +51,7 @@ def still(img, d, z0=1.0, z1=1.06):
 
 def st1():
     segs = tighten("0612", 32.05, 41.85)            # «Кроме абдоминопластики, мы весь забранный жир пересадим … и в область груди.»
-    ov, sy = bottom("А ЧТО, ЕСЛИ ЖИР\nС ЖИВОТА И СПИНЫ\nНЕ ВЫБРАСЫВАТЬ?", "l", 58,
-                    "Сегодня покажу результат\nодной из наших комплексных операций")
+    ov, sy = bottom("НЕ СПЕШИТЕ\nСНИЖАТЬ ВЕС", "l", 62, "Жировая ткань\nнам ещё понадобится")
     render(1, sync(segs), speech(1, segs), ov, words_in(segs), sy)
 
 
@@ -118,6 +118,31 @@ def st5():
     render(5, gen(), padded(5, voice, b - a, 0.06), ov, words_in(voice), sy)
 
 
+def st6():
+    """the closing slide: the clinic's card of three breast cases (ДО/ПОСЛЕ, its own header cropped off), «Приготовьтесь удивляться!»,
+    no implants — lipofilling in all three; the test (the link sticker goes below the text); silent"""
+    from PIL import ImageDraw
+    card = Image.open(os.path.join(F.SRC, "cases.jpg")).convert("RGB")
+    bgc = card.getpixel((10, 600)); card = card.crop((0, 185, card.width, card.height))
+    im, dr = canvas(); fh, fp = mont(56, BOLD), mont(40, THIN)
+    dr.rectangle((0, 0, W * F.S, H * F.S), fill=tuple(bgc) + (255,))
+    y = put(dr, wrap("ПРИГОТОВЬТЕСЬ\nУДИВЛЯТЬСЯ!", fh, W - 2 * X), fh, 56, 1.12, W / 2, TOP, "c") + 30
+    p1 = wrap("Ни у одной из пациенток на фото\nнет имплантов.\nВо всех трёх случаях я выполнила\nлипофилинг груди", fp, W - 2 * X)
+    p2 = wrap("Оставляю для вас тест, он предварительно\nдаст рекомендации, подойдёт ли вам\nтакой метод коррекции", fp, W - 2 * X)
+    ty = F.BOT - lines_h(p1, 40, 1.3) - 24 - lines_h(p2, 40, 1.3)      # the text ends at the safe bottom
+    ch = int(ty - 34 - y); cw = int(round(ch * card.width / card.height)); cx = (W - cw) // 2
+    m = Image.new("L", (cw * F.S, ch * F.S), 0); ImageDraw.Draw(m).rounded_rectangle((0, 0, cw * F.S - 1, ch * F.S - 1), 26 * F.S, fill=255)
+    im.paste(card.resize((cw * F.S, ch * F.S), Image.LANCZOS), (cx * F.S, int(y) * F.S), m)
+    y = put(dr, p1, fp, 40, 1.3, W / 2, ty, "c") + 24
+    y = put(dr, p2, fp, 40, 1.3, W / 2, y, "c")
+    print("text bottom", y)
+    fr = np.asarray(done(im).convert("RGB")); total = 8.0
+
+    def gen():
+        for _ in range(int(total * FPS)): yield fr
+    render(6, gen(), silent(6, total), Image.new("RGBA", (W, H), (0, 0, 0, 0)))
+
+
 if __name__ == "__main__":
-    for n, f in [(1, st1), (2, st2), (3, st3), (4, st4), (5, st5)]:
+    for n, f in [(1, st1), (2, st2), (3, st3), (4, st4), (5, st5), (6, st6)]:
         if not F.ONLY or n in F.ONLY: f()
