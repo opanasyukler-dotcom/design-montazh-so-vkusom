@@ -73,8 +73,8 @@ def sticker(img, x, y, r):
 def blur(img, x, y, rx, ry):
     m = np.zeros((h, w), np.uint8); cv2.ellipse(m, (int(x), int(y)), (int(rx), int(ry)), 0, 0, 360, 255, -1, cv2.LINE_AA)
     m = cv2.GaussianBlur(m, (0, 0), 6)[..., None] / 255.0
-    sm = cv2.resize(cv2.resize(img, (w // 26, h // 26), interpolation=cv2.INTER_AREA), (w, h), interpolation=cv2.INTER_LINEAR)
-    sm = cv2.GaussianBlur(sm, (0, 0), 6)
+    sm = cv2.resize(cv2.resize(img, (w // 16, h // 16), interpolation=cv2.INTER_AREA), (w, h), interpolation=cv2.INTER_LINEAR)
+    sm = cv2.GaussianBlur(sm, (0, 0), 14)
     img[:] = (sm * m + img * (1 - m)).astype(np.uint8)
 cap.set(cv2.CAP_PROP_POS_FRAMES, 0); i = 0
 while True:
