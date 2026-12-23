@@ -1,4 +1,4 @@
-import React, {useEffect, useState} from 'react';
+import React, {createContext, useContext, useEffect, useState} from 'react';
 import {AbsoluteFill, Audio, Img, OffthreadVideo, Sequence, continueRender, delayRender, staticFile, useCurrentFrame} from 'remotion';
 import {BEBAS, DUR, FPS, LINES, MONT, NAVY, PIECES, PINK, S, SRC, WHITE, at, clamp, eo, io, lerp, spr, win} from './lib';
 import {Check, Words} from './ui';
@@ -48,11 +48,16 @@ const Layer: React.FC<{t: number; a: number; b: number; tr?: Tr; children: React
   if (tr === 'wipe') style = {clipPath: `polygon(0 0, ${lerp(0, 220, p)}% 0, ${lerp(-120, 100, p)}% 100%, 0 100%)`};
   return <AbsoluteFill style={style}><AbsoluteFill style={{transform: `scale(${lerp(1.0, 1.04, clamp((t - a) / Math.max(1, b - a)))})`}}>{children}</AbsoluteFill></AbsoluteFill>;
 };
-const Clip: React.FC<{file: string; a: number; from: number; style?: React.CSSProperties}> = ({file, a, from, style}) => (
-  <Sequence from={Math.round(a * FPS)} layout="none">
-    <OffthreadVideo src={staticFile(file)} muted startFrom={Math.max(0, Math.round(from * FPS))} style={{position: 'absolute', width: 1080, height: 1920, ...style}} />
-  </Sequence>
-);
+/** the mirrored version flips the footage only (the words and the 3D scheme stay as they are) */
+const Mirror = createContext(false);
+const Clip: React.FC<{file: string; a: number; from: number; style?: React.CSSProperties}> = ({file, a, from, style}) => {
+  const m = useContext(Mirror);
+  return (
+    <Sequence from={Math.round(a * FPS)} layout="none">
+      <OffthreadVideo src={staticFile(file)} muted startFrom={Math.max(0, Math.round(from * FPS))} style={{position: 'absolute', width: 1080, height: 1920, ...(m ? {transform: 'scaleX(-1)'} : {}), ...style}} />
+    </Sequence>
+  );
+};
 /** the source second of file f heard at reel time r (from the voice piece that holds r, or the next one) */
 const srcAt = (f: string, r: number) => {
   const ps = PIECES.filter((p) => p.f.startsWith(f)).sort((x, y) => x.t - y.t);
@@ -178,7 +183,7 @@ const Pill: React.FC<{t: number; a: number; b: number; text: string; y: number}>
 };
 
 /* ------------------------------------------------------------------ the reel */
-export const Reel: React.FC<{clean?: boolean}> = ({clean = false}) => {
+export const Reel: React.FC<{clean?: boolean; mirror?: boolean; noOr?: boolean}> = ({clean = false, mirror = false, noOr = false}) => {
   const t = useCurrentFrame() / FPS;
   const body = useBody();
   const L = (name: string, tr: Tr, node: React.ReactNode) => <Layer key={name} t={t} a={S[name]} b={end(name)} tr={tr}>{node}</Layer>;
@@ -189,6 +194,7 @@ export const Reel: React.FC<{clean?: boolean}> = ({clean = false}) => {
   const fin2 = S.fin + 1.7;                                  // the final shot: the surgeon beside her
   const promise = S.fin + 2.5;
   return (
+    <Mirror.Provider value={mirror}>
     <AbsoluteFill style={{background: NAVY}}>
       <Fonts />
       <Audio src={staticFile('audio.wav')} />
@@ -197,7 +203,7 @@ export const Reel: React.FC<{clean?: boolean}> = ({clean = false}) => {
       {L('hook', 'cut', <AbsoluteFill style={{opacity: eo(t, 0, 0.35)}}><Sync file="v4558.mp4" src="IMG_4558" a={0} /></AbsoluteFill>)}
       {L('hook2', 'fade', <Sync file="v4558.mp4" src="IMG_4558" a={S.hook2} />)}
       {/* the first 3 s seen on the operating table (the fleur-de-lis marking), her «Ой, мама, это я?!» heard over it; then the mirror */}
-      {t < 3.3 && <AbsoluteFill style={{opacity: 1 - io(t, 2.8, 0.5), transform: `scale(${lerp(1.04, 1.12, io(t, 0, 3.3))})`, transformOrigin: '45% 60%'}}>
+      {!noOr && t < 3.3 && <AbsoluteFill style={{opacity: 1 - io(t, 2.8, 0.5), transform: `scale(${lerp(1.04, 1.12, io(t, 0, 3.3))})`, transformOrigin: '45% 60%'}}>
         <Clip file="v4531.mp4" a={0} from={8.0} /></AbsoluteFill>}
       {/* back to before: the skin on the exam, then the before clip */}
       {L('kg', 'wipe', <>
@@ -254,6 +260,7 @@ export const Reel: React.FC<{clean?: boolean}> = ({clean = false}) => {
       <Captions t={t} />
       <Logo />
     </AbsoluteFill>
+    </Mirror.Provider>
   );
 };
 const W_ = 1080;
