@@ -9,7 +9,7 @@ patient's) real words, one at a time (faster-whisper word timings, checked). Eve
 2 — «А вот что пациентка хотела изменить в груди»: IMG_0612 in sync, «А что вас беспокоит в груди… — Размер. — Липофилинг…»;
 3 — «А вот какие зоны мы корректировали»: the surgeon's «Сделаем липосакцию полностью живота, спинки…» (IMG_0612 23.5 s) over
     IMG_0611 (she shows the belly), the back view (IMG_0612, the surgeon's hand on the hip) and the ДО profile photo;
-4 — «А теперь посмотрите, как изменилась фигура»: the ready collages (ПОСЛЕ above, ДО below) front, three-quarter, back; silent;
+4 — «А теперь посмотрите, как изменилась фигура»: the ready collages full screen (ПОСЛЕ above, ДО below) front, three-quarter, back, the text in the middle; silent;
 5 — «А вот так результат выглядит в движении»: the turntable IMG_4593 in one piece, from the back round to the front (it ends there),
     the surgeon's «…более женственную фигуру хотим, правильно?» (IMG_0612 101 s) over its start; the video scaled to 84 %, its edges faded, on its own
     black backdrop so the caption sits below the hips.
@@ -76,19 +76,18 @@ def st3():
 
 
 def st4():
+    """the collages full screen (ПОСЛЕ above, ДО below), the text in the middle, on the seam between the halves"""
     im, dr = canvas(); fh, fp = mont(52, BOLD), mont(38, THIN)
     hr = wrap("А ТЕПЕРЬ ПОСМОТРИТЕ,\nКАК ИЗМЕНИЛАСЬ ФИГУРА", fh, W - 2 * X)
     pr = wrap("Убрали избытки кожи живота,\nскорректировали жировые отложения\nи добавили объём там, где его не хватало", fp, W - 2 * X)
-    y = put(dr, hr, fh, 52, 1.12, W / 2, TOP, "c") + 18
-    y = put(dr, pr, fp, 38, 1.32, W / 2, y, "c") + 34
-    ch = H - int(y); cw = int(round(ch * 1440 / 2560)); cx = (W - cw) // 2; cy = int(y)
-    pill(dr, X, cy + 14, "ПОСЛЕ"); pill(dr, X, cy + ch // 2 + 14, "ДО")
+    bh = lines_h(hr, 52, 1.12) + 18 + lines_h(pr, 38, 1.32); y0 = H / 2 - bh / 2
+    F.shade(im, (-100, y0 - 40, W + 100, y0 + bh + 40), 0.6, 70)
+    y = put(dr, hr, fh, 52, 1.12, W / 2, y0, "c") + 18
+    put(dr, pr, fp, 38, 1.32, W / 2, y, "c")
+    pill(dr, X, TOP, "ПОСЛЕ"); pill(dr, X, int(y0 + bh + 60), "ДО")
     ov = done(im)
-    cols = []
-    for c in ("c1", "c4", "c2"):                    # front, three-quarter, back
-        bg = np.zeros((H, W, 3), np.uint8)
-        bg[cy:cy + ch, cx:cx + cw] = np.asarray(Image.open(os.path.join(F.SRC, c + ".jpeg")).convert("RGB").resize((cw, ch), Image.LANCZOS))
-        cols.append(bg.astype(np.float32))
+    cols = [np.asarray(Image.open(os.path.join(F.SRC, c + ".jpeg")).convert("RGB").resize((W, H), Image.LANCZOS)).astype(np.float32)
+            for c in ("c1", "c4", "c2")]            # front, three-quarter, back
     hold, xf = 3.4, 0.4
     total = len(cols) * hold + (len(cols) - 1) * xf
 
