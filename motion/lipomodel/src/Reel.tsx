@@ -178,7 +178,7 @@ export const Logo: React.FC = () => (
 /** the hook's map on her back: the waist and the flanks (where the fat is taken) and the buttocks (where it goes), a drawn arrow between */
 const FatMap: React.FC<{t: number; a: number; b: number}> = ({t, a, b}) => {
   const o = win(t, a, b, 0.3, 0.3); if (o <= 0) return null;
-  const p1 = io(t, a, 0.5), p2 = io(t, a + 0.5, 0.5), p3 = io(t, a + 0.9, 0.5);
+  const p1 = io(t, a, 0.7), p2 = io(t, a + 0.9, 0.8), p3 = io(t, a + 1.5, 0.7);
   const L1 = 2 * Math.PI * 200, L2 = 2 * Math.PI * 170;
   return (
     <AbsoluteFill style={{opacity: o}}>
@@ -191,8 +191,8 @@ const FatMap: React.FC<{t: number; a: number; b: number}> = ({t, a, b}) => {
         <ellipse cx={870} cy={1110} rx={215} ry={115} fill="rgba(233,197,193,0.12)" stroke={PINK} strokeWidth={5}
           strokeDasharray={L2} strokeDashoffset={L2 * (1 - p3)} />
       </svg>
-      <Pill t={t} a={a + 0.15} text="ЗАБИРАЕМ ЖИР" x={600} y={720} anchor="r" light size={30} />
-      <Pill t={t} a={a + 0.95} text="ПЕРЕНОСИМ В ЯГОДИЦЫ" x={630} y={1110} anchor="r" size={30} />
+      <Pill t={t} a={a + 0.3} text="ЗАБИРАЕМ ЖИР" x={600} y={720} anchor="r" light size={30} />
+      <Pill t={t} a={a + 1.6} text="ПЕРЕНОСИМ В ЯГОДИЦЫ" x={630} y={1110} anchor="r" size={30} />
     </AbsoluteFill>
   );
 };
@@ -208,11 +208,8 @@ export const Reel: React.FC<{clean?: boolean}> = ({clean = false}) => {
       <Audio src={staticFile('audio.wav')} />
 
       {/* the hook: her back and buttocks, the surgeon's hands, a slow push-in; then the front at «и в область груди» */}
-      {/* the operating room first: the fat taken out, in the syringes, under «мы весь забранный жир пересадим» */}
-      {L('or', 'cut', <AbsoluteFill style={{transform: `scale(${lerp(1.04, 1.14, io(t, 0, S.hook))})`, transformOrigin: '50% 45%', opacity: eo(t, 0, 0.3)}}>
-        <Clip file="v_or.mp4" a={0} from={0.4} /></AbsoluteFill>)}
-      {L('hook', 'zoom', <AbsoluteFill style={{transform: `scale(${lerp(1.02, 1.08, io(t, S.hook, S.breastcut - S.hook))})`, transformOrigin: '80% 55%'}}>
-        <Clip file="v12b.mp4" a={S.hook} from={84.2} /></AbsoluteFill>)}
+      {L('hook', 'cut', <AbsoluteFill style={{transform: `scale(${lerp(1.02, 1.1, io(t, 0, S.breastcut))})`, transformOrigin: '80% 55%', opacity: eo(t, 0, 0.4)}}>
+        <Clip file="v12b.mp4" a={0} from={83.0} /></AbsoluteFill>)}
       {L('breastcut', 'zoom', <AbsoluteFill style={{transform: `scale(${lerp(1.05, 1.12, io(t, S.breastcut, 1.5))})`, transformOrigin: '75% 30%'}}>
         <Sync file="v12b.mp4" src="IMG_0612" a={S.breastcut} /></AbsoluteFill>)}
       {/* the tummy before (her own video), then the before profile */}
@@ -223,7 +220,9 @@ export const Reel: React.FC<{clean?: boolean}> = ({clean = false}) => {
       {/* the plan: in sync with the surgeon */}
       {L('plan1', 'card', <Sync file="v12b.mp4" src="IMG_0612" a={S.plan1} />)}
       {L('plan2', 'slide', <Sync file="v12b.mp4" src="IMG_0612" a={S.plan2} />)}
-      {L('hips', 'cut', <AbsoluteFill style={{transform: `scale(${lerp(1.0, 1.1, io(t, S.hips, 1.6))})`, transformOrigin: '80% 60%'}}><Sync file="v12b.mp4" src="IMG_0612" a={S.hips} /></AbsoluteFill>)}
+      {/* «И добавим, конечно же, проекцию»: the fat taken out, in the syringes (the operating room) */}
+      {L('or', 'fade', <AbsoluteFill style={{transform: `scale(${lerp(1.04, 1.14, io(t, S.or, S.breast - S.or))})`, transformOrigin: '50% 45%'}}>
+        <Clip file="v_or.mp4" a={S.or} from={0.4} /></AbsoluteFill>)}
       {L('breast', 'fade', <Sync file="v12b.mp4" src="IMG_0612" a={S.breast} />)}
       {/* the result: the turntable, then the collages one by one: the tummy, the breasts, the buttocks, the silhouette */}
       {L('res', 'iris', <Clip file="v93.mp4" a={S.res} from={15.5} />)}
@@ -239,7 +238,7 @@ export const Reel: React.FC<{clean?: boolean}> = ({clean = false}) => {
       {!clean && <>
         <Stack t={t} a={0.5} b={S.before} y={250} w={540} plate lines={[
           {text: 'А ЧТО, ЕСЛИ ЖИР', size: 84}, {text: '*С ЖИВОТА И СПИНЫ*', size: 84}, {text: 'ПЕРЕНЕСТИ', size: 84}, {text: '*В ГРУДЬ И ЯГОДИЦЫ?*', size: 84}]} />
-        <FatMap t={t} a={S.hook + 0.15} b={S.breastcut} />
+        <FatMap t={t} a={0.9} b={S.breastcut} />
         <Stack t={t} a={S.before + 0.4} b={S.plan1} y={1380} w={800} plate anchor="bottom" lines={[
           {text: 'ЖИВОТ, КОТОРЫЙ', size: 96}, {text: '*НЕ ИСПРАВИТЬ*', size: 112}, {text: 'одними тренировками', size: 46, thin: true, italic: true, dy: 6}]} />
         <Stack t={t} a={S.plan1 + 0.4} b={S.plan2} y={1380} w={540} plate anchor="bottom" lines={[
