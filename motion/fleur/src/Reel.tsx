@@ -5,6 +5,15 @@ import {Check, Words} from './ui';
 import {BodyData, FleurDeLis3D, buildBody} from './scenes3d';
 
 /* ------------------------------------------------------------------ fonts, the 3D body */
+/** the surgeon's mark, white: the A in a thin circle, then the name in light Montserrat */
+export const Logo: React.FC = () => (
+  <div style={{position: 'absolute', left: 390, top: 1545, width: 300, height: 60, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12, opacity: 0.92}}>
+    <div style={{width: 40, height: 40, borderRadius: 20, border: `2px solid ${WHITE}`, display: 'flex', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box',
+      fontFamily: MONT, fontWeight: 300, fontSize: 22, color: WHITE, lineHeight: 1}}>A</div>
+    <div style={{fontFamily: MONT, fontWeight: 300, fontSize: 30, letterSpacing: 0.5, color: WHITE, whiteSpace: 'nowrap', lineHeight: 1}}>ANNA TVAURI</div>
+  </div>
+);
+
 export const Fonts: React.FC = () => {
   const [h] = useState(() => delayRender('fonts'));
   useEffect(() => {
@@ -122,7 +131,7 @@ const Captions: React.FC<{t: number}> = ({t}) => {
   const p = spr(t, c.t - 0.06, 14, 0.8, 200);
   const ws = c.text.split(' '), dur = Math.max(0.3, c.e - c.t);
   return (
-    <div style={{position: 'absolute', left: 72, width: 792, top: 1462, display: 'flex', flexDirection: 'column', alignItems: 'center', transform: `translateY(-50%) scale(${lerp(0.88, 1, p)})`,
+    <div style={{position: 'absolute', left: 144, width: 792, top: 1462, display: 'flex', flexDirection: 'column', alignItems: 'center', transform: `translateY(-50%) scale(${lerp(0.88, 1, p)})`,
       opacity: clamp(p * 2)}}>
       {c.who !== '' && <div style={{fontFamily: MONT, fontWeight: 600, fontSize: 20, letterSpacing: 4, color: PINK, textTransform: 'uppercase', marginBottom: 6, textShadow: '0 2px 10px rgba(0,5,20,0.7)'}}>{c.who}</div>}
       <div style={{display: 'flex', flexWrap: 'wrap', justifyContent: 'center', columnGap: 10, padding: '9px 24px', borderRadius: 999, background: 'rgba(0,12,40,0.58)',
@@ -187,6 +196,9 @@ export const Reel: React.FC<{clean?: boolean}> = ({clean = false}) => {
       {/* the hook: her first look in the mirror after the operation, the surgeon beside her */}
       {L('hook', 'cut', <AbsoluteFill style={{opacity: eo(t, 0, 0.35)}}><Sync file="v4558.mp4" src="IMG_4558" a={0} /></AbsoluteFill>)}
       {L('hook2', 'fade', <Sync file="v4558.mp4" src="IMG_4558" a={S.hook2} />)}
+      {/* the first 3 s seen on the operating table (the fleur-de-lis marking), her «Ой, мама, это я?!» heard over it; then the mirror */}
+      {t < 3.3 && <AbsoluteFill style={{opacity: 1 - io(t, 2.8, 0.5), transform: `scale(${lerp(1.04, 1.12, io(t, 0, 3.3))})`, transformOrigin: '45% 60%'}}>
+        <Clip file="v4531.mp4" a={0} from={8.0} /></AbsoluteFill>}
       {/* back to before: the skin on the exam, then the before clip */}
       {L('kg', 'wipe', <>
         <Clip file="v4498.mp4" a={S.kg} from={0.9} />
@@ -240,7 +252,7 @@ export const Reel: React.FC<{clean?: boolean}> = ({clean = false}) => {
       </>}
 
       <Captions t={t} />
-      <Img src={staticFile('logo.png')} style={{position: 'absolute', left: 390, top: 1545, width: 300, opacity: 0.92, filter: 'brightness(0) invert(1)'}} />
+      <Logo />
     </AbsoluteFill>
   );
 };

@@ -161,12 +161,16 @@ def wav(fn):
     if w.getnchannels() == 2: x = x.reshape(-1, 2).mean(1)
     if w.getframerate() != SR: x = np.interp(np.arange(int(len(x) * SR / w.getframerate())) * w.getframerate() / SR, np.arange(len(x)), x)
     return x / (np.abs(x).max() + 1e-9)
-pack = wav(os.path.join(PACK, "sounds.wav"))
-def cut(a, b):
-    x = pack[int(a * SR):int(b * SR)].copy(); f_ = int(0.008 * SR); x[:f_] *= np.linspace(0, 1, f_); x[-f_:] *= np.linspace(1, 0, f_); return x / (np.abs(x).max() + 1e-9)
-U = {"snap": cut(0.58, 0.72), "card": cut(3.15, 3.58), "roll": cut(3.98, 4.56)}
-for k in ("click", "bloom", "squish", "title_hit", "flutter"): U[k] = wav(os.path.join(PACK, "sfx_ref", f"{k}.wav"))
-KEYS = [wav(os.path.join(PACK, "keys", f)) for f in sorted(os.listdir(os.path.join(PACK, "keys")))]
+HAVE_PACK = os.path.exists(os.path.join(PACK, "sounds.wav"))   # without the client's sound pack: the voices alone, no accents
+if HAVE_PACK:
+    pack = wav(os.path.join(PACK, "sounds.wav"))
+    def cut(a, b):
+        x = pack[int(a * SR):int(b * SR)].copy(); f_ = int(0.008 * SR); x[:f_] *= np.linspace(0, 1, f_); x[-f_:] *= np.linspace(1, 0, f_); return x / (np.abs(x).max() + 1e-9)
+    U = {"snap": cut(0.58, 0.72), "card": cut(3.15, 3.58), "roll": cut(3.98, 4.56)}
+    for k in ("click", "bloom", "squish", "title_hit", "flutter"): U[k] = wav(os.path.join(PACK, "sfx_ref", f"{k}.wav"))
+    KEYS = [wav(os.path.join(PACK, "keys", f)) for f in sorted(os.listdir(os.path.join(PACK, "keys")))]
+else:
+    U = {k: np.zeros(1) for k in ("snap", "card", "roll", "click", "bloom", "squish", "title_hit", "flutter")}; KEYS = [np.zeros(1)]
 sfx = np.zeros(n + 4 * SR)
 def put(x, t, g): i = int(max(0, t) * SR); s = sfx[i:i + len(x)]; s += x[:len(s)] * g
 def typing(t0, t1, step=0.075, g=0.18):

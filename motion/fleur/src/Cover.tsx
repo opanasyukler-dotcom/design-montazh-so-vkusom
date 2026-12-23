@@ -1,7 +1,7 @@
 import React from 'react';
 import {AbsoluteFill, Img, staticFile} from 'remotion';
 import {BEBAS, MONT, NAVY, PINK, WHITE} from './lib';
-import {Fonts} from './Reel';
+import {Fonts, Logo} from './Reel';
 
 /** the cover: at the mirror after the operation, the surgeon beside her (her face blurred); her words as the headline */
 export const Cover: React.FC = () => (
@@ -14,6 +14,6 @@ export const Cover: React.FC = () => (
       <div style={{fontFamily: BEBAS, fontSize: 170, lineHeight: 0.92, color: PINK}}>ЭТО Я?!</div>
       <div style={{marginTop: 16, fontFamily: MONT, fontWeight: 300, fontSize: 30, lineHeight: 1.35, color: WHITE}}>Первая реакция после коррекции тела.<br />Минус 48 кг до операции.</div>
     </div>
-    <Img src={staticFile('logo.png')} style={{position: 'absolute', left: 390, top: 1545, width: 300, opacity: 0.92, filter: 'brightness(0) invert(1)'}} />
+    <Logo />
   </AbsoluteFill>
 );
