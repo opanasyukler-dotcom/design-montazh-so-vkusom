@@ -13,7 +13,7 @@ patient's) real words, one at a time (faster-whisper word timings, checked). Eve
 5 — «А вот так результат выглядит в движении»: the turntable IMG_4593 in one piece, from the back round to the front (it ends there),
     the surgeon's «…более женственную фигуру хотим, правильно?» (IMG_0612 101 s) over its start; the video scaled to 84 %, its edges faded, on its own
     black backdrop so the caption sits below the hips;
-6 — the closing slide: the three breast lipofilling cases (cases.jpg, the card sent in the chat) and the test.
+6 — the closing slide on navy: the three breast lipofilling cases (cut out of cases.jpg, the card sent in the chat) and the test.
 
 usage: python3 stories_lf.py UP_DIR OUT_DIR [story numbers]
 (UP_DIR: anonymised IMG_0611/0612/4593.MP4, IMG_0597.jpg, c1/c2/c4.jpeg (the collages); its parent: fill.json, fill2.json)
@@ -119,23 +119,35 @@ def st5():
 
 
 def st6():
-    """the closing slide: the clinic's card of three breast cases (ДО/ПОСЛЕ, its own header cropped off), «Приготовьтесь удивляться!»,
-    no implants — lipofilling in all three; the test (the link sticker goes below the text); silent"""
+    """the closing slide on the surgeon's navy: the six photos of the clinic's card of three breast cases (cases.jpg) cut out of
+    their card (no card background, no baked-in labels), larger, ДО | ПОСЛЕ per row; «Приготовьтесь удивляться!»: no implants —
+    lipofilling in all three; the test, and room below the text for the link sticker; silent"""
     from PIL import ImageDraw
+    from stories_flr import NAVY, S
     card = Image.open(os.path.join(F.SRC, "cases.jpg")).convert("RGB")
-    bgc = card.getpixel((10, 600)); card = card.crop((0, 185, card.width, card.height))
-    im, dr = canvas(); fh, fp = mont(56, BOLD), mont(40, THIN)
-    dr.rectangle((0, 0, W * F.S, H * F.S), fill=tuple(bgc) + (255,))
-    y = put(dr, wrap("ПРИГОТОВЬТЕСЬ\nУДИВЛЯТЬСЯ!", fh, W - 2 * X), fh, 56, 1.12, W / 2, TOP, "c") + 30
-    p1 = wrap("Ни у одной из пациенток на фото\nнет имплантов.\nВо всех трёх случаях я выполнила\nлипофилинг груди", fp, W - 2 * X)
+    rows = [(262, 447), (543, 727), (824, 1007)]                    # each case below its «до»/«после» labels
+    colx = [(42, 352), (369, 678)]
+    im, dr = canvas(); fh, fp = mont(54, BOLD), mont(38, THIN)
+    dr.rectangle((0, 0, W * S, H * S), fill=NAVY + (255,))
+    y = put(dr, wrap("ПРИГОТОВЬТЕСЬ\nУДИВЛЯТЬСЯ!", fh, W - 2 * X), fh, 54, 1.12, W / 2, TOP, "c") + 26
+    gap = 16; pw = (W - 2 * X - gap) // 2
+    p1 = wrap("Ни у одной из пациенток на фото\nнет имплантов. Во всех трёх случаях\nя выполнила липофилинг груди", fp, W - 2 * X)
     p2 = wrap("Оставляю для вас тест, он предварительно\nдаст рекомендации, подойдёт ли вам\nтакой метод коррекции", fp, W - 2 * X)
-    ty = F.BOT - lines_h(p1, 40, 1.3) - 24 - lines_h(p2, 40, 1.3)      # the text ends at the safe bottom
-    ch = int(ty - 34 - y); cw = int(round(ch * card.width / card.height)); cx = (W - cw) // 2
-    m = Image.new("L", (cw * F.S, ch * F.S), 0); ImageDraw.Draw(m).rounded_rectangle((0, 0, cw * F.S - 1, ch * F.S - 1), 26 * F.S, fill=255)
-    im.paste(card.resize((cw * F.S, ch * F.S), Image.LANCZOS), (cx * F.S, int(y) * F.S), m)
-    y = put(dr, p1, fp, 40, 1.3, W / 2, ty, "c") + 24
-    y = put(dr, p2, fp, 40, 1.3, W / 2, y, "c")
-    print("text bottom", y)
+    end = 1560                                                      # the text ends here: room below for the link sticker
+    ty = end - lines_h(p1, 38, 1.3) - 18 - lines_h(p2, 38, 1.3)
+    ph = int((ty - 30 - y - 2 * gap) // 3)                          # the photos as large as the column width and the text allow
+    for r, (y0, y1) in enumerate(rows):
+        sw = colx[0][1] - colx[0][0]; sh = sw * ph / pw; yc = (y0 + y1) / 2
+        for c, (x0, x1) in enumerate(colx):
+            m = Image.new("L", (pw * S, ph * S), 0); ImageDraw.Draw(m).rounded_rectangle((0, 0, pw * S - 1, ph * S - 1), 20 * S, fill=255)
+            px = X + c * (pw + gap)
+            src = card.crop((x0, yc - sh / 2, x1, yc + sh / 2)).resize((pw * S, ph * S), Image.LANCZOS)
+            im.paste(src, (px * S, int(y) * S), m)
+            pill(dr, px + 12, int(y) + ph - 12 - 46, "ДО" if c == 0 else "ПОСЛЕ", "l", 22)
+        y += ph + gap
+    y = put(dr, p1, fp, 38, 1.3, W / 2, ty, "c") + 18
+    y = put(dr, p2, fp, 38, 1.3, W / 2, y, "c")
+    print("text bottom", y, "- the link sticker goes below")
     fr = np.asarray(done(im).convert("RGB")); total = 8.0
 
     def gen():
