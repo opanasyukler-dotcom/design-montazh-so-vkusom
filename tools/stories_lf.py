@@ -121,14 +121,15 @@ def st5():
 def st6():
     """the closing slide on the surgeon's navy: the six photos of the clinic's card of three breast cases (cases.jpg) cut out of
     their card (no card background, no baked-in labels), larger, ДО | ПОСЛЕ per row; «Приготовьтесь удивляться!»: no implants —
-    lipofilling in all three; the test, and room below the text for the link sticker; silent"""
+    lipofilling in all three; the test, and room below the text for the link sticker; a still image (06.jpg), dark navy"""
     from PIL import ImageDraw
-    from stories_flr import NAVY, S
+    from stories_flr import S
+    DEEP = (9, 20, 38)                                              # a darker navy than the brand NAVY
     card = Image.open(os.path.join(F.SRC, "cases.jpg")).convert("RGB")
     rows = [(262, 447), (543, 727), (824, 1007)]                    # each case below its «до»/«после» labels
     colx = [(42, 352), (369, 678)]
     im, dr = canvas(); fh, fp = mont(54, BOLD), mont(38, THIN)
-    dr.rectangle((0, 0, W * S, H * S), fill=NAVY + (255,))
+    dr.rectangle((0, 0, W * S, H * S), fill=DEEP + (255,))
     y = put(dr, wrap("ПРИГОТОВЬТЕСЬ\nУДИВЛЯТЬСЯ!", fh, W - 2 * X), fh, 54, 1.12, W / 2, TOP, "c") + 26
     gap = 16; pw = (W - 2 * X - gap) // 2
     p1 = wrap("Ни у одной из пациенток на фото\nнет имплантов. Во всех трёх случаях\nя выполнила липофилинг груди", fp, W - 2 * X)
@@ -148,11 +149,8 @@ def st6():
     y = put(dr, p1, fp, 38, 1.3, W / 2, ty, "c") + 18
     y = put(dr, p2, fp, 38, 1.3, W / 2, y, "c")
     print("text bottom", y, "- the link sticker goes below")
-    fr = np.asarray(done(im).convert("RGB")); total = 8.0
-
-    def gen():
-        for _ in range(int(total * FPS)): yield fr
-    render(6, gen(), silent(6, total), Image.new("RGBA", (W, H), (0, 0, 0, 0)))
+    out = os.path.join(F.OUT, "06.jpg"); done(im).convert("RGB").save(out, quality=95, subsampling=0)   # a photo story, not a video
+    print("done 6", out)
 
 
 if __name__ == "__main__":
