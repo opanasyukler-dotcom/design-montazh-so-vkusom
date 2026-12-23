@@ -11,7 +11,7 @@ Writes into <pub>:
   v12b.mp4     the consultation (IMG_0612, 0–134 s), 1080x1920 30 fps, no audio, her chin / the back of her head at the top edge blurred
   v11.mp4      IMG_0611 (the tummy before), her lower face at the top edge blurred (tools/body_clip.py)
   v_or.mp4     the operating room (the fat in the syringes, OR_lipofilling.mov: the clip from the client's second link)
-  sl_<after|before>.jpg   the profile slider (the side collage's halves, full frame)
+  sl_<after|before>.jpg   the profile slider (the original side photos, full resolution)
   v93.mp4      IMG_4593 (the result on the turntable), her lower face at the top edge blurred
   ph_prof.jpg  the before profile (IMG_0597), her face blurred
   col_<front|q|side|back>.jpg   the ready-made collages (ПОСЛЕ on top, ДО below) at 1080x1920
@@ -65,18 +65,39 @@ def breath(f, a, b, max_end=None):
     if max_end is not None: e = min(e, max_end)
     return round(max(0, min(st, a)), 3), round(e, 3)
 FADE = {}
-def piece(f, a, b, at, exact=False, max_end=None, fade=None, cuts=()):
-    """a whole phrase from a to b, heard from reel time at; cuts: (c0, c1) source spans taken out (her «ааа», «ммм»), the rest
-    joined end to end with short fades"""
+_ENV = {}
+def _env(f):
+    """the clean voice's level, dB, in 20 ms windows every 5 ms, and its loud level (95th percentile)"""
+    if f not in _ENV:
+        x = load_audio(clean(f)); hop, win = SR // 200, SR // 50
+        e = np.array([np.sqrt(np.mean(x[i:i + win] ** 2)) for i in range(0, len(x) - win, hop)])
+        e = 20 * np.log10(e + 1e-9); _ENV[f] = (e, np.percentile(e[e > -70], 95))
+    return _ENV[f]
+def snap(f, s, kind, lo, hi):
+    """move an edge into the pause next to it so no word is cut: an end goes forward (≤hi) to the first quiet spot, a start
+    goes back (≥lo); with no quiet spot, the quietest one"""
+    e, ref = _env(f); q = ref - 32
+    i0, i1 = int(max(lo, 0) * 200), int(hi * 200)
+    idx = range(int(s * 200), i1) if kind == "end" else range(int(s * 200), i0, -1)
+    for i in idx:
+        if i + 2 < len(e) and e[i] < q and e[i + (1 if kind == "end" else -1)] < q: return i / 200 + (0.03 if kind == "end" else -0.03)
+    seg = e[i0:i1]; return (i0 + int(np.argmin(seg))) / 200
+def piece(f, a, b, at, exact=False, max_end=None, fade=None, cuts=(), start_lo=None):
+    """a whole phrase from a to b, heard from reel time at; cuts: (c0, c1) source spans taken out (her «ааа», «ммм», a stumble),
+    the rest joined end to end; every edge sits in a pause, so each word is heard whole, with soft fades"""
     a2, b2 = breath(f, a, b, max_end); a2 = max(a2, a - at + 0.01)
-    fi, fo = (0.05, 0.16) if exact else (0.03, 0.16)
     if exact: a2 = a
-    if fade: fi, fo = fade
-    t = at - (a - a2); edges = [a2] + [v for c in cuts for v in c] + [b2]
+    a2 = snap(f, a2, "start", start_lo if start_lo is not None else a2 - 0.3, a2 + 0.06); b2 = snap(f, b2, "end", b2 - 0.06, b2 + 0.3)
+    cs = []
+    for c0, c1 in cuts:
+        h = min(0.25, (c1 - c0) / 2)
+        cs.append((snap(f, c0, "end", c0 - 0.06, c0 + h), snap(f, c1, "start", c1 - h, c1 + 0.06)))
+    fi, fo = fade or (0.04, 0.08)
+    t = at - (a - a2); edges = [a2] + [v for c in cs for v in c] + [b2]
     for k in range(0, len(edges), 2):
         s0, s1 = edges[k], edges[k + 1]
-        FADE[len(PIECES)] = (fi if k == 0 else 0.012, fo if k + 2 == len(edges) else 0.012)
-        PIECES.append((f, s0, s1, round(t, 3))); t += s1 - s0
+        FADE[len(PIECES)] = (fi if k == 0 else 0.025, fo if k + 2 == len(edges) else 0.025)
+        PIECES.append((f, round(s0, 3), round(s1, 3), round(t, 3))); t += s1 - s0
     return t
 T = {}
 T["hook"] = 0.0
@@ -89,7 +110,7 @@ e = piece(F12, 14.28, 23.28, T["before"] + 0.2, exact=True, max_end=23.31, cuts=
 T["plan1"] = e + 0.3
 e = piece(F12, 23.32, 30.60, T["plan1"] + 0.1, max_end=30.78)         # «Сделаем липосакцию полностью живота, спинки. Липосакция у нас 360, руки мы будем делать.»
 T["plan2"] = e + 0.3
-e = piece(F12, 90.10, 99.24, T["plan2"] + 0.1, exact=True, cuts=[(90.62, 91.00), (95.00, 95.32), (96.89, 97.03)])         # «Обязательно немножко расширим бёдра в этой зоне, чтобы здесь был более округлый контур.
+e = piece(F12, 90.10, 99.24, T["plan2"] + 0.1, exact=True, start_lo=90.04, cuts=[(90.62, 91.00), (93.26, 97.06)])         # «Обязательно немножко расширим бёдра в этой зоне, чтобы здесь был более округлый контур.
                                                        #   И добавим, конечно же, проекцию.»
 T["breast"] = e + 0.3
 e = piece(F12, 121.74, 132.88, T["breast"] + 0.1, exact=True, max_end=132.9, cuts=[(131.78, 132.35)])   # «А что вас беспокоит в груди? Вы мне скажите.» — «Размер.» — «Липофилинг
@@ -99,16 +120,21 @@ T["res"] = e + 0.4
 T["col1"] = T["res"] + 2.6
 T["col2"] = T["col1"] + 2.2; T["col3"] = T["col2"] + 2.0; T["col4"] = T["col3"] + 4.2   # col3: the profile as a before/after slider
 T["fin"] = T["col4"] + 2.0
-e = piece(F12, 106.95, 109.00, T["fin"] + 0.4, exact=True, max_end=109.06)   # «Более женственную фигуру хотим, правильно?»
+e = piece(F12, 106.95, 109.00, T["fin"] + 0.4, exact=True, start_lo=106.90, max_end=109.06)   # «Более женственную фигуру хотим, правильно?»
 T["split"] = e + 0.4
 DUR = round(T["split"] + 4.2, 2)                         # the closing line, read in silence
 
 def at(f, s):
+    """reel time of source second s; a second that fell into a cut (the edges moved into pauses) goes to the nearest kept one"""
+    best = None
     for f_, a, b, t in PIECES:
-        if f_ == f and a - 0.01 <= s <= b + 0.01: return round(t + s - a, 3)
-    raise ValueError((f, s))
+        if f_ != f: continue
+        d = 0 if a <= s <= b else min(abs(s - a), abs(s - b))
+        if best is None or d < best[0]: best = (d, round(t + min(max(s, a), b) - a, 3))
+    if best is None or best[0] > 0.35: raise ValueError((f, s))
+    return best[1]
 T["prof"] = at(F12, 19.46)                              # «Плюс жировые отложения…»: the before profile
-T["or"] = at(F12, 97.16)                                # «И добавим, конечно же, проекцию.»: the fat in the syringes (the operating room)
+T["or"] = at(F12, 97.06)                                # «И добавим, конечно же, проекцию.»: the fat in the syringes (the operating room)
 
 LINES = [
     (F12, 33.56, 35.26, "хирург", "Мы весь забранный жир пересадим"), (F12, 35.26, 37.26, "", "в область ягодиц."),
@@ -117,8 +143,8 @@ LINES = [
     (F12, 19.46, 21.48, "", "Плюс жировые отложения есть,"), (F12, 21.58, 23.28, "", "которые мы тоже уменьшим."),
     (F12, 23.32, 27.20, "", "Сделаем липосакцию полностью живота, спинки."), (F12, 27.78, 28.86, "", "Липосакция у нас 360,"),
     (F12, 29.32, 30.60, "", "руки мы будем делать."),
-    (F12, 90.10, 92.94, "", "Обязательно немножко расширим бёдра в этой зоне,"), (F12, 93.32, 96.89, "", "чтобы здесь был более округлый контур."),
-    (F12, 97.16, 99.24, "", "И добавим, конечно же, проекцию."),
+    (F12, 90.10, 93.26, "", "Обязательно немножко расширим бёдра в этой зоне."),
+    (F12, 97.06, 99.24, "", "И добавим, конечно же, проекцию."),
     (F12, 121.74, 123.72, "хирург", "А что вас беспокоит в груди? Вы мне скажите."), (F12, 123.72, 124.38, "пациентка", "Размер."),
     (F12, 124.38, 127.76, "хирург", "Липофилинг увеличивает на размер, на полтора,"), (F12, 127.76, 128.64, "", "это вы тоже знаете."),
     (F12, 128.64, 130.72, "", "То есть какой-то огромный размер мы не сделаем,"), (F12, 130.72, 132.88, "", "для этого нужен имплант, понимаете?"),
@@ -161,12 +187,23 @@ if not os.path.exists(o):
     cv2.imwrite(o, strong_blur(strong_blur(im, 590, 60, 360, 360), 590, 60, 300, 300), [cv2.IMWRITE_JPEG_QUALITY, 93])   # her face, ear to chin
 COL = {"front": "copy_234B3564-F2B3-48C4-ADC9-ADBCB3F22B20.jpeg", "q": "copy_FA578B41-640C-43B8-BEED-440DA474B90D.jpeg",
        "side": "copy_52232FA2-A129-4918-B41B-ABC7C6F28361.jpeg", "back": "copy_442C84AA-ACCA-43B1-A6F2-331A193D823D.jpeg"}
-# the profile slider: the collage's halves (ПОСЛЕ on top, ДО below, already aligned) each blown up to the full frame
-for k, y0 in (("after", 0), ("before", 1280)):
+# the profile slider: the original side photos at full resolution (before IMG_0597, after IMG_3245), the after one scaled and moved
+# so the breast sits where it does in the before one; her face blurred in both, as in ph_prof.jpg
+def _photo(fn):
+    from PIL import Image, ImageOps
+    import pillow_heif; pillow_heif.register_heif_opener()
+    return np.array(ImageOps.exif_transpose(Image.open(os.path.join(SRC, fn))).convert("RGB"))[..., ::-1]
+for k, fn in (("before", "IMG_0597.heic"), ("after", "IMG_3245.JPG")):
     o = os.path.join(PUB, f"sl_{k}.jpg")
-    if not os.path.exists(o):
-        h = cv2.resize(cv2.imread(os.path.join(SRC, COL["side"]))[y0:y0 + 1280], (2160, 1920), interpolation=cv2.INTER_CUBIC)
-        cv2.imwrite(o, h[:, 540:1620], [cv2.IMWRITE_JPEG_QUALITY, 93])
+    if os.path.exists(o): continue
+    im = cv2.resize(_photo(fn), (1080, 1920), interpolation=cv2.INTER_AREA)
+    if k == "after":   # its nipple (750, 560) onto the before one's (700, 590), 4% larger
+        s = 1.04; M = np.float32([[s, 0, 700 - 750 * s], [0, s, 590 - 560 * s]])
+        im = cv2.warpAffine(im, M, (1080, 1920), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
+        cx, cy = 600, 90
+    else:
+        cx, cy = 590, 60
+    cv2.imwrite(o, strong_blur(strong_blur(im, cx, cy, 360, 360), cx, cy, 300, 300), [cv2.IMWRITE_JPEG_QUALITY, 95])
 for k, fn in COL.items():
     o = os.path.join(PUB, f"col_{k}.jpg")
     if not os.path.exists(o): cv2.imwrite(o, cv2.resize(cv2.imread(os.path.join(SRC, fn)), (1080, 1920), interpolation=cv2.INTER_AREA), [cv2.IMWRITE_JPEG_QUALITY, 93])
