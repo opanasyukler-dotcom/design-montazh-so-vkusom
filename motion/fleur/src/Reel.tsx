@@ -154,7 +154,7 @@ const Captions: React.FC<{t: number}> = ({t}) => {
 /** the weight, counted up on the hook */
 const Kg: React.FC<{t: number; a: number; b: number}> = ({t, a, b}) => {
   const o = win(t, a, b, 0.15, 0.3); if (o <= 0) return null;
-  const n = Math.round(48 * io(t, a, 0.9)), s = spr(t, a, 11, 0.8, 150);
+  const n = Math.round(47 * io(t, a, 0.9)), s = spr(t, a, 11, 0.8, 150);
   return (
     <div style={{position: 'absolute', right: 1080 - 1008, top: 300, textAlign: 'right', opacity: o, transform: `scale(${lerp(0.7, 1, s)})`, transformOrigin: '100% 0%'}}>
       <div style={{fontFamily: BEBAS, fontSize: 230, lineHeight: 0.82, color: PINK, whiteSpace: 'nowrap', textShadow: '0 10px 40px rgba(0,5,20,0.55)'}}>−{n}</div>
@@ -230,7 +230,7 @@ export const Reel: React.FC<{clean?: boolean; mirror?: boolean; noOr?: boolean}>
       <Pill t={t} a={S.hook2 + 0.3} b={S.kg} text="ПЕРВЫЙ ВЗГЛЯД В ЗЕРКАЛО" y={262} />
       <Kg t={t} a={S.kg + 0.3} b={S.fdl + 0.2} />
       <Stack t={t} a={S.kg + 0.5} b={S.fdl} y={1390} anchor="bottom" lines={[
-        {text: 'МИНУС 48 КГ.', size: 110}, {text: '*А КОЖА ОСТАЛАСЬ.*', size: 104}]} />
+        {text: 'МИНУС 47 КГ.', size: 110}, {text: '*А КОЖА ОСТАЛАСЬ.*', size: 104}]} />
       <Stack t={t} a={S.fdl + 0.3} b={S.d3} y={1390} anchor="bottom" lines={[
         {text: 'абдоминопластика', size: 46, thin: true, italic: true, a: A98(5.9)}, {text: '*FLEUR-DE-LIS*', size: 132, a: A98(7.2), dy: 0},
         {text: '«флёр-де-лис» — как цветок лилии', size: 30, thin: true, a: A98(7.6), dy: 6}]} />

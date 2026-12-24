@@ -12,7 +12,7 @@ export const Cover: React.FC = () => (
     <div style={{position: 'absolute', left: 72, width: 936, top: 1080, textAlign: 'center'}}>
       <div style={{fontFamily: BEBAS, fontSize: 150, lineHeight: 0.92, color: WHITE}}>ОЙ, МАМА,</div>
       <div style={{fontFamily: BEBAS, fontSize: 170, lineHeight: 0.92, color: PINK}}>ЭТО Я?!</div>
-      <div style={{marginTop: 16, fontFamily: MONT, fontWeight: 300, fontSize: 30, lineHeight: 1.35, color: WHITE}}>Первая реакция после коррекции тела.<br />Минус 48 кг до операции.</div>
+      <div style={{marginTop: 16, fontFamily: MONT, fontWeight: 300, fontSize: 30, lineHeight: 1.35, color: WHITE}}>Первая реакция после коррекции тела.<br />Минус 47 кг до операции.</div>
     </div>
     <Logo />
   </AbsoluteFill>
