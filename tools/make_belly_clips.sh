@@ -10,8 +10,8 @@ if [ ! -f v9030.mp4 ]; then   # the bend: the detector loses her head, so keyed 
   python3 $T/face_blur.py $D/IMG_9030.mov v9030_fb.mp4 0 32 $Y --top 0.09 --k 1.5 --maxw 300 --score 0.75
   python3 $T/extra_blur.py v9030_fb.mp4 v9030.mp4 $T/blur_keys_9030.json
 fi
-[ -f v9178.mp4 ] || python3 $T/face_blur.py $D/IMG_9178.mov v9178.mp4 28 44.5 $Y --maxw 400
+[ -f v9178.mp4 ] || python3 $T/face_blur.py $D/IMG_9178.mov v9178.mp4 28 44.5 $Y --maxw 400 --k 1.6
 [ -f v9179.mp4 ] || python3 $T/face_blur.py $D/IMG_9179.mov v9179.mp4 36 80 $Y --maxw 400
-[ -f v9435.mp4 ] || python3 $T/face_blur.py $D/IMG_9435.mov v9435.mp4 22 90 $Y --minw 24 --maxw 300 --k 1.4
+[ -f v9435.mp4 ] || python3 $T/face_blur.py $D/IMG_9435.mov v9435.mp4 22 90 $Y --minw 24 --maxw 300 --k 1.75
 [ -f v9436.mp4 ] || python3 $T/face_blur.py $D/IMG_9436.mov v9436.mp4 0 62 $Y --minw 24 --maxw 300 --k 1.4
 echo VIDS_DONE

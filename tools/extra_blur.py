@@ -6,8 +6,8 @@ import sys, json, subprocess, numpy as np, cv2
 IN, OUT, KEYS = sys.argv[1:4]
 K = json.load(open(KEYS)); W, H, FPS = 1080, 1920, 30
 def blur(img, cx, cy, rx, ry):
-    sm = cv2.resize(cv2.resize(img, (W // 22, H // 22), interpolation=cv2.INTER_AREA), (W, H), interpolation=cv2.INTER_LINEAR)
-    sm = cv2.GaussianBlur(sm, (0, 0), 14)
+    sm = cv2.resize(cv2.resize(img, (W // 30, H // 30), interpolation=cv2.INTER_AREA), (W, H), interpolation=cv2.INTER_LINEAR)
+    sm = cv2.GaussianBlur(sm, (0, 0), 28)
     m = np.zeros((H, W), np.float32); cv2.ellipse(m, (int(cx), int(cy)), (int(rx), int(ry)), 0, 0, 360, 1, -1)
     m = cv2.GaussianBlur(m, (0, 0), 10)[..., None]
     return (img * (1 - m) + sm * m).astype(np.uint8)

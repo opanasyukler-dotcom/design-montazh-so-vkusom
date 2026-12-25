@@ -23,8 +23,8 @@ def pixel_ellipse(f, cx, cy, rx, ry):
     X0, Y0, X1, Y1 = max(0, int(cx - rx * 1.3)), max(0, int(cy - ry * 1.3)), min(W, int(cx + rx * 1.3)), min(H, int(cy + ry * 1.3))
     if X1 - X0 < 16 or Y1 - Y0 < 16: return
     roi = f[Y0:Y1, X0:X1]; h, w = roi.shape[:2]
-    sm = cv2.resize(cv2.resize(roi, (max(1, w // 22), max(1, h // 22)), interpolation=cv2.INTER_AREA), (w, h), interpolation=cv2.INTER_LINEAR)
-    sm = cv2.GaussianBlur(sm, (0, 0), 14).astype(np.float32)
+    sm = cv2.resize(cv2.resize(roi, (max(1, w // 9), max(1, h // 9)), interpolation=cv2.INTER_AREA), (w, h), interpolation=cv2.INTER_LINEAR)   # coarse: no features survive
+    sm = cv2.GaussianBlur(sm, (0, 0), 26).astype(np.float32)
     m = np.zeros((h, w), np.float32); cv2.ellipse(m, (int(cx - X0), int(cy - Y0)), (int(rx), int(ry)), 0, 0, 360, 1, -1)
     m = np.clip(cv2.GaussianBlur(m, (0, 0), max(rx, ry) * 0.12) * 1.4, 0, 1)[..., None]
     f[Y0:Y1, X0:X1] = (roi * (1 - m) + sm * m).astype(np.uint8)
