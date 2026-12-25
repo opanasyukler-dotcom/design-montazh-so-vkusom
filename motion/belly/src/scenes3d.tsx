@@ -175,7 +175,7 @@ export const Apron3D: React.FC<{t: number; a: number; b: number; d: BodyData | n
 export const Zones3D: React.FC<{t: number; a: number; b: number; d: BodyData | null; clean?: boolean; one?: boolean}> = ({t, a, b, d, clean, one}) => {
   const skin = useSkin();
   if (!d) return null;
-  const u = (skin as any).__u, z2 = a + (one ? 0.5 : 1.5);
+  const u = (skin as any).__u, z2 = a + (one ? 1.0 : 2.2);
   u.uSag.value = 0.9; u.uNar.value = 0; u.uCH.value = 0; u.uCV.value = 1; u.uDraw.value = io(t, a + 0.2, 0.8); u.uFill.value = 0.9 * eo(t, a + 0.7, 0.4); u.uScar.value = 0;
   u.uLipo.value = eo(t, z2, 0.6);
   const rotY = lerp(-0.55, -0.15, io(t, a, b - a)) ;
@@ -191,7 +191,7 @@ export const Zones3D: React.FC<{t: number; a: number; b: number; d: BodyData | n
     <>
       <Torso d={d} skin={skin} rotY={rotY} dist={8.4} fy={2.75} dx={0.3} />
       <Fade />
-      {!clean && (one ? <>{title('', 'АБДОМИНОПЛАСТИКА', a + 0.3, 270)}{title('+', 'ЛИПОСАКЦИЯ', a + 0.6, 380)}</>
+      {!clean && (one ? <>{title('', 'АБДОМИНОПЛАСТИКА', a + 0.3, 270)}{title('+', 'ЛИПОСАКЦИЯ', z2, 380)}</>
         : <>{title('01.', 'АБДОМИНОПЛАСТИКА', a + 0.3, 270)}{title('02.', 'ЛИПОСАКЦИЯ', z2, 380)}</>)}
     </>
   );

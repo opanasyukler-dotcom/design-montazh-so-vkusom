@@ -141,48 +141,86 @@ const ApronLine: React.FC<{t: number; a: number; b: number}> = ({t, a, b}) => {
 };
 
 /* ------------------------------------------------------------------ the movements: a neutral figure in profile, the belly lit */
-type Pose = {th: number; hipX: number; hipY: number; tL: number; tR: number; sL: number; sR: number; arm: number};
-const STAND: Pose = {th: 0, hipX: 540, hipY: 1010, tL: 0, tR: 0, sL: 0, sR: 0, arm: 8};
+type Pose = {th: number; hipX: number; hipY: number; tL: number; tR: number; sL: number; sR: number; aL: number; aR: number; eL: number; eR: number};
+const STAND: Pose = {th: 3, hipX: 520, hipY: 1000, tL: 2, tR: -2, sL: 0, sR: 0, aL: 6, aR: -4, eL: 10, eR: 8};
 const mix = (A: Pose, B: Pose, p: number): Pose => Object.fromEntries(Object.keys(A).map((k) => [k, lerp((A as any)[k], (B as any)[k], p)])) as Pose;
-const Figure: React.FC<{P: Pose; glow: number; chair?: number}> = ({P, glow, chair = 0}) => {
-  const r = (deg: number) => (deg * Math.PI) / 180, T = 300, TH = 260, SH = 250;
-  const hx = P.hipX, hy = P.hipY, sx = hx + T * Math.sin(r(P.th)), sy = hy - T * Math.cos(r(P.th));
-  const leg = (t: number, s: number) => { const kx = hx + TH * Math.sin(r(t)), ky = hy + TH * Math.cos(r(t)); return [kx, ky, kx + SH * Math.sin(r(t - s)), ky + SH * Math.cos(r(t - s))]; };
-  const [k1x, k1y, f1x, f1y] = leg(P.tL, P.sL), [k2x, k2y, f2x, f2y] = leg(P.tR, P.sR);
-  const ex = sx + 140 * Math.sin(r(P.th + P.arm)), ey = sy + 140 * Math.cos(r(P.th + P.arm)) * 1, wx = ex + 130 * Math.sin(r(P.th * 0.6 + P.arm + 10)), wy = ey + 130 * Math.cos(r(P.th * 0.6 + P.arm + 10));
-  // the belly: on the front of the lower torso, hanging a little
-  const bx = hx + 0.36 * T * Math.sin(r(P.th)) + 92 * Math.cos(r(P.th)), by = hy - 0.36 * T * Math.cos(r(P.th)) + 92 * Math.sin(r(P.th)) + 26;
-  const col = 'rgba(255,255,255,0.92)';
+const SKIN = '#f3c9a8', SKIN2 = '#e2ad8a', HAIR = '#7a5236', TOP = '#e9c5c1', TOP2 = '#cf9f9a', PANTS = '#3d5598', PANTS2 = '#2c4078', SHOE = '#1d2440';
+const rad = (d: number) => (d * Math.PI) / 180;
+/** a cartoon woman in profile, facing right, with a big belly that hangs; angles in degrees from straight down (legs, arms), torso lean from upright */
+const Woman: React.FC<{P: Pose; glow: number; strain: number; chair?: number}> = ({P, glow, strain, chair = 0}) => {
+  const TH = 200, SH = 190, TOR = 250, UA = 135, FA = 125;
+  const hx = P.hipX, hy = P.hipY, up = [Math.sin(rad(P.th)), -Math.cos(rad(P.th))];
+  const sx = hx + TOR * up[0], sy = hy + TOR * up[1];
+  const leg = (t: number, s: number) => { const kx = hx + TH * Math.sin(rad(t)), ky = hy + TH * Math.cos(rad(t)); return [kx, ky, kx + SH * Math.sin(rad(t - s)), ky + SH * Math.cos(rad(t - s)), t - s]; };
+  const arm = (a: number, e: number) => { const ax = sx - 14 * up[0], ay = sy + 40, ex = ax + UA * Math.sin(rad(a)), ey = ay + UA * Math.cos(rad(a)); return [ax, ay, ex, ey, ex + FA * Math.sin(rad(a + e)), ey + FA * Math.cos(rad(a + e))]; };
+  const L1 = leg(P.tL, P.sL), L2 = leg(P.tR, P.sR), A1 = arm(P.aL, P.eL), A2 = arm(P.aR, P.eR);
+  // the belly: from the front of the lower torso, it hangs down with gravity
+  const fx = hx + 0.38 * TOR * up[0] + 60 * Math.cos(rad(P.th)), fy = hy + 0.38 * TOR * up[1] + 60 * Math.sin(rad(P.th));
+  const bx = fx + 40, by = fy + 40 + 30 * Math.sin(rad(P.th));
+  const hd = [sx + 78 * up[0] + 10 * Math.cos(rad(P.th)), sy + 78 * up[1] + 10 * Math.sin(rad(P.th))];
+  const limb = (pts: number[], w: number, c: string) => <path d={`M ${pts[0]} ${pts[1]} L ${pts[2]} ${pts[3]} L ${pts[4]} ${pts[5]}`} stroke={c} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round" fill="none" />;
+  const shoe = (L: number[], c: string) => <ellipse cx={L[2] + 22 * Math.cos(rad(L[4]))} cy={L[3] + 12} rx={46} ry={20} fill={c} transform={`rotate(${-L[4] * 0.3} ${L[2]} ${L[3]})`} />;
   return (
     <svg width={1080} height={1920} style={{position: 'absolute', left: 0, top: 0}}>
-      <defs><radialGradient id="g"><stop offset="0%" stopColor={PINK} stopOpacity={0.95} /><stop offset="60%" stopColor={PINK} stopOpacity={0.45} /><stop offset="100%" stopColor={PINK} stopOpacity={0} /></radialGradient></defs>
-      {chair > 0 && <g opacity={chair} stroke="rgba(233,197,193,0.5)" strokeWidth={14} strokeLinecap="round" fill="none">
-        <path d={`M ${hx - 120} ${hy + 40} L ${hx + 200} ${hy + 40} M ${hx - 100} ${hy + 40} L ${hx - 100} ${hy + 300} M ${hx + 180} ${hy + 40} L ${hx + 180} ${hy + 300} M ${hx - 120} ${hy + 40} L ${hx - 140} ${hy - 260}`} /></g>}
-      <circle cx={bx} cy={by} r={210} fill="url(#g)" opacity={glow} />
-      <g stroke={col} strokeLinecap="round" strokeLinejoin="round" fill="none">
-        <path d={`M ${hx} ${hy} L ${k2x} ${k2y} L ${f2x} ${f2y}`} strokeWidth={54} opacity={0.6} />
-        <path d={`M ${hx} ${hy} L ${sx} ${sy}`} strokeWidth={120} />
-        <path d={`M ${hx} ${hy} L ${k1x} ${k1y} L ${f1x} ${f1y}`} strokeWidth={58} />
-        <path d={`M ${sx} ${sy} L ${ex} ${ey} L ${wx} ${wy}`} strokeWidth={42} />
+      <defs>
+        <radialGradient id="glow"><stop offset="0%" stopColor="#ff8d8d" stopOpacity={0.9} /><stop offset="55%" stopColor="#ff8d8d" stopOpacity={0.35} /><stop offset="100%" stopColor="#ff8d8d" stopOpacity={0} /></radialGradient>
+        <radialGradient id="bel" cx="35%" cy="35%"><stop offset="0%" stopColor="#f6dcd8" /><stop offset="100%" stopColor={TOP} /></radialGradient>
+      </defs>
+      <ellipse cx={540} cy={1405} rx={330} ry={26} fill="rgba(0,0,0,0.35)" />
+      {chair > 0 && <g opacity={chair}>
+        <rect x={hx - 150} y={hy + 22} width={290} height={34} rx={14} fill="#8a6a55" />
+        <rect x={hx - 165} y={hy - 300} width={34} height={340} rx={14} fill="#8a6a55" />
+        <rect x={hx - 140} y={hy + 50} width={24} height={350} rx={10} fill="#6e5242" />
+        <rect x={hx + 106} y={hy + 50} width={24} height={350} rx={10} fill="#6e5242" /></g>}
+      {/* the far side: arm and leg, a shade darker */}
+      {limb(A2, 46, SKIN2)}
+      {limb(L2, 74, PANTS2)}{shoe(L2 as number[], SHOE)}
+      <ellipse cx={hx} cy={hy} rx={92} ry={78} fill={PANTS} transform={`rotate(${P.th} ${hx} ${hy})`} />
+      {limb(L1, 80, PANTS)}{shoe(L1 as number[], SHOE)}
+      {/* the torso in a pink top */}
+      <g transform={`translate(${hx} ${hy}) rotate(${P.th})`}>
+        <rect x={-92} y={-TOR - 20} width={170} height={TOR + 40} rx={70} fill={TOP} />
+        <rect x={-92} y={-TOR - 20} width={44} height={TOR + 40} rx={22} fill={TOP2} opacity={0.6} />
       </g>
-      <ellipse cx={bx} cy={by} rx={96} ry={118} transform={`rotate(${P.th} ${bx} ${by})`} fill={col} />
-      <circle cx={sx + 95 * Math.sin(r(P.th))} cy={sy - 95 * Math.cos(r(P.th))} r={68} fill={col} />
+      <circle cx={bx} cy={by} r={230} fill="url(#glow)" opacity={glow} />
+      <ellipse cx={bx} cy={by} rx={118} ry={128} fill="url(#bel)" transform={`rotate(${P.th * 0.35} ${bx} ${by})`} />
+      <ellipse cx={bx} cy={by} rx={126} ry={136} fill="none" stroke="#ff9b9b" strokeWidth={6} strokeDasharray="20 14" opacity={glow} transform={`rotate(${P.th * 0.35} ${bx} ${by})`} />
+      {/* the head: hair with a bun, a simple face looking ahead */}
+      <g transform={`translate(${hd[0]} ${hd[1]}) rotate(${P.th * 0.6})`}>
+        <rect x={-22} y={20} width={44} height={50} rx={18} fill={SKIN} />
+        <circle cx={0} cy={0} r={66} fill={SKIN} />
+        <path d="M -66 6 C -70 -60, 10 -92, 58 -40 C 40 -46, 0 -40, -20 -16 C -30 0, -40 20, -56 34 Z" fill={HAIR} />
+        <circle cx={-62} cy={-44} r={30} fill={HAIR} />
+        <circle cx={34} cy={-6} r={7} fill="#2b2b3a" />
+        <path d="M 30 26 Q 42 34 54 24" stroke="#b86a5c" strokeWidth={5} fill="none" strokeLinecap="round" />
+        <circle cx={22} cy={14} r={11} fill="#f2a59a" opacity={0.6} />
+        {strain > 0 && <path d="M 70 -50 q 10 18 0 26 q -10 -8 0 -26 Z" fill="#9fd3ff" opacity={strain} />}
+      </g>
+      {/* the near arm: sleeve, then the forearm and hand */}
+      {limb(A1, 50, SKIN)}
+      <path d={`M ${A1[0]} ${A1[1]} L ${A1[0] + (A1[2] - A1[0]) * 0.45} ${A1[1] + (A1[3] - A1[1]) * 0.45}`} stroke={TOP} strokeWidth={62} strokeLinecap="round" />
+      <circle cx={A1[4]} cy={A1[5]} r={27} fill={SKIN} />
     </svg>
   );
 };
 const Moves: React.FC<{t: number; a: number; b: number; clean?: boolean}> = ({t, a, b, clean}) => {
   const d = (b - a) / 3, k = clamp(Math.floor((t - a) / d), 0, 2), u = t - a - k * d;
-  const BEND: Pose = {th: 68, hipX: 470, hipY: 1010, tL: -12, tR: -12, sL: 0, sR: 0, arm: -40};
-  const SIT: Pose = {th: 6, hipX: 460, hipY: 1150, tL: 88, tR: 82, sL: 88, sR: 82, arm: 30};
-  const sw = Math.sin(u * 7.5);
-  const WALK: Pose = {th: 6, hipX: 520 + u * 30, hipY: 1010 - Math.abs(sw) * 8, tL: 24 * sw, tR: -24 * sw, sL: Math.max(0, -sw) * 30, sR: Math.max(0, sw) * 30, arm: -22 * sw};
-  const goal = [BEND, WALK, SIT][k], p = io(u, 0, 0.6);
-  const P = k === 1 ? mix(STAND, WALK, clamp(u / 0.3)) : mix(STAND, goal, p);
-  const glow = 0.55 + 0.35 * Math.sin((t - a) * 5);
+  // bend: she tries to reach down and the belly stops her halfway, straining
+  const BEND: Pose = {th: 52 + 4 * Math.sin(u * 5), hipX: 470, hipY: 1000, tL: -10, tR: -14, sL: -6, sR: -6, aL: 8, aR: 2, eL: 4, eR: 6};
+  // walk: a heavy, rocking step
+  const sw = Math.sin(u * 5.2);
+  const WALK: Pose = {th: 6 + 3 * Math.abs(sw), hipX: 470 + u * 22, hipY: 1000 - Math.abs(sw) * 10, tL: 24 * sw, tR: -24 * sw, sL: Math.max(0, -sw) * 36, sR: Math.max(0, sw) * 36,
+    aL: -20 * sw, aR: 20 * sw, eL: 18, eR: 18};
+  // sit: lowering onto the chair with an effort; the belly rests on her lap
+  const SIT: Pose = {th: 8, hipX: 470, hipY: 1150, tL: 86, tR: 82, sL: 86, sR: 82, aL: 30, aR: 22, eL: 60, eR: 55};
+  const goal = [BEND, WALK, SIT][k], p = io(u, 0, 0.9);
+  const P = k === 1 ? mix(STAND, WALK, clamp(u / 0.5)) : mix(STAND, goal, p);
+  const glow = 0.55 + 0.35 * Math.sin((t - a) * 4);
+  const strain = k === 1 ? 0 : clamp((u - 0.8) * 2) * (0.6 + 0.4 * Math.sin(u * 6));
   const labels = ['НАКЛОНИТЬСЯ', 'ХОДИТЬ', 'СИДЕТЬ'];
   return (
-    <AbsoluteFill style={{background: `radial-gradient(70% 55% at 50% 45%, #0f2255 0%, ${NAVY} 70%)`}}>
-      <Figure P={P} glow={glow} chair={k === 2 ? eo(u, 0, 0.4) : 0} />
+    <AbsoluteFill style={{background: `radial-gradient(70% 55% at 50% 45%, #13296a 0%, ${NAVY} 72%)`}}>
+      <AbsoluteFill style={{transform: 'scale(1.22)', transformOrigin: '50% 62%'}}><Woman P={P} glow={glow} strain={strain} chair={k === 2 ? eo(u, 0, 0.4) : 0} /></AbsoluteFill>
       {!clean && <div style={{position: 'absolute', left: 72, top: 270}}>
         {labels.map((L, i) => {
           const on = i === k, seen = i <= k, p2 = eo(t, a + i * d, 0.4);
@@ -214,7 +252,7 @@ const Slider: React.FC<{t: number; a: number; b: number; clean?: boolean}> = ({t
       </div>
       <Tag t={t} a={a + 0.2} text="ДО" y={272} />
       <Tag t={t} a={a + 0.35} text="ПОСЛЕ" y={272} right={216} />
-      {!clean && <Note t={t} a={a + 0.6} b={b} text="3 недели после операции" y={1300} center x={144} w={792} size={26} />}
+      {!clean && <Note t={t} a={a + 0.6} b={b} text="3 недели после операции · ранний результат" y={1300} center x={144} w={792} size={26} />}
     </AbsoluteFill>
   );
 };
@@ -275,9 +313,6 @@ const Main: React.FC<{t: number; clean: boolean; body: BodyData | null}> = ({t, 
       {L('loose', 'zoom', <Push t={t} a={S.loose} b={S.res} s0={1.45} s1={1.6} oy="58%"><Clip file="v9435.mp4" a={S.loose} from={75.2 - 22} /></Push>)}
       {L('res', 'fade', <Slider t={t} a={S.res} b={S.fin} clean={clean} />)}
       {L('fin', 'cut', <Sync file="v9435.mp4" src="IMG_9435" a={S.fin} />)}
-      {L('cta', 'fade', <AbsoluteFill style={{background: '#000'}}><Push t={t} a={S.cta} b={DUR} s0={1.0} s1={1.06}>
-        <Img src={staticFile('sl_front_after.jpg')} style={{position: 'absolute', left: 0, top: 240, width: 1080, height: 1440}} /></Push>
-        <AbsoluteFill style={{background: 'rgba(0,12,40,0.45)'}} /></AbsoluteFill>)}
       <Flash t={t} a={S.lamp} d={0.18} o={0.5} />
 
       {!clean && <>
@@ -304,9 +339,6 @@ const Main: React.FC<{t: number; clean: boolean; body: BodyData | null}> = ({t, 
             <div style={{fontFamily: BEBAS, fontSize: 130, color: PINK, letterSpacing: lerp(-6, 6, p), opacity: clamp(p * 3), textShadow: '0 8px 30px rgba(0,5,20,0.6)', whiteSpace: 'nowrap'}}>«ВСЁ СВОБОДНО»</div>
           </div>;
         })()}
-        <Stack t={t} a={S.cta + 0.2} b={DUR + 1} y={330} lines={[{text: 'СКОЛЬКО ЛЕТ', size: 110}, {text: 'ВАС БЕСПОКОИТ', size: 110}, {text: '*ВАШ ЖИВОТ?*', size: 110}]} />
-        <Note t={t} a={S.cta + 1.2} b={DUR + 1} text="Напишите «живот», и мы направим информацию о консультации." y={760} size={32} />
-        <Note t={t} a={S.cta + 1.6} b={DUR + 1} text="Ранний результат. Восстановление продолжается." y={1300} center x={144} w={792} size={24} />
       </>}
     </>
   );
