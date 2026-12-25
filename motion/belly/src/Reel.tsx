@@ -31,7 +31,7 @@ const useBody = () => {
 };
 
 /* ------------------------------------------------------------------ scenes, clips */
-const LAYERS = ['hook', 'hook2', 'apron', 'bend', 'm3d', 'iv', 'dyn', 'why', 'moves', 'op', 'lamp', 'mark', 'zones', 'pants', 'loose', 'res', 'fin', 'cta',
+const LAYERS = ['hook', 'hook2', 'apron', 'bend', 'm3d', 'iv', 'dyn', 'why', 'why2', 'moves', 'op', 'lamp', 'mark', 'zones', 'pants', 'loose', 'res', 'fin', 'cta',
   'rew', 'before', 'before2', 'scheme', 'work'];
 const ORDER = Object.entries(S).filter(([k]) => LAYERS.includes(k)).sort((a, b) => a[1] - b[1]);
 function end(name: string) { const i = ORDER.findIndex(([n]) => n === name); return i + 1 < ORDER.length ? ORDER[i + 1][1] : DUR; }
@@ -300,10 +300,11 @@ const Main: React.FC<{t: number; clean: boolean; body: BodyData | null}> = ({t, 
       {L('hook2', 'cut', <Push t={t} a={S.hook2} b={S.apron} s0={1.05} s1={1.14} oy="30%"><Clip file="v9040.mp4" a={S.hook2} from={20.2} /></Push>)}
       {L('apron', 'cut', <Clip file="v9029.mp4" a={S.apron} from={1.2} />)}
       {L('bend', 'cut', <Clip file="v9030.mp4" a={S.bend} from={8.0} />)}
-      {L('m3d', 'fade', <Apron3D t={t} a={S.m3d} b={S.iv} d={body} clean={clean} />)}
+      {L('m3d', 'fade', <Apron3D t={t} a={S.m3d} b={S.why2} d={body} clean={clean} />)}
       {L('iv', 'cut', <Sync file="v9178.mp4" src="IMG_9178" a={S.iv} />)}
       {L('dyn', 'cut', <Clip file="v9030.mp4" a={S.dyn} from={13.2} />)}
       {L('why', 'cut', <Sync file="v9040.mp4" src="IMG_9040" a={S.why} />)}
+      {L('why2', 'cut', <Sync file="v9040.mp4" src="IMG_9040" a={S.why2} />)}
       {L('moves', 'up', <Moves t={t} a={S.moves} b={S.op} clean={clean} />)}
       {L('op', 'cut', <Clip file="v9042.mp4" a={S.op} from={0.3} />)}
       {L('lamp', 'cut', <Push t={t} a={S.lamp} b={S.mark} s0={1.0} s1={1.12}><Clip file="v9048.mp4" a={S.lamp} from={0.2} /></Push>)}
@@ -319,7 +320,7 @@ const Main: React.FC<{t: number; clean: boolean; body: BodyData | null}> = ({t, 
         <Bubble t={t} a={0.3} b={2.2} text="Вы беременны?" y={1010} />
         <Bubble t={t} a={1.05} b={2.2} text="На каком месяце?" x={220} y={1150} />
         <Stack t={t} a={S.title} b={S.apron} y={1020} lines={[{text: 'А ОНА', size: 112}, {text: '*НЕ БЫЛА БЕРЕМЕННА.*', size: 112, a: S.title + 0.25}]} />
-        <ApronLine t={t} a={S.apron + 0.6} b={S.bend} />
+        <ApronLine t={t} a={S.apron + 0.6} b={S.iv} />
         <Tag t={t} a={S.bend + 0.3} b={S.m3d} text="КОЖНО-ЖИРОВОЙ ФАРТУК" y={300} />
         {/* why she decided: three lines in turn, the last one stays */}
         <div style={{position: 'absolute', left: 72, top: 300}}>
@@ -328,7 +329,7 @@ const Main: React.FC<{t: number; clean: boolean; body: BodyData | null}> = ({t, 
           {t >= S.ndiet && t < S.nbelly && <Stack t={t} a={S.ndiet} b={S.nbelly} x={0} y={0} lines={[{text: 'ГОДЫ ДИЕТ', size: 120}, {text: 'И ПОХУДЕНИЙ', size: 120}]} />}
           {t >= S.nbelly && <Stack t={t} a={S.nbelly} b={S.why} x={0} y={0} lines={[{text: 'А ЖИВОТ', size: 130}, {text: '*НЕ УХОДИЛ*', size: 130}]} />}
         </div>
-        <Stack t={t} a={S.why + 0.3} b={S.moves} y={1010} lines={[{text: 'ЭТО УЖЕ НЕ КРАСОТА,', size: 96}, {text: '*А ФИЗИОЛОГИЯ*', size: 96}]} />
+        <Stack t={t} a={S.why2 + 0.3} b={S.moves} y={1010} lines={[{text: 'ЭТО УЖЕ НЕ КРАСОТА,', size: 96}, {text: '*А ФИЗИОЛОГИЯ*', size: 96}]} />
         <Tag t={t} a={S.op + 0.2} b={S.zones} text="ОПЕРАЦИЯ" y={300} />
         <Tag t={t} a={S.pants + 0.3} b={S.then} text="3 НЕДЕЛИ ПОСЛЕ ОПЕРАЦИИ" y={300} size={48} />
         <Stack t={t} a={S.then} b={S.loose} y={300} lines={[{text: 'РАНЬШЕ', size: 70, thin: false}, {text: '«Практически не дышать»', size: 44, thin: true, a: S.then + 0.3}]} />

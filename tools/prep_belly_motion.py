@@ -63,8 +63,15 @@ def breathe(f, s, kind, room):
 
 class Reel:
     def __init__(s): s.P, s.FADE, s.T, s.L = [], {}, {}, []
-    def piece(s, f, a, b, at, cuts=(), lo=None, hi=None, text=()):
+    def piece(s, f, a, b, at, cuts=(), lo=None, hi=None, text=(), exact=False, fi=0.04, fo=0.25):
         """the phrase a..b heard from reel time at, (c0, c1) spans taken out; every edge in a pause; text: (a, b, who, words) caption lines"""
+        if exact:   # edges set by hand on the word boundaries: whole sentences, never cut by a pause search in a noisy room
+            t = at; edges = [a] + [v for c in cuts for v in c] + [b]
+            for k in range(0, len(edges), 2):
+                s.FADE[len(s.P)] = (fi if k == 0 else 0.03, fo if k + 2 == len(edges) else 0.03)
+                s.P.append((f, round(edges[k], 3), round(edges[k + 1], 3), round(t, 3))); t += edges[k + 1] - edges[k]
+            for la, lb, who, words in text: s.L.append((f, la, lb, who, words))
+            return t
         a2 = snap(f, a, "start", lo if lo is not None else a - 0.3, a + 0.06); b2 = snap(f, b, "end", b - 0.06, hi if hi is not None else b + 0.3)
         a1, b1 = a2, b2
         a2 = max(a2 - 0.03, breathe(f, a2, "start", 0.14)) if lo is None else max(lo, breathe(f, a2, "start", 0.14))
@@ -120,44 +127,50 @@ class Reel:
         print(name, "ok", dur, {k: round(v, 2) for k, v in s.T.items()})
 
 # ================================================================ REEL 1: «Меня годами принимали за беременную»
+# every voice piece is a whole sentence, its edges on the word boundaries (exact), its end fading out in the silence after it
 R = Reel(); T = R.T
 T["hook"] = 0.0
-e = R.piece(F79, 74.48, 77.98, 0.35, lo=74.44, text=[(74.48, 77.98, "пациентка", "Мне говорили: думали, что я всё время в положении.")])
+e = R.piece(F79, 74.42, 78.3, 0.35, exact=True, fo=0.3, text=[(74.48, 77.98, "пациентка", "Мне говорили: думали, что я всё время в положении.")])
 T["hook2"] = 1.5                                         # the surgeon, close
 T["title"] = 2.5                                         # «А ОНА НЕ БЫЛА БЕРЕМЕННА.»
-T["apron"] = e + 0.35                                    # the before clip: she lifts the apron
-e = R.piece(F40, 0.0, 9.92, T["apron"] + 0.15, cuts=[(0.96, 1.74), (4.36, 7.84)], hi=9.95,
-            text=[(0.0, 4.36, "хирург", "У нас сегодня пациентка с большим животом,"), (7.84, 9.92, "", "вот этот фартук будем убирать.")])
-T["bend"] = R.at(F40, 7.84)                              # she bends
-T["m3d"] = e + 0.2                                       # the apron as a neutral 3D profile
-e = R.piece(F78, 31.18, 34.00, T["m3d"] + 3.2, lo=31.1, text=[(31.18, 34.0, "пациентка", "Эта проблема беспокоила меня много лет.")])
-T["iv"] = T["m3d"] + 3.6                                 # the interview
-T["dyn"] = e + 0.3                                       # before frames: «4 РОДОВ», «ГОДЫ ДИЕТ И ПОХУДЕНИЙ», «А ЖИВОТ НЕ УХОДИЛ»
-e = R.piece(F78, 37.54, 43.28, T["dyn"], text=[(37.54, 41.2, "", "И четверо родов, и постоянные диеты, похудение,"), (41.2, 43.28, "", "а живот не уходил.")])
+# her story, one run: «Эта проблема беспокоит меня много лет. Как мне говорили, что у меня кожа не эластичная, и четверо родов…»
+T["apron"] = e + 0.4                                     # the before clip: she lifts the apron
+e = R.piece(F78, 31.16, 43.62, T["apron"] + 0.2, exact=True, fo=0.3,
+            text=[(31.18, 34.0, "пациентка", "Эта проблема беспокоит меня много лет."), (34.78, 37.54, "", "Как мне говорили, у меня кожа не эластичная,"),
+                  (37.54, 41.2, "", "и четверо родов, и постоянные диеты, похудение,"), (41.2, 43.28, "", "а живот не уходил.")])
+T["iv"] = R.at(F78, 34.6)                                # the interview
+T["dyn"] = R.at(F78, 37.5)                               # before frames: «4 РОДОВ», «ГОДЫ ДИЕТ И ПОХУДЕНИЙ», «А ЖИВОТ НЕ УХОДИЛ»
 T["n4"], T["ndiet"], T["nbelly"] = R.at(F78, 37.78), R.at(F78, 39.92), R.at(F78, 42.02)
-T["why"] = e + 0.35                                      # the surgeon: not beauty, physiology
-e = R.piece(F40, 13.44, 19.50, T["why"], lo=13.4, hi=19.58,
-            text=[(13.44, 15.88, "хирург", "Потому что это уже даже не красота, а физиология:"), (15.9, 19.5, "", "человеку трудно нагнуться, ходить и вообще что-то делать.")])
-T["moves"] = R.at(F40, 16.2) - 0.25                      # the movements: bend, walk, sit
-T["mv1"] = T["moves"] + 0.25; T["mv2"] = T["mv1"] + 2.5; T["mv3"] = T["mv2"] + 2.5   # 2.5 s a movement: time to see it
-T["op"] = max(e + 0.9, T["mv3"] + 2.7)                   # the operation
-e = R.piece(F40, 19.62, 23.16, T["op"] + 0.5, lo=19.56, text=[(19.62, 23.16, "хирург", "Поэтому постараемся облегчить ей жизнь.")])
-T["lamp"], T["mark"] = T["op"] + 1.7, T["op"] + 3.3
-T["zones"] = max(e + 0.2, T["mark"] + 1.7)                                    # 01 АБДОМИНОПЛАСТИКА, 02 ЛИПОСАКЦИЯ on the 3D torso
-T["pants"] = T["zones"] + 5.0                            # three weeks on, the trousers
-e = R.piece(F35, 58.32, 67.9, T["pants"] + 0.15, cuts=[(62.6, 62.9)], lo=58.31, hi=68.06,
-            text=[(58.32, 62.6, "пациентка", "Эти брюки были очень сильно мне в обтяг,"), (62.9, 66.4, "", "приходилось прикладывать много усилий, чтобы застегнуть,"),
-                  (66.4, 67.88, "", "и ходить практически не дышать.")])
+# the surgeon, one sentence, with a breath added at its last comma so the movements can be seen
+T["why"] = e + 0.5
+e = R.piece(F40, 0.0, 19.56, T["why"], cuts=[(0.96, 1.74)], exact=True, fi=0.02, fo=0.04,
+            text=[(0.0, 4.36, "хирург", "У нас сегодня пациентка с большим животом,"), (4.36, 7.84, "", "она, кстати, не такая полная, именно весь жир собрался на животе."),
+                  (7.84, 10.42, "", "Вот этот фартук будем убирать и избавлять человека"), (10.42, 13.44, "", "от тяжёлых, можно сказать, мук,"),
+                  (13.44, 15.88, "", "потому что это уже даже не красота, а физиология:"), (15.9, 19.5, "", "человеку трудно нагнуться, ходить и вообще что-то делать,")])
+T["bend"] = R.at(F40, 7.84)                              # she bends: «вот этот фартук»
+T["m3d"] = R.at(F40, 9.95)                               # the apron as a neutral 3D profile
+T["why2"] = R.at(F40, 13.44)                             # the surgeon again: not beauty, physiology
+T["moves"] = R.at(F40, 15.9) - 0.1                       # the movements: bend, walk, sit
+T["mv1"] = T["moves"] + 0.2; T["mv2"] = T["mv1"] + 2.5; T["mv3"] = T["mv2"] + 2.5   # 2.5 s a movement: time to see it
+T["op"] = T["mv3"] + 1.6                                 # the operation, on «поэтому постараемся облегчить ей жизнь»
+e = R.piece(F40, 19.56, 23.36, T["op"] + 0.2, exact=True, fi=0.04, fo=0.25, text=[(19.62, 23.16, "", "поэтому постараемся облегчить ей жизнь.")])
+T["lamp"], T["mark"] = T["op"] + 1.6, T["op"] + 3.1
+T["zones"] = max(e + 0.2, T["mark"] + 1.6)               # 01 АБДОМИНОПЛАСТИКА, 02 ЛИПОСАКЦИЯ on the 3D torso
+T["pants"] = T["zones"] + 5.0                            # three weeks on, the trousers: the whole sentence, «прила-» out
+e = R.piece(F35, 58.33, 72.0, T["pants"] + 0.15, cuts=[(62.66, 62.83)], exact=True, fi=0.03, fo=0.28,
+            text=[(58.32, 61.26, "пациентка", "Эти брюки были очень сильно мне в обтяг,"), (61.26, 65.42, "", "и приходилось прикладывать много усилий,"),
+                  (65.42, 67.88, "", "чтобы застегнуть, и ходить практически не дышать,"), (67.88, 69.42, "", "сидеть некомфортно."),
+                  (69.42, 71.68, "", "А сейчас вот это всё, конечно, свободно.")])
 T["then"] = R.at(F35, 66.52)
-e = R.piece(F35, 69.56, 71.68, e + 0.3, lo=69.56, text=[(69.56, 71.68, "", "А сейчас всё свободно.")])
-T["loose"] = R.at(F35, 69.56); T["now"] = R.at(F35, 70.5)
-T["res"] = e + 0.45                                      # the slider, three angles
-e = R.piece(F79, 37.96, 41.94, T["res"] + 0.6, text=[(37.96, 41.94, "", "Подхожу к зеркалу, смотрюсь, и мне пока даже не верится, что это я.")])
-e = R.piece(F35, 80.76, 83.64, e + 0.45, text=[(80.76, 83.64, "", "Я просто вот живу теперь и радуюсь.")])
-T["fin"] = max(T["res"] + 11.4, e + 0.4)
+T["loose"] = R.at(F35, 69.42); T["now"] = R.at(F35, 70.5)
+T["res"] = e + 0.4                                       # the slider, three angles
+e = R.piece(F79, 37.90, 42.6, T["res"] + 0.6, exact=True, fo=0.35, text=[(37.96, 41.94, "", "Подхожу к зеркалу, смотрюсь, и мне пока даже не верится, что это я.")])
+# the end, as she said it, in one run: «Я просто вот живу теперь и радуюсь. Я могу сказать…»
+e2 = R.piece(F35, 80.70, 88.75, e + 1.2, exact=True, fi=0.04, fo=0.3,
+             text=[(80.76, 83.64, "", "Я просто вот живу теперь и радуюсь."), (83.84, 88.38, "", "Я могу сказать, что я самая счастливая женщина, наверное, из всех женщин на свете.")])
+T["fin"] = R.at(F35, 83.84) - 0.1
 for i, k in enumerate(("sl1", "sl2", "sl3")): T[k] = T["res"] + i * (T["fin"] - T["res"]) / 3
-e = R.piece(F35, 83.84, 88.38, T["fin"] + 0.2, hi=88.5, text=[(83.84, 88.38, "", "Я могу сказать, что я самая счастливая женщина, наверное, из всех женщин на свете.")])
-R.write("main", round(e + 1.0, 2), blips=(0.3, 1.05))        # it ends on her words
+R.write("main", round(e2 + 0.9, 2), blips=(0.3, 1.05))        # it ends on her words
 
 # ================================================================ REEL 2: «Ты мне теперь не подруга!»
 R = Reel(); T = R.T
