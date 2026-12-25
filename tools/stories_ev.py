@@ -1,25 +1,25 @@
-"""5 live stories 9:16 «Как изменилась повседневная жизнь пациентки» (Drive folder 1oj1QOXlEUKuyCB-56NoIz1UAohhqtJXj):
+"""4 live stories 9:16 «Как изменилась повседневная жизнь пациентки» (Drive folder 1oj1QOXlEUKuyCB-56NoIz1UAohhqtJXj):
 abdominoplasty + liposuction after four births; as much original sound as possible, little text.
 
 Her whole head (crown to neck, the back of it too) is blurred beforehand by anon_ev.py in every clip she is in; the ДО profile
 photo (IMG_9028) is cropped below the neck, the chin at the top edge of the collages blurred.
 Subtitles: the real words one at a time (faster-whisper word timings, checked); in story 1 the key words are set off in bold powder.
 Every text static from the first frame, inside y 270–1600.
-1 — «Когда живот мешает даже обычной жизни»: 1 s of the operating room (IMG_9039), then the surgeon (IMG_9040) «Вот этот фартук будем
+1 — «Пациентке подруга сказала: «Ты мне больше не подруга…»»: the friend fragment (IMG_9436 in sync to her laugh, «Ты мне
+    теперь не подруга!» popping up as an incoming message), then 1 s of the operating room (IMG_9039), then the surgeon (IMG_9040) «Вот этот фартук будем
     убирать…», the picture changing every ~2 s: her hands on the abdomen (IMG_9041), the ДО front (IMG_9029), bending forward (IMG_9030)
     on «нагнуться»;
 2 — «Четверо родов. Годы диет. А живот не уходил.»: the interview (IMG_9178 «Эта проблема беспокоит меня много лет…»,
     IMG_9179 «…думали, что я в положении всё время») over the ДО profile photo, the ДО front and profile clips; no music is added;
 3 — «А вот в каких брюках моя пациентка приехала на осмотр»: IMG_9435 in sync, the picture pushing in on the trousers on «сейчас …
-    свободно»; the text over the blouse (her face above, the trousers below stay open);
+    свободно»; the video scaled down to the bottom over its blurred copy, the headline above it;
 4 — the result: the three collages full screen (profile, front, three-quarter; ПОСЛЕ above, ДО below), her voice
     «…Подхожу к зеркалу… даже не верится, что это я» (IMG_9179); in the middle «Абдоминопластика + липосакция» and the note
     «Ранний результат…»; no time after surgery is named;
-5 — «А реакция подруги меня особенно рассмешила»: IMG_9436 in sync to her laugh; «Ты мне теперь не подруга!» pops up as an incoming
-    message; full-frame video, no emoji, the headline at the bottom.
+(the former story 5, the friend's reaction, now opens story 1)
 
 usage: python3 stories_ev.py UP_DIR OUT_DIR [story numbers]
-(UP_DIR: IMG_*.MP4 (9029/9030 anonymised), IMG_9028.JPG, c_side/c_front/c_34.jpeg; its parent: fill.json, fill2.json)
+(UP_DIR: IMG_*.MP4 (anonymised by anon_ev.py), IMG_9028.JPG, c_side/c_front/c_34.jpeg; its parent: fill.json, fill2.json)
 """
 import os, sys, subprocess
 import numpy as np
@@ -120,14 +120,41 @@ from PIL import ImageFont  # noqa: E402
 
 
 # ------------------------------------------------------------------ stories
+FRIEND = tighten("9436", 11.95, 22.55)                           # «Одна подруга сказала: …на фоне тебя?» and her laugh
+
+
+def friend():
+    """the friend fragment (IMG_9436) in sync, «Ты мне теперь не подруга!» popping up as an incoming message"""
+    segs = FRIEND; t0 = story_t(segs, "9436", 13.36)
+    b = bubble("Ты мне теперь\nне подруга!"); bx, by = 40, 600
+    ba = np.asarray(b).astype(np.float32) / 255
+    for i, fr in enumerate(cut(segs, [])):
+        t = i / FPS
+        if t >= t0:
+            k = min(1.0, (t - t0) / 0.18); s = 0.85 + 0.15 * k
+            bb = ba if k >= 1 else np.asarray(b.resize((int(b.width * s), int(b.height * s)), Image.LANCZOS)).astype(np.float32) / 255
+            h, w = bb.shape[:2]; y0 = by + (b.height - h); m = bb[..., 3:] * k
+            fr = fr.astype(np.float32); fr[y0:y0 + h, bx:bx + w] = fr[y0:y0 + h, bx:bx + w] * (1 - m) + bb[..., :3] * 255 * m
+            fr = fr.astype(np.uint8)
+        yield fr
+
+
 def st1():
+    """the friend fragment first, then the operating room and the surgeon"""
     KEY.update({"фартук", "тяжёлых", "мук", "физиология", "нагнуться", "ходить"})
     segs = [("9039", 1.0, 2.0)] + tighten("9040", 8.45, 19.75)     # 1 s of the operating room, then «Вот этот фартук … что-то делать.»
     ins = [("9040", 10.55, 12.75, ("9041", 0.5)),                 # «избавлять человека от тяжёлых»: her hands on the abdomen
            ("9040", 14.45, 16.0, ("9029", 1.0)),                  # «не красота, а физиология»: the ДО front
            ("9040", 16.0, 18.15, ("9030", 9.35))]                 # «трудно нагнуться, ходить»: bending forward
-    ov, sy = bottom("КОГДА ЖИВОТ МЕШАЕТ\nДАЖЕ ОБЫЧНОЙ ЖИЗНИ", "l", 58)
-    render(1, cut(segs, ins), speech(1, segs), ov, words_in(segs), sy)
+
+    def gen():
+        yield from friend(); yield from cut(segs, ins)
+    a1, a2 = speech(11, FRIEND, 0.15), speech(12, segs)          # each part levelled on its own
+    aud = os.path.join(F.TMP, "a1.m4a")
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", a1, "-i", a2, "-filter_complex", "[0:a][1:a]concat=n=2:v=0:a=1", "-c:a", "aac",
+                    "-b:a", "192k", aud], check=True)
+    ov, sy = bottom("ПАЦИЕНТКЕ ПОДРУГА\nСКАЗАЛА: «ТЫ МНЕ\nБОЛЬШЕ НЕ ПОДРУГА…»", "l", 58)
+    render(1, gen(), aud, ov, words_in(FRIEND + segs), sy)
     KEY.clear()
 
 
@@ -204,25 +231,6 @@ def bubble(text):
     return im.resize((im.width // S, im.height // S), Image.LANCZOS)
 
 
-def st5():
-    segs = tighten("9436", 11.95, 22.55)                           # «Одна подруга сказала: …на фоне тебя?» and her laugh
-    t0 = story_t(segs, "9436", 13.36)                              # «Ты мне теперь не подруга!»
-    b = bubble("Ты мне теперь\nне подруга!"); bx, by = 40, 600
-    ba = np.asarray(b).astype(np.float32) / 255
-
-    def gen():
-        for i, fr in enumerate(cut(segs, [])):
-            t = i / FPS
-            if t >= t0:
-                k = min(1.0, (t - t0) / 0.18); s = 0.85 + 0.15 * k
-                bb = ba if k >= 1 else np.asarray(b.resize((int(b.width * s), int(b.height * s)), Image.LANCZOS)).astype(np.float32) / 255
-                h, w = bb.shape[:2]; y0 = by + (b.height - h); m = bb[..., 3:] * k
-                fr = fr.astype(np.float32); fr[y0:y0 + h, bx:bx + w] = fr[y0:y0 + h, bx:bx + w] * (1 - m) + bb[..., :3] * 255 * m
-                fr = fr.astype(np.uint8)
-            yield fr
-    ov, sy = bottom("А РЕАКЦИЯ ПОДРУГИ\nМЕНЯ ОСОБЕННО РАССМЕШИЛА", "l", 58)
-    render(5, gen(), speech(5, segs), ov, words_in(segs), sy)
-
 if __name__ == "__main__":
-    for n, f in [(1, st1), (2, st2), (3, st3), (4, st4), (5, st5)]:
+    for n, f in [(1, st1), (2, st2), (3, st3), (4, st4)]:
         if not F.ONLY or n in F.ONLY: f()
