@@ -16,7 +16,7 @@ Every text static from the first frame, inside y 270–1600.
     «…Подхожу к зеркалу… даже не верится, что это я» (IMG_9179); in the middle «Абдоминопластика + липосакция» and the note
     «Ранний результат…»; no time after surgery is named;
 5 — «А реакция подруги меня особенно рассмешила»: IMG_9436 in sync to her laugh; «Ты мне теперь не подруга!» pops up as an incoming
-    message; full-frame video, no emoji; the trousers left free for the poll sticker.
+    message; full-frame video, no emoji, the headline at the bottom.
 
 usage: python3 stories_ev.py UP_DIR OUT_DIR [story numbers]
 (UP_DIR: IMG_*.MP4 (9029/9030 anonymised), IMG_9028.JPG, c_side/c_front/c_34.jpeg; its parent: fill.json, fill2.json)
@@ -220,12 +220,8 @@ def st5():
                 fr = fr.astype(np.float32); fr[y0:y0 + h, bx:bx + w] = fr[y0:y0 + h, bx:bx + w] * (1 - m) + bb[..., :3] * 255 * m
                 fr = fr.astype(np.uint8)
             yield fr
-    im, dr = canvas(); fh = mont(52, BOLD)
-    hr = wrap("А РЕАКЦИЯ ПОДРУГИ\nМЕНЯ ОСОБЕННО\nРАССМЕШИЛА", fh, W - 2 * X)
-    shade(im, (-100, TOP - 120, W + 100, TOP + lines_h(hr, 52, 1.12) + 40), 0.5, 70)
-    put(dr, hr, fh, 52, 1.12, X, TOP, "l")
-    render(5, gen(), speech(5, segs), done(im), words_in(segs), 1060)
-
+    ov, sy = bottom("А РЕАКЦИЯ ПОДРУГИ\nМЕНЯ ОСОБЕННО РАССМЕШИЛА", "l", 58)
+    render(5, gen(), speech(5, segs), ov, words_in(segs), sy)
 
 if __name__ == "__main__":
     for n, f in [(1, st1), (2, st2), (3, st3), (4, st4), (5, st5)]:
