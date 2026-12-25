@@ -1,8 +1,8 @@
 """5 live stories 9:16 «Как изменилась повседневная жизнь пациентки» (Drive folder 1oj1QOXlEUKuyCB-56NoIz1UAohhqtJXj):
 abdominoplasty + liposuction after four births; as much original sound as possible, little text.
 
-The undressed ДО clips are anonymised beforehand by anon_ev.py (IMG_9029/9030: her face blurred), the ДО profile photo (IMG_9028) is
-cropped below the neck; the dressed interviews (IMG_9178/9179/9435/9436) show her face, as the plan does — subject to her consent.
+Her whole head (crown to neck, the back of it too) is blurred beforehand by anon_ev.py in every clip she is in; the ДО profile
+photo (IMG_9028) is cropped below the neck, the chin at the top edge of the collages blurred.
 Subtitles: the real words one at a time (faster-whisper word timings, checked); in story 1 the key words are set off in bold powder.
 Every text static from the first frame, inside y 270–1600.
 1 — «Когда живот мешает даже обычной жизни»: 1 s of the operating room (IMG_9039), then the surgeon (IMG_9040) «Вот этот фартук будем
@@ -12,8 +12,9 @@ Every text static from the first frame, inside y 270–1600.
     IMG_9179 «…думали, что я в положении всё время») over the ДО profile photo, the ДО front and profile clips; no music is added;
 3 — «А вот в каких брюках моя пациентка приехала на осмотр»: IMG_9435 in sync, the picture pushing in on the trousers on «сейчас …
     свободно»; the text over the blouse (her face above, the trousers below stay open);
-4 — «Наше ДО/ПОСЛЕ»: the three collages full screen (profile, front, three-quarter; ПОСЛЕ above, ДО below), her voice
-    «…Подхожу к зеркалу… даже не верится, что это я» (IMG_9179); no time after surgery is named;
+4 — the result: the three collages full screen (profile, front, three-quarter; ПОСЛЕ above, ДО below), her voice
+    «…Подхожу к зеркалу… даже не верится, что это я» (IMG_9179); in the middle «Абдоминопластика + липосакция» and the note
+    «Ранний результат…»; no time after surgery is named;
 5 — «А реакция подруги меня особенно рассмешила 😄»: IMG_9436 in sync to her laugh; «Ты мне теперь не подруга!» pops up as an incoming
     message; the video scaled to 76 % (as in 3), the headline above her head; the trousers left free for the poll sticker.
 
@@ -161,17 +162,20 @@ def st3():
 
 def st4():
     voice = tighten("9179", 34.95, 42.1)                           # «Прекрасно. Ещё не могу пока поверить … что это я.»
-    im, dr = canvas(); fh, fs, fp = mont(60, BOLD), mont(42, THIN), mont(38, THIN)
-    hr = wrap("НАШЕ ДО/ПОСЛЕ", fh, W - 2 * X); sr = wrap("Абдоминопластика + липосакция", fs, W - 2 * X)
-    bh = lines_h(hr, 60, 1.12) + 10 + lines_h(sr, 42, 1.3); y0 = H / 2 - bh / 2
+    im, dr = canvas(); fs, fp = mont(46, BOLD), mont(40, THIN)
+    sr = wrap("Абдоминопластика + липосакция", fs, W - 2 * X)
+    pr = wrap("Ранний результат.\nВосстановление ещё продолжается.", fp, W - 2 * X)
+    bh = lines_h(sr, 46, 1.15) + 14 + lines_h(pr, 40, 1.3); y0 = H / 2 - bh / 2
     shade(im, (-100, y0 - 40, W + 100, y0 + bh + 40), 0.6, 70)
-    y = put(dr, hr, fh, 60, 1.12, W / 2, y0, "c") + 10; put(dr, sr, fs, 42, 1.3, W / 2, y, "c")
-    fr_ = wrap("Ранний результат.\nВосстановление ещё продолжается.", fp, W - 2 * X); fy = BOT - lines_h(fr_, 38, 1.3)
-    shade(im, (-100, fy - 30, W + 100, BOT + 40), 0.55, 60)
-    put(dr, fr_, fp, 38, 1.3, W / 2, fy, "c")
+    y = put(dr, sr, fs, 46, 1.15, W / 2, y0, "c") + 14; put(dr, pr, fp, 40, 1.3, W / 2, y, "c")
     pill(dr, X, TOP, "ПОСЛЕ"); pill(dr, X, int(y0 + bh + 60), "ДО")
-    cols = [np.asarray(Image.open(os.path.join(F.SRC, c + ".jpeg")).convert("RGB").resize((W, H), Image.LANCZOS)).astype(np.float32)
-            for c in ("c_side", "c_front", "c_34")]
+    fade = np.clip((90 - np.arange(H)) / 40, 0, 1)[:, None, None].astype(np.float32)      # the chin at the top edge of the ПОСЛЕ half
+
+    def col(c):
+        im_ = Image.open(os.path.join(F.SRC, c + ".jpeg")).convert("RGB").resize((W, H), Image.LANCZOS)
+        a_, b_ = np.asarray(im_).astype(np.float32), np.asarray(im_.filter(ImageFilter.GaussianBlur(30))).astype(np.float32)
+        return b_ * fade + a_ * (1 - fade)
+    cols = [col(c) for c in ("c_side", "c_front", "c_34")]
     total = dur(voice) + 1.0; xf = 0.45; hold = (total - 2 * xf) / 3
 
     def gen():
