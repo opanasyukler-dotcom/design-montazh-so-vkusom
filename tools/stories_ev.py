@@ -6,7 +6,7 @@ photo (IMG_9028) is cropped below the neck, the chin at the top edge of the coll
 Subtitles: the real words one at a time (faster-whisper word timings, checked); in story 1 the key words are set off in bold powder.
 Every text static from the first frame, inside y 270–1600.
 1 — «Пациентке подруга сказала: «Ты мне больше не подруга…»»: the friend fragment (IMG_9436 in sync to her laugh, «Ты мне
-    теперь не подруга!» popping up as an incoming message), then 1 s of the operating room (IMG_9039), then the surgeon (IMG_9040) «Вот этот фартук будем
+    теперь не подруга!» popping up as an incoming message), then, under «Давайте вернёмся к началу истории моей пациентки», 1 s of the operating room (IMG_9039), then the surgeon (IMG_9040) «Вот этот фартук будем
     убирать…», the picture changing every ~2 s: her hands on the abdomen (IMG_9041), the ДО front (IMG_9029), bending forward (IMG_9030)
     on «нагнуться»;
 2 — «Четверо родов. Годы диет. А живот не уходил.»: the interview (IMG_9178 «Эта проблема беспокоит меня много лет…»,
@@ -147,14 +147,21 @@ def st1():
            ("9040", 14.45, 16.0, ("9029", 1.0)),                  # «не красота, а физиология»: the ДО front
            ("9040", 16.0, 18.15, ("9030", 9.35))]                 # «трудно нагнуться, ходить»: bending forward
 
+    ov1, sy = bottom("ПАЦИЕНТКЕ ПОДРУГА\nСКАЗАЛА: «ТЫ МНЕ\nБОЛЬШЕ НЕ ПОДРУГА…»", "l", 58)
+    ov2, sy2 = bottom("ДАВАЙТЕ ВЕРНЁМСЯ\nК НАЧАЛУ ИСТОРИИ\nМОЕЙ ПАЦИЕНТКИ", "l", 58)   # from the operating room on
+    sy = min(sy, sy2)
+
+    def lay(frames_, ov):
+        o = np.asarray(ov).astype(np.float32) / 255; al = o[..., 3:]; rgb = o[..., :3] * 255 * al
+        for fr in frames_: yield (fr.astype(np.float32) * (1 - al) + rgb).astype(np.uint8)
+
     def gen():
-        yield from friend(); yield from cut(segs, ins)
+        yield from lay(friend(), ov1); yield from lay(cut(segs, ins), ov2)
     a1, a2 = speech(11, FRIEND, 0.15), speech(12, segs)          # each part levelled on its own
     aud = os.path.join(F.TMP, "a1.m4a")
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", a1, "-i", a2, "-filter_complex", "[0:a][1:a]concat=n=2:v=0:a=1", "-c:a", "aac",
                     "-b:a", "192k", aud], check=True)
-    ov, sy = bottom("ПАЦИЕНТКЕ ПОДРУГА\nСКАЗАЛА: «ТЫ МНЕ\nБОЛЬШЕ НЕ ПОДРУГА…»", "l", 58)
-    render(1, gen(), aud, ov, words_in(FRIEND + segs), sy)
+    render(1, gen(), aud, Image.new("RGBA", (W, H), (0, 0, 0, 0)), words_in(FRIEND + segs), sy)
     KEY.clear()
 
 
