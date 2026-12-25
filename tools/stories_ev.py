@@ -15,8 +15,8 @@ Every text static from the first frame, inside y 270–1600.
 4 — the result: the three collages full screen (profile, front, three-quarter; ПОСЛЕ above, ДО below), her voice
     «…Подхожу к зеркалу… даже не верится, что это я» (IMG_9179); in the middle «Абдоминопластика + липосакция» and the note
     «Ранний результат…»; no time after surgery is named;
-5 — «А реакция подруги меня особенно рассмешила 😄»: IMG_9436 in sync to her laugh; «Ты мне теперь не подруга!» pops up as an incoming
-    message; the video scaled to 76 % (as in 3), the headline above her head; the trousers left free for the poll sticker.
+5 — «А реакция подруги меня особенно рассмешила»: IMG_9436 in sync to her laugh; «Ты мне теперь не подруга!» pops up as an incoming
+    message; full-frame video, no emoji; the trousers left free for the poll sticker.
 
 usage: python3 stories_ev.py UP_DIR OUT_DIR [story numbers]
 (UP_DIR: IMG_*.MP4 (9029/9030 anonymised), IMG_9028.JPG, c_side/c_front/c_34.jpeg; its parent: fill.json, fill2.json)
@@ -207,12 +207,12 @@ def bubble(text):
 def st5():
     segs = tighten("9436", 11.95, 22.55)                           # «Одна подруга сказала: …на фоне тебя?» and her laugh
     t0 = story_t(segs, "9436", 13.36)                              # «Ты мне теперь не подруга!»
-    b = bubble("Ты мне теперь\nне подруга!"); bx, by = 40, 800
+    b = bubble("Ты мне теперь\nне подруга!"); bx, by = 40, 600
     ba = np.asarray(b).astype(np.float32) / 255
 
     def gen():
         for i, fr in enumerate(cut(segs, [])):
-            t = i / FPS; fr = inset(fr)
+            t = i / FPS
             if t >= t0:
                 k = min(1.0, (t - t0) / 0.18); s = 0.85 + 0.15 * k
                 bb = ba if k >= 1 else np.asarray(b.resize((int(b.width * s), int(b.height * s)), Image.LANCZOS)).astype(np.float32) / 255
@@ -222,9 +222,8 @@ def st5():
             yield fr
     im, dr = canvas(); fh = mont(52, BOLD)
     hr = wrap("А РЕАКЦИЯ ПОДРУГИ\nМЕНЯ ОСОБЕННО\nРАССМЕШИЛА", fh, W - 2 * X)
+    shade(im, (-100, TOP - 120, W + 100, TOP + lines_h(hr, 52, 1.12) + 40), 0.5, 70)
     put(dr, hr, fh, 52, 1.12, X, TOP, "l")
-    e = emoji("😄", 56); lx = X + fh.getlength(hr[-1]) / S + 16; ly = TOP + 2 * 52 * 1.12 - 2
-    im.alpha_composite(e.resize((56 * S, 56 * S), Image.LANCZOS), (int(lx * S), int(ly * S)))
     render(5, gen(), speech(5, segs), done(im), words_in(segs), 1060)
 
 
