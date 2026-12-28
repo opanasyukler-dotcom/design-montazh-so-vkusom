@@ -58,11 +58,12 @@ const Clip: React.FC<{file: string; a: number; from: number; dur?: number; style
   </Sequence>
 );
 /** the surgeon talking (her selfie video flipped back, so the print on her shirt reads), her lips in sync with the voice over [a, b): one clip per voice piece */
+const MIR = {on: false};
 const Talk: React.FC<{file: string; a: number; b: number; style?: React.CSSProperties; transparent?: boolean}> = ({file, a, b, style, transparent}) => {
   const ps = [...PIECES].sort((x, y) => x.t - y.t), cuts = [a, ...ps.map((p) => p.t).filter((x) => x > a && x < b), b];
   return <>{cuts.slice(0, -1).map((s, i) => {
     const e = cuts[i + 1], p = ps.find((q) => s < q.t + (q.b - q.a) - 0.01) ?? ps[ps.length - 1];
-    return <Clip key={i} file={file} a={s} from={p.a + (s - p.t)} dur={e - s} style={{transform: 'scaleX(-1)', ...style}} transparent={transparent} />;
+    return <Clip key={i} file={file} a={s} from={p.a + (s - p.t)} dur={e - s} style={{transform: MIR.on ? 'none' : 'scaleX(-1)', ...style}} transparent={transparent} />;
   })}</>;
 };
 /** a clip pushed in on a point */
@@ -122,7 +123,7 @@ const Stack: React.FC<{t: number; a: number; b: number; lines: Ln[]; x?: number;
   if (t < a - 0.02 || t >= b) return null;
   const o = 1 - io(t, b - 0.25, 0.25);
   return (
-    <div style={{position: 'absolute', left: x, width: w, top: y, opacity: o}}>
+    <div data-txt style={{position: 'absolute', left: x, width: w, top: y, opacity: o}}>
       {glow && <div style={{position: 'absolute', left: -160, right: -160, top: -90, bottom: -90, opacity: 0.6 * eo(t, a, 0.3),
         background: 'radial-gradient(50% 50% at 50% 50%, rgba(0,12,40,0.6) 0%, rgba(0,12,40,0.25) 55%, rgba(0,12,40,0) 100%)'}} />}
       {lines.map((L, i) => (
@@ -172,8 +173,8 @@ const Counter: React.FC<{t: number; a: number; b: number}> = ({t, a, b}) => {
   const p = io(t, S.kg0, S.kg1 - S.kg0 + 0.25), kg = Math.round(lerp(104, 82, p));
   const s22 = spr(t, S.kg22, 10, 0.7, 200), pop = 1 + 0.08 * Math.sin(clamp((t - S.kg1) / 0.3) * Math.PI);
   return (
-    <div style={{position: 'absolute', left: 72, top: 250, opacity: o, transform: `translateY(${(1 - eo(t, a - 0.3, 0.4)) * -30}px)`}}>
-      <div style={{display: 'flex', alignItems: 'baseline', gap: 16, padding: '6px 34px 0', borderRadius: 34, background: 'rgba(0,12,40,0.72)', border: `2px solid rgba(233,197,193,0.7)`,
+    <div data-txt style={{position: 'absolute', left: 72, top: 250, width: 936, opacity: o, transform: `translateY(${(1 - eo(t, a - 0.3, 0.4)) * -30}px)`}}>
+      <div style={{display: 'inline-flex', alignItems: 'baseline', gap: 16, padding: '6px 34px 0', borderRadius: 34, background: 'rgba(0,12,40,0.72)', border: `2px solid rgba(233,197,193,0.7)`,
         backdropFilter: 'blur(10px)', transform: `scale(${pop})`, transformOrigin: '0% 50%'}}>
         <div style={{fontFamily: BEBAS, fontSize: 170, lineHeight: 1, color: p >= 1 ? PINK : WHITE, fontVariantNumeric: 'tabular-nums', width: 230}}>{kg}</div>
         <div style={{fontFamily: BEBAS, fontSize: 80, color: WHITE, lineHeight: 1}}>КГ</div>
@@ -449,7 +450,7 @@ const Plan: React.FC<{t: number; a: number; b: number}> = ({t, a, b}) => {
       {at.map((x, i) => {
         if (i !== k) return null;
         const p = eo(t, x - 0.1, 0.45), o = i === 3 ? 1 : 1 - io(t, at[i + 1] - 0.3, 0.2);
-        return <div key={i} style={{position: 'absolute', left: 72, top: 245, display: 'flex', alignItems: 'baseline', gap: 20, opacity: clamp(p * 2) * o, transform: `translateX(${(1 - p) * -60}px)`}}>
+        return <div data-txt key={i} style={{position: 'absolute', left: 72, top: 245, display: 'flex', alignItems: 'baseline', gap: 20, opacity: clamp(p * 2) * o, transform: `translateX(${(1 - p) * -60}px)`}}>
           <div style={{fontFamily: BEBAS, fontSize: 110, color: PINK, lineHeight: 1, textShadow: '0 6px 24px rgba(0,5,20,0.6)'}}>{PLAN[i][0]}</div>
           <div style={{fontFamily: BEBAS, fontSize: 110, color: WHITE, lineHeight: 1, textShadow: '0 6px 24px rgba(0,5,20,0.6)', whiteSpace: 'nowrap'}}>{PLAN[i][1]}</div>
         </div>;
@@ -457,7 +458,7 @@ const Plan: React.FC<{t: number; a: number; b: number}> = ({t, a, b}) => {
       <div style={{position: 'absolute', left: 72, top: 420}}>
         {PLAN.map((P, i) => {
           if (i >= k) return null; const p = eo(t, at[i + 1] - 0.1, 0.4);
-          return <div key={i} style={{display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8, opacity: p, transform: `translateY(${(1 - p) * -20}px)`}}>
+          return <div data-txt key={i} style={{display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8, opacity: p, transform: `translateY(${(1 - p) * -20}px)`}}>
             <div style={{width: 30, height: 30, borderRadius: 15, background: PINK, color: NAVY, fontFamily: MONT, fontWeight: 700, fontSize: 18, display: 'flex', alignItems: 'center', justifyContent: 'center'}}>✓</div>
             <div style={{fontFamily: MONT, fontWeight: 500, fontSize: 26, color: WHITE, textShadow: '0 2px 10px rgba(0,5,20,0.95)'}}>{P[0]} {P[1].charAt(0) + P[1].slice(1).toLowerCase()}</div>
           </div>;
@@ -468,14 +469,20 @@ const Plan: React.FC<{t: number; a: number; b: number}> = ({t, a, b}) => {
   );
 };
 
-export const Reel: React.FC<{clean?: boolean}> = ({clean = false}) => {
+/** the mirror version: the pictures flipped left to right; every piece of text flipped back on its own, so it reads (the captions and the mark stay as they are) */
+const MIRROR_CSS = `.mir [data-txt] { scale: -1 1; }
+.mir [style*="font-family"]:not([style*="font-family"] *):not([data-txt] *) { scale: -1 1; }
+.mir text { transform-box: fill-box; transform-origin: center; scale: -1 1; }`;
+export const Reel: React.FC<{clean?: boolean; mirror?: boolean}> = ({clean = false, mirror = false}) => {
   const t = useCurrentFrame() / FPS;
   const body = useBody();
+  MIR.on = mirror;
   return (
     <AbsoluteFill style={{background: NAVY}}>
       <Fonts />
       <Audio src={staticFile(AUDIO)} />
-      <Lose t={t} clean={clean} body={body} />
+      {mirror && <style>{MIRROR_CSS}</style>}
+      <AbsoluteFill className={mirror ? 'mir' : undefined} style={mirror ? {transform: 'scaleX(-1)'} : undefined}><Lose t={t} clean={clean} body={body} /></AbsoluteFill>
       {!clean && <Captions t={t} />}
       <Logo />
     </AbsoluteFill>

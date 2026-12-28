@@ -194,7 +194,7 @@ export const Zones3D: React.FC<{t: number; a: number; b: number; d: BodyData | n
   const o = 1 - io(t, b - 0.3, 0.3);
   const title = (n: string, text: string, ta: number, y: number) => {
     const p = eo(t, ta, 0.5); if (p <= 0) return null;
-    return <div style={{position: 'absolute', left: 72, top: y, display: 'flex', alignItems: 'baseline', gap: 18, opacity: clamp(p * 2) * o, transform: `translateX(${(1 - p) * -50}px)`}}>
+    return <div data-txt style={{position: 'absolute', left: 72, top: y, display: 'flex', alignItems: 'baseline', gap: 18, opacity: clamp(p * 2) * o, transform: `translateX(${(1 - p) * -50}px)`}}>
       <div style={{fontFamily: 'Bebas', fontSize: 92, color: PINK, lineHeight: 1}}>{n}</div>
       <div style={{fontFamily: 'Bebas', fontSize: 92, color: WHITE, lineHeight: 1, textShadow: '0 6px 24px rgba(0,5,20,0.6)'}}>{text}</div>
     </div>;
