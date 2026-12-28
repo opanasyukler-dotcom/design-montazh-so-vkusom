@@ -1,7 +1,7 @@
 """Stories «Чуть не ушла с операционного стола»: the patient's voice disguised beyond recognition in the interview IMG_4771 —
 pitch and formants lowered together (rubberband, ×0.72 ≈ −5.7 semitones, well below Anna Romanovna's voice too, the tempo kept: the lips and subtitles stay in sync);
-Anna Romanovna's questions keep her own voice. Who speaks when: by what is said (the questions are hers), checked against a voice
-print (spectral shape + pitch) per word; an unclear short reply counts as the patient's.
+only Anna Romanovna's own questions keep her voice (SURGEON, word-tight: a boundary right before the patient's reply falls on the
+patient's side); everything else, every reply, interjection and murmur, is disguised.
 
 usage: python3 voice_ds.py IN.MP4 OUT.MP4   (IN: the anonymised IMG_4771; the video stream is copied)
 """
@@ -9,8 +9,8 @@ import os, sys, subprocess, tempfile
 import numpy as np
 
 SR = 48000
-PATIENT = [(13.3, 41.2), (265.4, 271.6), (276.8, 281.9), (283.6, 285.0), (285.88, 293.5), (327.1, 341.1), (347.1, 360.5),
-           (367.5, 399.5)]                                       # source seconds; the rest (her questions, silence) as it is
+SURGEON = [(9.70, 13.30), (262.20, 265.40), (271.75, 273.90), (281.95, 283.54), (285.02, 285.84), (323.45, 327.05),
+           (341.25, 347.08), (365.75, 367.60)]                    # source seconds: only Anna Romanovna's own questions, word-tight
 FACTOR, XF = 0.72, 0.03
 
 
@@ -27,9 +27,9 @@ def main(src, out):
     ex, ey = env(x), env(y); lag = int(np.argmax(np.correlate(ey - ey.mean(), ex - ex.mean(), "full")) - (len(ex) - 1))
     if lag: y = np.roll(y, -lag * 480, 0)
     print("lag (10 ms steps):", lag)
-    m = np.zeros(n, np.float32)
-    for a, b in PATIENT: m[int(a * SR):int(b * SR)] = 1
-    k = int(XF * SR); m = np.convolve(m, np.ones(k) / k, "same")[:, None]
+    m = np.ones(n, np.float32)                                      # everything disguised but her questions
+    for a, b in SURGEON: m[int(a * SR):int(b * SR)] = 0
+    k = int(XF * SR); m = np.maximum(m, np.convolve(m, np.ones(k) / k, "same"))[:, None]   # the fade inside her spans only
     z = x * (1 - m) + y * m * (np.abs(x).max() / max(1e-6, np.abs(y).max()))
     with tempfile.TemporaryDirectory() as td:
         raw = os.path.join(td, "a.f32"); z.astype(np.float32).tofile(raw)
