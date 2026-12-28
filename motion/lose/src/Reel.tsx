@@ -1,5 +1,5 @@
 import React, {useEffect, useState} from 'react';
-import {AbsoluteFill, Audio, Img, OffthreadVideo, Sequence, continueRender, delayRender, staticFile, useCurrentFrame} from 'remotion';
+import {AbsoluteFill, Audio, Freeze, Img, OffthreadVideo, Sequence, continueRender, delayRender, staticFile, useCurrentFrame} from 'remotion';
 import {AUDIO, BEBAS, DUR, FPS, LINES, MONT, NAVY, NAVY2, PIECES, PINK, S, WHITE, clamp, eo, io, lerp, spr, win} from './lib';
 import {Words} from './ui';
 import {Apron3D, Body3D, BodyData, buildBody} from './scenes3d';
@@ -33,8 +33,10 @@ const useBody = () => {
 };
 
 /* ------------------------------------------------------------------ scenes, clips */
-const LAYERS = ['hook', 'm3d', 'blog', 'z2', 'z3', 'scan', 'side', 'prof', 'apron', 'local', 'rot', 'toon', 'plan', 'fin'];
-const SC: Record<string, number> = {...S, side: S.sB - 0.6};
+const LAYERS = ['hook', 'm3d', 'blog', 'z2', 'z3', 'scan', 'prof', 'apron', 'local', 'rot', 'toon', 'plan', 'fin'];
+const SC: Record<string, number> = {...S};
+/** the voice ends here: after it, the surgeon is held on her last frame (no lips moving without sound) */
+const VEND = Math.max(...PIECES.map((p) => p.t + p.b - p.a));
 const ORDER = Object.entries(SC).filter(([k]) => LAYERS.includes(k)).sort((a, b) => a[1] - b[1]);
 function end(name: string) { const i = ORDER.findIndex(([n]) => n === name); return i + 1 < ORDER.length ? ORDER[i + 1][1] : DUR; }
 type Tr = 'cut' | 'zoom' | 'slide' | 'fade' | 'up' | 'out';
@@ -87,12 +89,27 @@ const Cutout: React.FC<{a: number; b: number; y?: number; x?: number; s?: number
 /** the surgeon in a circle: her face centred, a pink ring */
 const Circle: React.FC<{t: number; a: number; b: number; x: number; y: number; d?: number}> = ({t, a, b, x, y, d = 270}) => {
   const s = spr(t, a + 0.15, 12, 0.7, 160), o = 1 - io(t, b - 0.25, 0.25); if (s <= 0.001) return null;
-  const k = d / 620;
+  const k = d / 900;
   return (
     <div style={{position: 'absolute', left: x, top: y, width: d, height: d, borderRadius: d / 2, overflow: 'hidden', border: `6px solid ${PINK}`, boxShadow: '0 16px 40px rgba(0,5,20,0.45)',
       transform: `scale(${lerp(0.3, 1, s)})`, opacity: clamp(s * 2) * o, background: NAVY}}>
-      <div style={{position: 'absolute', left: d / 2 - 580 * k, top: d / 2 - 690 * k, width: 1080 * k, height: 1920 * k}}>
+      <div style={{position: 'absolute', left: d / 2 - 560 * k, top: d * 0.45 - 660 * k, width: 1080 * k, height: 1920 * k}}>
         <div style={{position: 'absolute', left: 0, top: 0, width: 1080, height: 1920, transform: `scale(${k})`, transformOrigin: '0 0'}}><Talk file="f25.mp4" a={a} b={b} /></div>
+      </div>
+    </div>
+  );
+};
+
+/** the surgeon cut out of her room, small in a corner (side 'r' or 'l'): her head and shoulders, the rest fading out */
+const Corner: React.FC<{t: number; a: number; b: number; side?: 'l' | 'r'; s?: number; y?: number}> = ({t, a, b, side = 'r', s = 0.58, y = 820}) => {
+  const p = eo(t, a + 0.1, 0.5), o = 1 - io(t, b - 0.25, 0.25); if (p <= 0.001) return null;
+  const w = 1080 * s, h = 1150 * s, x = side === 'r' ? 1080 - w + 40 : -40;
+  return (
+    <div style={{position: 'absolute', left: x, top: y, width: w, height: h, overflow: 'hidden', opacity: clamp(p * 2) * o, transform: `translateX(${(1 - p) * (side === 'r' ? 120 : -120)}px)`,
+      WebkitMaskImage: 'linear-gradient(180deg, #000 62%, transparent 100%)', maskImage: 'linear-gradient(180deg, #000 62%, transparent 100%)',
+      filter: 'drop-shadow(0 10px 30px rgba(0,5,20,0.5))'}}>
+      <div style={{position: 'absolute', left: 0, top: 0, width: 1080, height: 1920, transform: `scale(${s})`, transformOrigin: '0 0'}}>
+        <Talk file="f25cut.webm" a={a} b={b} transparent />
       </div>
     </div>
   );
@@ -201,6 +218,24 @@ const Mark: React.FC<{t: number; a: number; b: number; px: number; py: number; l
   );
 };
 
+/** the buttocks are not seen from the front: a small inset from her back photo, with its label */
+const Inset: React.FC<{t: number; a: number; b: number}> = ({t, a, b}) => {
+  const o = win(t, a, b, 0.2, 0.25); if (o <= 0) return null; const s = spr(t, a, 12, 0.7, 170), q = eo(t, a + 0.25, 0.4);
+  const W_ = 300, H_ = 230, k = W_ / 720;   // the back photo, x 250–970, y 1240–1792
+  return (
+    <div style={{position: 'absolute', left: 72, top: 470, opacity: o}}>
+      <div style={{display: 'inline-block', padding: '4px 22px 0', borderRadius: 24, background: 'rgba(0,12,40,0.78)', border: `2px solid ${WHITE}`, fontFamily: BEBAS, fontSize: 62, color: WHITE, lineHeight: 1.05,
+        opacity: clamp(q * 2)}}>ЯГОДИЦЫ</div>
+      <div style={{marginTop: 6, fontFamily: MONT, fontWeight: 400, fontSize: 30, color: WHITE, textShadow: '0 2px 10px rgba(0,5,20,0.95)', opacity: clamp(q * 2)}}>✓ устраивают</div>
+      <div style={{marginTop: 12, width: W_, height: H_, borderRadius: 22, overflow: 'hidden', border: `4px solid ${WHITE}`, boxShadow: '0 14px 34px rgba(0,5,20,0.5)',
+        transform: `scale(${lerp(0.5, 1, s)})`, transformOrigin: '0 0', opacity: clamp(s * 2), position: 'relative'}}>
+        <Img src={staticFile('ph_back.jpg')} style={{position: 'absolute', left: -250 * k, top: -1240 * k, width: 1080 * k, height: 1920 * k}} />
+        <div style={{position: 'absolute', right: 10, bottom: 8, fontFamily: MONT, fontWeight: 600, fontSize: 18, color: WHITE, letterSpacing: 2, textShadow: '0 1px 6px rgba(0,0,0,0.9)'}}>ВИД СО СПИНЫ</div>
+      </div>
+    </div>
+  );
+};
+
 /* ------------------------------------------------------------------ the cartoon woman in profile, facing right, on the scales.
    v = her volume (1 = 104 kg, 0 = slim): the bust, the belly and the buttocks all go together; the skin of the belly stays and hangs */
 const SKIN = '#f3c9a8', SKIN2 = '#e2ad8a', HAIR = '#3b2a26', TOP = '#d76d80', TOP2 = '#b85568', PANTS = '#3d5598', PANTS2 = '#2c4078';
@@ -302,9 +337,8 @@ const Lose: React.FC<{t: number; clean: boolean; body: BodyData | null}> = ({t, 
     <>
       {/* 0 — the hook: the surgeon alone, cut out on the brand backdrop */}
       <Layer t={t} a={h0} b={h1} drift={0}>
-        <Backdrop t={t} />
-        <Push t={t} a={h0} b={h1} s0={1.0} s1={1.06} oy="70%"><Cutout a={h0} b={h1 + 0.5} /></Push>
-        {T && <Stack t={t} a={h0 + 0.2} b={h1 + 0.4} y={270} lines={[{text: 'ХУДЕЕТЕ', size: 210}, {text: 'РАДИ *ЖИВОТА?*', size: 150, a: h0 + 0.75}]} />}
+        <Push t={t} a={h0} b={h1} s0={1.0} s1={1.07} oy="35%"><Talk file="f25.mp4" a={h0} b={h1 + 0.5} /></Push>
+        {T && <Stack t={t} a={h0 + 0.2} b={h1 + 0.4} y={990} align="center" lines={[{text: 'ХУДЕЕТЕ', size: 210}, {text: 'РАДИ *ЖИВОТА?*', size: 150, a: h0 + 0.75}]} />}
       </Layer>
       <Layer t={t} a={m0} b={m1} tr="zoom" drift={0}>
         <Body3D d={body} rotY={hookRot} dist={hookDist} fy={hookFy} zB={eo(t, S.zB - 0.1, 0.3) * (1 - turn2 * 0.6)} zG={eo(t, S.zG, 0.3) * (1 - turn2 * 0.6)}
@@ -313,9 +347,9 @@ const Lose: React.FC<{t: number; clean: boolean; body: BodyData | null}> = ({t, 
           <Tag t={t} a={S.zB} b={S.zG} text="ГРУДЬ −" x={620} y={700} size={78} />
           <Tag t={t} a={S.zG + 0.25} b={S.zA} text="ЯГОДИЦЫ −" x={560} y={1000} size={78} />
           <Stack t={t} a={S.zA} b={m1 + 0.1} y={260} lines={[{text: 'А ЖИВОТ', size: 130}, {text: 'ТАК И *ОСТАНЕТСЯ?*', size: 112, a: S.zA + 0.35}]} />
-          <Note t={t} a={m0 + 0.3} b={m1} text="условная медицинская визуализация" y={1350} center x={72} />
+          <Note t={t} a={m0 + 0.3} b={m1} text="условная медицинская визуализация" y={1350} x={520} w={488} size={24} />
         </>}
-        <Circle t={t} a={m0} b={m1} x={72} y={1060} d={250} />
+        <Corner t={t} a={m0} b={m1} side="l" />
       </Layer>
 
       {/* 9 — the real story: the blogger full screen, the shot changes every 2.5 s, the counter */}
@@ -327,22 +361,20 @@ const Lose: React.FC<{t: number; clean: boolean; body: BodyData | null}> = ({t, 
         <Push t={t} a={S.z3} b={end('z3')} s0={1.1} s1={1.2} oy="22%"><Clip file="v7501.mp4" a={S.z3} from={12.7} /></Push>
       </Layer>
       {T && <Counter t={t} a={S.kg0} b={S.scan} />}
-            <Circle t={t} a={S.blog} b={S.scan} x={772} y={1110} d={230} />
+            <Corner t={t} a={S.blog} b={S.scan} side="r" />
 
       {/* 17 — the scan of her figure: the front, then the side with the zones */}
       <Layer t={t} a={S.scan} b={end('scan')} tr="fade" drift={0.05}>
         <Img src={staticFile('ph_front.jpg')} style={{position: 'absolute', width: 1080, height: 1920}} />
         <ScanLine t={t} a={S.scan + 0.15} d={1.9} />
-        {T && <Stack t={t} a={S.scan + 0.2} b={end('scan') + 0.2} y={260} lines={[{text: 'ЧТО ЕЁ *УСТРАИВАЕТ?*', size: 110}]} />}
-      </Layer>
-      <Layer t={t} a={SC.side} b={end('side')} tr="slide" drift={0.04}>
-        <Img src={staticFile('ph_side.jpg')} style={{position: 'absolute', width: 1080, height: 1920}} />
         {T && <>
-          <Mark t={t} a={S.sB} b={end('side')} px={705} py={1245} lx={740} ly={760} name="ГРУДЬ" verdict="устраивает" />
-          <Mark t={t} a={S.sG} b={end('side')} px={350} py={1560} lx={72} ly={1180} name="ЯГОДИЦЫ" verdict="устраивают" />
-          <Mark t={t} a={S.sA} b={end('side')} px={690} py={1520} lx={1008} ly={1340} name="ЖИВОТ" verdict="хочет скорректировать" hot right />
+          <Stack t={t} a={S.scan + 0.2} b={end('scan') + 0.2} y={260} lines={[{text: 'ЧТО ЕЁ *УСТРАИВАЕТ?*', size: 110}]} />
+          <Mark t={t} a={S.sB} b={end('scan')} px={655} py={1150} lx={1008} ly={890} name="ГРУДЬ" verdict="устраивает" right />
+          <Inset t={t} a={S.sG} b={end('scan')} />
+          <Mark t={t} a={S.sA} b={end('scan')} px={545} py={1610} lx={1008} ly={1370} name="ЖИВОТ" verdict="хочет скорректировать" hot right />
         </>}
       </Layer>
+
 
       {/* 24 — what the surgeon sees: her profile, then the apron in 3D */}
       <Layer t={t} a={S.prof} b={end('prof')} tr="zoom" drift={0}>
@@ -351,7 +383,7 @@ const Lose: React.FC<{t: number; clean: boolean; body: BodyData | null}> = ({t, 
       </Layer>
       <Layer t={t} a={S.apron} b={end('apron')} tr="fade" drift={0}>
         <Apron3D t={t} a={S.apron} b={end('apron')} d={body} clean={clean} />
-        <Circle t={t} a={S.apron} b={end('apron')} x={758} y={1090} d={250} />
+        <Circle t={t} a={S.apron} b={end('apron')} x={648} y={960} d={360} />
       </Layer>
 
       {/* 30 — the contradiction: «худеем мы не локально» */}
@@ -375,7 +407,7 @@ const Lose: React.FC<{t: number; clean: boolean; body: BodyData | null}> = ({t, 
           <Tag t={t} a={S.lA} b={r1} text="ЖИВОТ" x={700} y={1010} size={72} />
           <Note t={t} a={r0 + 0.3} b={r1} text="условная медицинская визуализация" y={1350} center x={72} />
         </>}
-        <Circle t={t} a={r0} b={r1} x={72} y={1060} d={250} />
+        <Corner t={t} a={r0} b={r1} side="l" />
       </Layer>
       <Layer t={t} a={S.toon} b={end('toon')} tr="slide" drift={0}>
         <ToonScene t={t} a={S.toon} b={end('toon')} />
@@ -390,14 +422,15 @@ const Lose: React.FC<{t: number; clean: boolean; body: BodyData | null}> = ({t, 
 
       {/* 50 — the end: the consultation */}
       <Layer t={t} a={S.fin} b={DUR} tr="fade" drift={0}>
-        <Backdrop t={t} />
-        <Push t={t} a={S.fin} b={DUR} s0={1.0} s1={1.05} oy="70%"><Cutout a={S.fin} b={DUR} /></Push>
+        <Push t={t} a={S.fin} b={DUR} s0={1.0} s1={1.06} oy="35%">
+          {t < VEND ? <Talk file="f25.mp4" a={S.fin} b={DUR} /> : <Freeze frame={Math.round(VEND * FPS) - 2}><Talk file="f25.mp4" a={S.fin} b={DUR} /></Freeze>}
+        </Push>
         {T && <>
-          <Stack t={t} a={S.fin + 0.2} b={S.cons - 0.5} y={270} lines={[{text: 'ЕСЛИ ВАС УСТРАИВАЕТ', size: 100}, {text: 'ВАША ФИГУРА,', size: 100, a: S.fin + 0.5},
+          <Stack t={t} a={S.fin + 0.2} b={S.cons - 0.5} y={990} align="center" lines={[{text: 'ЕСЛИ ВАС УСТРАИВАЕТ', size: 100}, {text: 'ВАША ФИГУРА,', size: 100, a: S.fin + 0.5},
             {text: 'НО БЕСПОКОИТ *ЖИВОТ*', size: 120, a: S.fin + 1.1}]} />
-          <Stack t={t} a={S.cons - 0.45} b={DUR + 1} y={260} lines={[{text: 'ПРИХОДИТЕ НА', size: 110}]} />
+          <Stack t={t} a={S.cons - 0.45} b={DUR + 1} y={975} align="center" lines={[{text: 'ПРИХОДИТЕ НА', size: 110}]} />
           <Big t={t} a={S.cons - 0.1} />
-          <Note t={t} a={S.cons + 0.8} b={DUR + 1} text="посмотрим, какие варианты коррекции возможны именно в вашем случае" y={560} size={34} />
+          <Note t={t} a={S.cons + 0.8} b={DUR + 1} text="посмотрим, какие варианты коррекции возможны именно в вашем случае" y={1265} size={32} center />
         </>}
       </Layer>
     </>
@@ -405,8 +438,8 @@ const Lose: React.FC<{t: number; clean: boolean; body: BodyData | null}> = ({t, 
 };
 const Big: React.FC<{t: number; a: number}> = ({t, a}) => {
   const s = spr(t, a, 10, 0.8, 170); if (s <= 0.001) return null;
-  return <div style={{position: 'absolute', left: 72, top: 380, padding: '10px 34px 0', borderRadius: 40, background: PINK, fontFamily: BEBAS, fontSize: 150, lineHeight: 1.02, color: NAVY,
-    transform: `scale(${lerp(0.4, 1, s)})`, transformOrigin: '0% 50%', opacity: clamp(s * 2), boxShadow: '0 20px 50px rgba(0,5,20,0.45)', whiteSpace: 'nowrap'}}>КОНСУЛЬТАЦИЮ</div>;
+  return <div style={{position: 'absolute', left: 540, top: 1090, translate: '-50% 0', padding: '10px 34px 0', borderRadius: 40, background: PINK, fontFamily: BEBAS, fontSize: 150, lineHeight: 1.02, color: NAVY,
+    transform: `scale(${lerp(0.4, 1, s)})`, transformOrigin: '50% 50%', opacity: clamp(s * 2), boxShadow: '0 20px 50px rgba(0,5,20,0.45)', whiteSpace: 'nowrap'}}>КОНСУЛЬТАЦИЮ</div>;
 };
 const PLAN = [['01', 'АБДОМИНОПЛАСТИКА'], ['02', 'ЛИПОСАКЦИЯ 360°'], ['03', 'УШИВАНИЕ ДИАСТАЗА'], ['04', 'ПЕРЕМЕЩЕНИЕ ПУПКА']];
 const Plan: React.FC<{t: number; a: number; b: number}> = ({t, a, b}) => {

@@ -8,7 +8,7 @@ Writes into <pub>:
   f25cut.webm   the same, the background cut out (VP9 with alpha, 720x1280): to lay her over other shots or in a circle
   v7501.mp4     the blogger, 1080x1920 (source seconds = file seconds)
   rec.mp4       the markup being drawn (screen recording 17.5–31 s), the photo only, retimed so each stroke lands on its words
-  ph_front.jpg, ph_side.jpg   her photos, 1080x1920
+  ph_front.jpg, ph_side.jpg, ph_back.jpg   her photos, 1080x1920
   timeline.json, audio.wav, cover.jpg
 
 usage: python3 tools/prep_lose_motion.py <drive dir> <models dir> <pub dir>
@@ -90,7 +90,7 @@ T["fin"] = e + 0.8
 e = piece(70.85, 80.02, T["fin"] + 0.15, fo=0.08, text=[(70.9, 74.44, "хирург", "Если вы продолжаете худеть ради плоского живота,"),
                                                           (74.44, 77.12, "", "я вам очень рекомендую сходить на консультацию"), (77.12, 80.0, "", "и выяснить, на каком моменте лучше остановиться.")])
 T["cons"] = at(76.42)
-DUR = round(e + 1.3, 2)
+DUR = round(e + 1.0, 2)
 
 # ---------------------------------------------------------------- the audio
 n = int(DUR * SR); vo = np.zeros(n); XS = []
@@ -145,7 +145,7 @@ if True:
     fc = ";".join(parts) + ";" + "".join(f"[p{i}]" for i in range(4)) + "concat=n=4:v=1[c];[c]crop=706:1190:120:90,scale=-2:1920:flags=lanczos,crop=1080:1920,fps=30[v]"
     run("ffmpeg", "-v", "error", "-y", "-i", os.path.join(SRC, REC), "-filter_complex", fc, "-map", "[v]", "-c:v", "libx264", "-crf", "17", "-pix_fmt", "yuv420p", o)
     T["recA"] = dst_k[0]
-for f, k in (("IMG_3540.JPG", "front"), ("IMG_3541.JPG", "side")):
+for f, k in (("IMG_3540.JPG", "front"), ("IMG_3541.JPG", "side"), ("IMG_3542.JPG", "back")):
     o = os.path.join(PUB, f"ph_{k}.jpg")
     if not os.path.exists(o):
         im = cv2.imread(os.path.join(SRC, f)); h, w = im.shape[:2]; s = max(1080 / w, 1920 / h)
