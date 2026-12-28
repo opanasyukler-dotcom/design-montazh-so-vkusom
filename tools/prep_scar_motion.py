@@ -7,7 +7,7 @@ No music, no sound effects (the client asked): the surgeon's voice alone, whole 
 Writes into <pub>:
   f768.mp4      the surgeon talking, 1080x1920, flipped later in the reel (her selfie video is mirrored)
   f768cut.webm  the same, cut out of her room (VP9 with alpha, 720x1280)
-  v0312.mp4, v4581.mp4   the patient / the tablet with her face blurred (tools/face_blur.py, made beforehand)
+  v0312.mp4, v4581.mp4   the patient / the tablet (her face not blurred: the client asked)
   ph_3559.jpg   the photo where she shows the scar, 1080x1920
   timeline.json, audio.wav, cover.jpg
 
@@ -55,40 +55,43 @@ e = piece(F768, 0.0, 6.15, 0.25, fi=0.02, text=[(0.0, 2.88, "хирург", "М�
 T["photo"] = at(2.88)                                   # the cut to her scar, on «убрать живот»
 T["line"] = at(4.84)                                    # the scar outlined on «послеоперационные рубцы»
 # 6–13 she lost weight: «Девушка снизила вес со 106 до 97 килограмм. Это огромная работа.»
-T["girl"] = e + 0.35
+T["girl"] = e + 0.6
 e = piece(F768, 7.15, 13.4, T["girl"], fo=0.15, text=[(7.32, 9.72, "хирург", "Девушка снизила вес со 106"), (9.72, 13.18, "", "до 97 килограмм. Это огромная работа.")])
 T["kg0"], T["kg1"], T["kg9"] = at(9.24), at(10.26), at(10.9)
 T["girl2"] = at(11.0)                                   # the second fragment: she turns
 T["kgout"] = at(12.7)                                   # the counter shrinks and leaves
 # 13–25 what happened: «На 14 неделе беременности девушке удалили аппендицит. После этого у неё ещё разошёлся шов…»
-T["story"] = e + 0.4
-e = piece(F768, 14.3, 25.68, T["story"], fo=0.12, text=[(14.38, 17.1, "хирург", "На 14 неделе беременности"), (17.1, 19.56, "", "девушке удалили аппендицит."),
+T["story"] = e + 0.6
+e = piece(F768, 14.3, 25.98, T["story"], fo=0.15, text=[(14.38, 17.1, "хирург", "На 14 неделе беременности"), (17.1, 19.56, "", "девушке удалили аппендицит."),
                                                          (19.66, 21.8, "", "После этого у неё ещё разошёлся шов,"), (21.8, 23.8, "", "поэтому у неё очень некрасивый шов,"),
                                                          (23.84, 25.56, "", "который, конечно же, ей не нравится.")])
 T["st1"], T["st2"], T["st3"] = at(14.38), at(17.1), at(20.84)
 T["scar"] = at(22.58)                                   # back to the real photo on «очень некрасивый шов»
-# 25–37 what the surgeon weighs: «При коррекции передней брюшной стенки мы должны учитывать…» (the lead-in «Почему для меня… важно? Потому что»
-# cut in the dip before «при», as the brief asks; her own words kept)
-T["why"] = e + 0.45
-e = piece(F768, 30.86, 41.45, T["why"], fi=0.03, text=[(30.9, 34.36, "хирург", "При коррекции передней брюшной стенки мы должны учитывать"),
+# 25–40 what the surgeon weighs, her whole thought: «Почему для меня, как для хирурга, это очень важно? Потому что при коррекции…»
+T["why"] = e + 0.6
+e = piece(F768, 26.75, 41.45, T["why"], text=[(26.86, 29.96, "хирург", "Почему для меня, как для хирурга, это очень важно?"),
+                                             (30.24, 34.36, "", "Потому что при коррекции передней брюшной стенки мы должны учитывать"),
                                              (34.36, 38.26, "", "не только диастаз, избытки кожи, избытки жировых тканей,"), (38.3, 41.26, "", "но и рубцы после перенесённых операций.")])
 T["layers"] = at(33.08)                                 # the 3D layers of the wall, on «мы должны учитывать»
 T["lD"], T["lS"], T["lF"], T["lR"] = at(34.76), at(35.58), at(36.68), at(38.68)
-# 40–48 the plan, on her tablet: «Этот рубец, когда мы будем натягивать, он уйдёт в горизонтальный рубец…»
-T["tab"] = e + 0.5
-e = piece(F4581, 37.2, 44.66, T["tab"], fi=0.05, fo=0.08, text=[(37.32, 39.92, "хирург", "Этот рубец, когда мы будем натягивать,"),
-                                                                 (40.0, 41.68, "", "он уйдёт в горизонтальный рубец,"), (41.68, 44.58, "", "и в принципе рубца на животе больше не будет.")])
-T["abdo"] = at(40.0, F4581)                             # the 3D: the old scar inside the skin that goes, the new low scar
-T["close"] = at(40.68, F4581)
-# 44–55 the other women: «Если у вас также есть рубцы от аппендицита, от кесарева сечения… это не является противопоказанием для абдоминопластики.»
-T["you"] = e + 0.6
-e = piece(F768, 86.65, 98.0, T["you"], fo=0.12, text=[(86.76, 89.7, "хирург", "Если у вас также есть рубцы"), (89.7, 92.4, "", "от аппендицита, от кесарева сечения"),
-                                                      (92.4, 94.6, "", "или от каких-либо других операций,"), (94.6, 98.0, "", "это не является противопоказанием для абдоминопластики.")])
+# 40–48 the plan (over her tablet, then the 3D), her whole sentence, silence on both sides:
+# «Натянув живот, можно убрать, скорее всего, этот рубец, у нас идёт в горизонтальный, поэтому, скорее всего, его не будет вообще.»
+T["tab"] = e + 0.6
+e = piece(F768, 45.55, 53.66, T["tab"], fo=0.25, text=[(45.78, 48.36, "хирург", "Натянув живот, можно убрать, скорее всего,"),
+                                            (48.76, 50.38, "", "этот рубец, у нас идёт в горизонтальный,"), (51.08, 52.72, "", "поэтому, скорее всего, его не будет вообще.")])
+T["abdo"] = at(48.4)                                    # the 3D: the old scar inside the skin that goes, the new low scar
+T["close"] = at(50.18)
+# the other women, to the end of her thought: «Если у вас также есть рубцы… Наоборот, мы от этих рубцов… можем ещё избавиться.»
+T["you"] = e + 0.7
+e = piece(F768, 86.65, 102.25, T["you"], fo=0.3, text=[(86.76, 89.7, "хирург", "Если у вас также есть рубцы"), (89.7, 92.4, "", "от аппендицита, от кесарева сечения"),
+                                                      (92.4, 94.6, "", "или от каких-либо других операций,"), (94.6, 98.02, "", "это не является противопоказанием для абдоминопластики."),
+                                                      (98.02, 101.96, "", "Наоборот, мы от этих рубцов во время абдоминопластики можем ещё избавиться.")])
+T["rid"] = at(98.02)
 T["c1"], T["c2"], T["c3"] = at(90.24), at(91.38), at(93.48)
 T["indiv"] = at(95.04)
 T["vend"] = e
-T["ask"] = e + 0.1                                      # the question, in two steps, then the highlight «РУБЦЫ»
-DUR = round(e + 3.2, 2)
+T["ask"] = e + 0.3                                      # the question, in two steps, then the highlight «РУБЦЫ»
+DUR = round(e + 3.4, 2)
 
 # ---------------------------------------------------------------- the audio: each file levelled on its own, then together
 n = int(DUR * SR); vo = np.zeros(n)
@@ -98,6 +101,7 @@ for f in (F768, F4581):
         if g != f: continue
         x = load_audio(clean(f), a, b)[:int((b - a) * SR)]
         fi, fo = (int(v * SR) for v in FADE[k]); x[:fi] *= np.linspace(0, 1, fi); x[-fo:] *= np.linspace(1, 0, fo); XS.append((x, t))
+    if not XS: continue
     allx = np.concatenate([x for x, _ in XS]); r = np.sqrt(np.mean(allx[:len(allx) // 960 * 960].reshape(-1, 960) ** 2, 1))
     gain = 0.1 / (np.sqrt(np.mean(np.sort(r)[-len(r) * 2 // 5:] ** 2)) + 1e-6)
     for x, t in XS:
@@ -134,6 +138,11 @@ if not os.path.exists(o):
         a = cv2.GaussianBlur(np.maximum(m.astype(np.float32), np.clip((a - 0.45) / 0.15, 0, 1)), (0, 0), 1.3)
         enc.stdin.write(np.dstack([im, (a * 255).astype(np.uint8)]).tobytes())
     enc.stdin.close(); enc.wait(); seg.close()
+for name, f in (("v0312.mp4", "IMG_0312.MOV"), ("v4581.mp4", F4581)):
+    o = os.path.join(PUB, name)
+    if not os.path.exists(o):
+        run("ffmpeg", "-v", "error", "-y", "-i", os.path.join(SRC, f), "-an", "-vf", "scale=1080:1920:flags=lanczos,fps=30",
+            "-c:v", "libx264", "-crf", "17", "-preset", "medium", "-pix_fmt", "yuv420p", o)
 for f in ("IMG_3559.JPG",):
     o = os.path.join(PUB, "ph_" + f[4:8] + ".jpg")
     if not os.path.exists(o):

@@ -347,7 +347,6 @@ const Scar: React.FC<{t: number; clean: boolean; body: BodyData | null}> = ({t, 
   const T = !clean;
   const [h0, h1] = L('hook');
   const up = eo(t, h0 + 1.55, 0.5);                 // «НОВОГО» rises, «А ЧТО БУДЕТ СО СТАРЫМ?» comes in below
-  const tabFrom = PIECES.find((p) => p.f === SRCF['v4581.mp4'])!;
   const [a0] = L('abdo');
   return (
     <>
@@ -388,7 +387,7 @@ const Scar: React.FC<{t: number; clean: boolean; body: BodyData | null}> = ({t, 
       {/* 25 — what the surgeon weighs: her question, then the layers of the wall in 3D */}
       <Layer t={t} a={S.why} b={end('why')} tr="zoom" drift={0.05}>
         <Talk file="f768.mp4" a={S.why} b={end('why') + 0.5} />
-        {T && <Stack t={t} a={S.why + 0.3} b={end('why') + 0.2} y={1010} align="center" lines={[{text: 'ПРИ КОРРЕКЦИИ', size: 120}, {text: '*БРЮШНОЙ СТЕНКИ*', size: 120, a: S.why + 1.0}]} />}
+        {T && <Stack t={t} a={S.why + 0.3} b={end('why') + 0.2} y={1010} align="center" lines={[{text: 'ПОЧЕМУ ЭТО', size: 130}, {text: '*ВАЖНО?*', size: 170, a: S.why + 2.2}]} />}
       </Layer>
       <Layer t={t} a={S.layers} b={end('layers')} tr="out" drift={0}>
         <Layers3D t={t} a={S.layers} lD={S.lD} lS={S.lS} lF={S.lF} lR={S.lR} />
@@ -402,7 +401,7 @@ const Scar: React.FC<{t: number; clean: boolean; body: BodyData | null}> = ({t, 
 
       {/* 40 — the plan on her tablet (its own voice), then the abdominoplasty in 3D */}
       <Layer t={t} a={S.tab} b={end('tab')} tr="slide" drift={0}>
-        <Push t={t} a={S.tab} b={end('tab')} s0={1.35} s1={1.5} ox="22%" oy="45%"><Clip file="v4581.mp4" a={S.tab} from={tabFrom.a + (S.tab - tabFrom.t)} /></Push>
+        <Push t={t} a={S.tab} b={end('tab')} s0={1.35} s1={1.5} ox="22%" oy="45%"><Clip file="v4581.mp4" a={S.tab} from={21.0} /></Push>
         {T && <Tag t={t} a={S.tab + 0.3} b={end('tab')} text="ПЛАН КОРРЕКЦИИ" x={72} y={260} size={70} />}
       </Layer>
       <Layer t={t} a={a0} b={end('abdo')} tr="fade" drift={0}>
@@ -412,8 +411,9 @@ const Scar: React.FC<{t: number; clean: boolean; body: BodyData | null}> = ({t, 
           <Stack t={t} a={a0 + 0.2} b={S.close + 0.9} y={250} glow={false} lines={[{text: 'СТАРЫЙ РУБЕЦ МОЖЕТ ПОПАСТЬ', size: 76}, {text: 'В ЗОНУ *УДАЛЯЕМЫХ ТКАНЕЙ*', size: 76, a: a0 + 0.5}]} />
           <Tag t={t} a={a0 + 0.5} b={S.close + 0.6} text="СТАРЫЙ РУБЕЦ" x={72} y={980} size={56} />
           <Stack t={t} a={S.close + 1.0} b={end('abdo') + 0.2} y={250} glow={false} lines={[{text: 'НОВЫЙ РУБЕЦ —', size: 96}, {text: '*НИЗКО И ГОРИЗОНТАЛЬНО*', size: 76, a: S.close + 1.3}]} />
-          <Note t={t} a={a0 + 0.4} b={end('abdo')} text="условная схема: возможность удаления старого рубца зависит от его расположения" y={1320} size={26} center />
+          <Note t={t} a={a0 + 0.4} b={end('abdo')} text="условная схема: возможность удаления старого рубца зависит от его расположения" y={1300} x={72} w={560} size={26} />
         </>}
+        <Corner t={t} a={a0} b={end('abdo')} side="r" s={0.42} y={1000} />
       </Layer>
 
       {/* 48 — the other women: three scar types; then the end, held on her last frame */}
@@ -423,7 +423,8 @@ const Scar: React.FC<{t: number; clean: boolean; body: BodyData | null}> = ({t, 
         </Push>
         {T && <>
           <Minis t={t} b={S.indiv} />
-          <Stack t={t} a={S.indiv} b={S.ask} y={1040} align="center" lines={[{text: 'ВОЗМОЖНОСТЬ КОРРЕКЦИИ', size: 92}, {text: 'ОЦЕНИВАЕТСЯ *ИНДИВИДУАЛЬНО*', size: 80, a: S.indiv + 0.4}]} />
+          <Stack t={t} a={S.indiv} b={S.rid} y={1040} align="center" lines={[{text: 'ВОЗМОЖНОСТЬ КОРРЕКЦИИ', size: 92}, {text: 'ОЦЕНИВАЕТСЯ *ИНДИВИДУАЛЬНО*', size: 80, a: S.indiv + 0.4}]} />
+          <Stack t={t} a={S.rid} b={S.ask} y={1010} align="center" lines={[{text: 'ОТ СТАРЫХ РУБЦОВ', size: 110}, {text: 'МОЖНО *ИЗБАВИТЬСЯ*', size: 110, a: S.rid + 2.8}]} />
           <Stack t={t} a={S.ask} b={DUR + 1} y={1000} align="center" lines={[{text: 'А У ВАС ЕСТЬ РУБЕЦ НА ЖИВОТЕ,', size: 76}, {text: 'КОТОРЫЙ ВЫ ХОТЕЛИ БЫ', size: 76, a: S.ask + 0.7},
             {text: '*СКОРРЕКТИРОВАТЬ?*', size: 100, a: S.ask + 0.95}]} />
           <Highlight t={t} a={S.ask + 1.6} />
