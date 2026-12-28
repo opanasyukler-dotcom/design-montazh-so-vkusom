@@ -1,7 +1,7 @@
 """Stories «Чуть не ушла с операционного стола» (Drive folder 12uVqtzKj1RilPVaZX7g72A6H2Ug9gYBg): anonymisation of the clips the
 stories use. Everything is blurred wide, with a soft edge (anon_ds_keys.json):
 - hbox: the whole head, crown and top-knot to the neck, around a head box [t, x0, y0, x1, y1] tracked with OpenCV's CSRT
-  through every span of the interview IMG_4771 (smoothed over 0.3 s; where she walks past the door, 280–283.4 s, keyed by hand),
+  through the whole interview IMG_4771 (smoothed over 0.3 s; where she walks past the door, 280–283.4 s, keyed by hand),
   checked against face detections (check_ds.py);
 - bands: the full width from the top down to y(t) — IMG_4664 and IMG_4639 at the start (her hair and chin at the top edge);
 - boxes: ellipses over the lower-back tattoo in IMG_4664 wherever it shows (the side views, the back view);
