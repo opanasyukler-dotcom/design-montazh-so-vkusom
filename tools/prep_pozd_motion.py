@@ -188,11 +188,13 @@ for f in ("IMG_4653", "IMG_4642"):
 YUNET = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "models", "yunet.onnx")
 YUNET = os.environ.get("YUNET", YUNET)
 BLUR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "face_blur.py")
+MON = os.path.join(os.path.dirname(os.path.abspath(__file__)), "blur_monitor.py")   # the patient's photos on the operating-room monitor
 SEGS = []
 def seg(name, f, a, b, blur):
     o = os.path.join(PUB, name)
     if not os.path.exists(o):
-        if blur: run(sys.executable, "-I", BLUR, os.path.join(SRC, f + ".MP4"), o, str(a), str(b), YUNET, "--k", "1.5")
+        if blur: run(sys.executable, "-I", BLUR, os.path.join(SRC, f + ".MP4"), o, str(a), str(b), YUNET, "--k", "1.9", "--pix", "20", "--sig", "40")
+        elif f == "IMG_4519": run(sys.executable, "-I", MON, os.path.join(SRC, f + ".MP4"), o, str(a), str(b), "--yunet", YUNET)
         else: run("ffmpeg", "-v", "error", "-y", "-ss", str(a), "-t", str(b - a), "-i", os.path.join(SRC, f + ".MP4"), "-an",
                   "-vf", "scale=1080:1920:flags=lanczos,fps=30,unsharp=5:5:0.3", "-c:v", "libx264", "-crf", "16", "-preset", "medium", "-pix_fmt", "yuv420p", o)
     return name
@@ -201,10 +203,11 @@ for k, (f, a, b, t) in enumerate(P):
     s0 = round(max(0.0, a - 1.0), 3)
     SEGS.append({"k": k, "file": seg(f"seg{k}_{f[4:]}_{s0:.2f}.mp4", f, s0, b + 1.5, f == "IMG_4771"), "s0": s0})
 seg("walk.mp4", "IMG_4771", 276.4, 280.6, True)
+seg("hook4519.mp4", "IMG_4519", 0.0, 3.6, False)
 seg("cover_room_seg.mp4", "IMG_4771", 19.5, 20.5, True)
-for name, f, t in (("cover_room.jpg", "cover_room_seg", 0.5), ("cover_or.jpg", "IMG_4519", 1.0)):
+for name, f, t in (("cover_room.jpg", "cover_room_seg", 0.5), ("cover_or.jpg", "hook4519", 1.0)):
     o = os.path.join(PUB, name)
-    src = os.path.join(PUB, f + ".mp4") if f.startswith("cover") else os.path.join(PUB, "v" + f[4:] + ".mp4")
+    src = os.path.join(PUB, f + ".mp4") if f.startswith(("cover", "hook")) else os.path.join(PUB, "v" + f[4:] + ".mp4")
     if not os.path.exists(o): run("ffmpeg", "-v", "error", "-y", "-ss", str(t), "-i", src, "-frames:v", "1", "-q:v", "2", o)
 
 # ---------------------------------------------------------------- the captions: each word lit as it is said

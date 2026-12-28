@@ -5,13 +5,14 @@ usage: python3 tools/face_blur.py SRC OUT START END YUNET.onnx [--top FRAC] [--k
   --top FRAC   also blur the head at the top edge (how far down it reaches, as a fraction of the height)
   --k K        the ellipse size, in face widths (default 1.25)
   --minw PX    ignore faces narrower than this (default 40); --maxw PX wider than this (a body read as a face)
+  --pix N --sig S  the strength: cells of 1/N of the box, then a Gaussian of S px (default 9, 26)
   --score S    the detector's threshold (default 0.55); --noface 1: the top edge only
   --ignore box faces whose centre falls in this box (1080x1920 px) are someone else's (the surgeon), left clear"""
 import sys, subprocess, cv2, numpy as np
 src, out, a, b, onnx = sys.argv[1], sys.argv[2], float(sys.argv[3]), float(sys.argv[4]), sys.argv[5]
 opt = dict(zip(sys.argv[6::2], sys.argv[7::2]))
 TOP = float(opt.get('--top', 0)); K = float(opt.get('--k', 1.25)); MINW = float(opt.get('--minw', 40)); MAXW = float(opt.get('--maxw', 9999))
-NOFACE = opt.get('--noface') == '1'; SCORE = float(opt.get('--score', 0.55))
+NOFACE = opt.get('--noface') == '1'; SCORE = float(opt.get('--score', 0.55)); PIX = int(opt.get('--pix', 9)); SIG = float(opt.get('--sig', 26))
 IGN = [float(v) for v in opt['--ignore'].split(',')] if '--ignore' in opt else None
 W, H = 1080, 1920
 dec = subprocess.Popen(['ffmpeg', '-v', 'error', '-ss', str(a), '-t', str(b - a), '-i', src, '-vf', f'scale={W}:{H}:flags=lanczos,fps=30',
@@ -23,8 +24,8 @@ def pixel_ellipse(f, cx, cy, rx, ry):
     X0, Y0, X1, Y1 = max(0, int(cx - rx * 1.3)), max(0, int(cy - ry * 1.3)), min(W, int(cx + rx * 1.3)), min(H, int(cy + ry * 1.3))
     if X1 - X0 < 16 or Y1 - Y0 < 16: return
     roi = f[Y0:Y1, X0:X1]; h, w = roi.shape[:2]
-    sm = cv2.resize(cv2.resize(roi, (max(1, w // 9), max(1, h // 9)), interpolation=cv2.INTER_AREA), (w, h), interpolation=cv2.INTER_LINEAR)   # coarse: no features survive
-    sm = cv2.GaussianBlur(sm, (0, 0), 26).astype(np.float32)
+    sm = cv2.resize(cv2.resize(roi, (max(1, w // PIX), max(1, h // PIX)), interpolation=cv2.INTER_AREA), (w, h), interpolation=cv2.INTER_LINEAR)   # coarse: no features survive
+    sm = cv2.GaussianBlur(sm, (0, 0), SIG).astype(np.float32)
     m = np.zeros((h, w), np.float32); cv2.ellipse(m, (int(cx - X0), int(cy - Y0)), (int(rx), int(ry)), 0, 0, 360, 1, -1)
     m = np.clip(cv2.GaussianBlur(m, (0, 0), max(rx, ry) * 0.12) * 1.4, 0, 1)[..., None]
     f[Y0:Y1, X0:X1] = (roi * (1 - m) + sm * m).astype(np.uint8)

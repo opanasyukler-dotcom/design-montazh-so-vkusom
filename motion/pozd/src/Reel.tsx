@@ -264,7 +264,7 @@ const Pozd: React.FC<{t: number; clean: boolean; body: BodyData | null}> = ({t, 
     <>
       {/* 0 — the hook: the surgeon in the operating room, close (the patient's body out of the frame); the patient's voice */}
       <Layer t={t} a={0} b={h1} drift={0}>
-        <Cam t={t} a={0} d={2.7} s0={1.28} s1={1.4} ox={670} oy={600} dx0={-130} dx1={-130}><Clip file="v4519.mp4" a={0} from={0.4} /></Cam>
+        <Cam t={t} a={0} d={2.7} s0={1.28} s1={1.4} ox={670} oy={600} dx0={-130} dx1={-130}><Clip file="hook4519.mp4" a={0} from={0.4} /></Cam>
         <Shade bottom k={1.1} />
         {T && <>
           <Hit t={t} a={0.25} b={h1 + 0.3} text="ПЕРЕД ОПЕРАЦИЕЙ" y={1060} size={84} align="center" />
@@ -320,17 +320,12 @@ const Pozd: React.FC<{t: number; clean: boolean; body: BodyData | null}> = ({t, 
           <Stack t={t} a={S.dia + 0.2} b={end('dia') + 0.2} y={250} glow={false} lines={[{text: 'ДЕЛО НЕ ВСЕГДА', size: 116}, {text: 'В *ЛИШНЕМ ЖИРЕ*', size: 116, a: S.dia + 0.5}]} />
           <Tag t={t} a={S.dia + 1.0} b={S.sew + 0.2} text="ДИАСТАЗ" x={620} y={980} size={58} />
           <Tag t={t} a={S.sew + 0.5} text="ШВЫ НА МЫШЦАХ" x={560} y={980} size={58} />
-          <Note t={t} a={S.dia + 0.6} b={end('dia')} text="схема: кожа показана полупрозрачной, прямые мышцы живота и белая линия" y={1340} size={24} />
         </>}
       </Layer>
 
       {/* 36 — the breast: the lift imitated by hand (a thin line along it), then the upper pole she points at, then a scheme */}
       <Layer t={t} a={S.breast} b={end('breast')} drift={0}>
-        <Cam t={t} a={S.breast} d={5} s0={1.15} s1={1.35} ox={600} oy={560}><Sync f="IMG_4639" a={S.breast} /></Cam>
-        {T && <svg width={1080} height={1920} style={{position: 'absolute', left: 0, top: 0}}>
-          <path d="M 250 520 C 290 380, 520 360, 600 470" fill="none" stroke={PINK} strokeWidth={5} strokeLinecap="round" strokeDasharray={600} strokeDashoffset={600 * (1 - io(t, S.lift + 0.6, 0.9))}
-            style={{filter: 'drop-shadow(0 0 6px rgba(232,200,202,0.9))'}} />
-        </svg>}
+        <Cam t={t} a={S.breast} d={5} s0={1.15} s1={1.35} ox={600} oy={560}><Clip file="v4639.mp4" a={S.breast} from={80.0} /></Cam>
         {T && <Tag t={t} a={S.lift + 0.3} text="ИМИТАЦИЯ ПОДТЯЖКИ" x={72} y={260} size={62} />}
       </Layer>
       <Layer t={t} a={S.br2} b={end('br2')} drift={0}>
@@ -389,10 +384,6 @@ const Pozd: React.FC<{t: number; clean: boolean; body: BodyData | null}> = ({t, 
       </Layer>
       <Layer t={t} a={S.push} b={end('push')} drift={0}>
         <Cam t={t} a={S.push - 0.3} d={1.2} s0={1.3} s1={1.75} ox={230} oy={1200}><Sync f="IMG_4519" a={S.push} /></Cam>
-        {T && <svg width={1080} height={1920} style={{position: 'absolute', left: 0, top: 0}}>
-          <path d="M 140 1020 C 260 900, 430 920, 520 1040" fill="none" stroke={PINK} strokeWidth={6} strokeLinecap="round" strokeDasharray={600} strokeDashoffset={600 * (1 - io(t, S.push, 0.6))}
-            style={{filter: 'drop-shadow(0 0 8px rgba(232,200,202,0.9))'}} />
-        </svg>}
         {T && <Hit t={t} a={S.push} b={end('push') + 0.2} text="ПУШ-АП ЭФФЕКТ" x={72} y={420} size={120} pink />}
       </Layer>
       {T && t >= S.result && t < end('push') && <Tag t={t} a={S.result + 0.2} b={end('push')} text={AFTER} x={72} y={260} size={58} dark />}
