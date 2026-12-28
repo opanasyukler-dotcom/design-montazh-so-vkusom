@@ -317,9 +317,10 @@ const Main: React.FC<{t: number; clean: boolean; body: BodyData | null}> = ({t, 
       <Flash t={t} a={S.lamp} d={0.18} o={0.5} />
 
       {!clean && <>
-        <Bubble t={t} a={0.3} b={2.2} text="Вы беременны?" y={1010} />
-        <Bubble t={t} a={1.05} b={2.2} text="На каком месяце?" x={220} y={1150} />
-        <Stack t={t} a={S.title} b={S.apron} y={1020} lines={[{text: 'А ОНА', size: 112}, {text: '*НЕ БЫЛА БЕРЕМЕННА.*', size: 112, a: S.title + 0.25}]} />
+        <Bubble t={t} a={0.3} b={S.title} text="Вы беременны?" y={1010} />
+        <Bubble t={t} a={0.95} b={S.title} text="На каком месяце?" x={220} y={1150} />
+        <Stack t={t} a={S.title} b={S.apron + 0.4} y={1000} lines={[{text: '«ТЯЖЕЛО ДАЖЕ НАГНУТЬСЯ,', size: 92}, {text: 'КОГДА *ТАКОЙ ЖИВОТ»*', size: 92, a: S.title + 0.45},
+          {text: 'убираю его за одну операцию:', size: 42, thin: true, a: S.title + 1.0}]} />
         <ApronLine t={t} a={S.apron + 0.6} b={S.iv} />
         <Tag t={t} a={S.bend + 0.3} b={S.m3d} text="КОЖНО-ЖИРОВОЙ ФАРТУК" y={300} />
         {/* why she decided: three lines in turn, the last one stays */}
