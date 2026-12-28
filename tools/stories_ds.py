@@ -7,7 +7,8 @@ the cut-aways from IMG_4664 are taken where the tattoo does not show. Her nipple
 Speech: the original sound, every thought said to its end, long pauses shrunk to 0.45 s; subtitles: the real words one at a time; every text static from the first frame,
 inside y 270–1600.
 1 — «Моя пациентка чуть не ушла с операционного стола…»: Anna Romanovna on the day of the operation telling what we will do
-    (IMG_4638, pushed in: the patient at the left edge cropped off), then the interview (IMG_4771 «Ну, расскажите, как вы к нам
+    (IMG_4638, pushed in: the patient at the left edge cropped off; from 3 s our ДО photos under her words, straight, 3/4 and
+    side, 2.4 s each, her chin and hair blurred), then the interview (IMG_4771 «Ну, расскажите, как вы к нам
     вчера приехали…» — «…мне было очень дико страшно»), a slow push-in on her;
 2 — «41 год. Трое родов. Два года размышлений об операции.»: the examination (IMG_4639) in sync, cut-aways from IMG_4664 (bending
     forward, pushed in on the abdomen; the profile); on «перерастянута передняя брюшная стенка» a small diastasis animation
@@ -141,6 +142,41 @@ def with_card(gen, t0, t_close, t_end):
 
 
 # ------------------------------------------------------------------ stories
+DO_PHOTOS = [("4642", 270), ("4647", 400), ("4653", 460)]      # our ДО: straight, 3/4, side; blurred from the top down to y (photo px)
+
+
+def do_photo(name, y_px):
+    """the ДО photo as a 1080x1920 frame: her chin, lips and hair at the top blurred, full width, soft edge"""
+    from PIL import ImageOps, ImageFilter
+    im = ImageOps.exif_transpose(Image.open(os.path.join(F.SRC, f"IMG_{name}.JPG"))).convert("RGB").resize((W, H), Image.LANCZOS)
+    a = np.asarray(im).astype(np.float32)
+    b = np.asarray(im.resize((W // 4, H // 4), Image.BILINEAR).filter(ImageFilter.GaussianBlur(16)).resize((W, H), Image.BICUBIC)).astype(np.float32)
+    y = y_px * W / 1536                                                         # photo px -> frame px
+    m = np.clip((y + 60 - np.arange(H)) / 120, 0, 1)[:, None, None]
+    return (a * (1 - m) + b * m).astype(np.uint8)
+
+
+def with_photos(gen, t0, each, xf=0.2):
+    """from t0 the ДО photos, `each` s apiece (a slow push-in), dissolving into one another and back into the video"""
+    ph = [do_photo(n, y) for n, y in DO_PHOTOS]; t1 = t0 + each * len(ph)
+    for i, fr in enumerate(gen):
+        t = i / FPS
+        if t < t0 - xf or t >= t1 + xf: yield fr; continue
+        k = min(len(ph) - 1, max(0, int((t - t0) // each)))
+        z = 1.0 + 0.04 * ((t - t0 - k * each) / each)
+        cw, ch = W / z, H / z; x0, y0 = (W - cw) / 2, (H - ch) / 2
+        img = np.asarray(Image.fromarray(ph[k]).crop((x0, y0, x0 + cw, y0 + ch)).resize((W, H), Image.BICUBIC)).astype(np.float32)
+        if t < t0: al = (t - t0 + xf) / xf; out = fr * (1 - al) + img * al
+        elif t >= t1: al = (t - t1) / xf; out = img * (1 - al) + fr * al
+        else:
+            tk = t - t0 - k * each
+            if k > 0 and tk < xf:                                                  # dissolve from the previous photo
+                prev = np.asarray(Image.fromarray(ph[k - 1]).resize((W, H))).astype(np.float32); al = tk / xf
+                out = prev * (1 - al) + img * al
+            else: out = img
+        yield out.clip(0, 255).astype(np.uint8)
+
+
 def st1():
     a = tighten("4638", 0.75, 24.95, keep=0.45)                                # Anna Romanovna on the day: «…сегодня мы планируем…»
     b = tighten("4771", 9.65, 40.75, keep=0.45)                               # «Ну, расскажите, как вы к нам вчера приехали…» — «…дико страшно.»
@@ -149,7 +185,7 @@ def st1():
         yield from zoomed(F.sync(a), lambda i: (1.16 + 0.06 * ease(i / (dur(a) * FPS)), 620, 760))   # the patient at the left edge cropped off
         yield from zoomed(F.sync(b), lambda i: (1.0 + 0.10 * ease(i / (dur(b) * FPS)), 480, 900))
     ov, sy = bottom("МОЯ ПАЦИЕНТКА\nЧУТЬ НЕ УШЛА\nС ОПЕРАЦИОННОГО СТОЛА…", "l", 52)
-    render(1, gen(), joined(1, [a, b]), ov, words_in(a + b), sy)
+    render(1, with_photos(gen(), 3.0, 2.4), joined(1, [a, b]), ov, words_in(a + b), sy)   # from 3 s: our ДО under her words
 
 
 def st2():
