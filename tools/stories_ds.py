@@ -203,7 +203,13 @@ def block3():
     lr = wrap("Абдоминопластика\nЛипосакция 360°\nПодтяжка груди с липофилингом", fl, W - 2 * X)
     hr = wrap("И ВСЁ ЭТО\nБЕЗ ИМПЛАНТОВ!", fh, W - 2 * X); fr = wrap("Сразу после операции.", ff, W - 2 * X)
     y = BOT - lines_h(fr, 40, 1.3); fy = y; y -= 26 + lines_h(hr, 56, 1.12); hy = y; y -= 22 + lines_h(lr, 42, 1.3); ly = y
-    shade(im, (-100, ly - 170, W + 100, BOT + 140), 0.7)
+    shade(im, (-100, ly - 40, W + 100, BOT + 60), 0.36, blur=80)            # a light veil: the result on the table stays visible
+    from PIL import ImageFilter
+    gl = Image.new("RGBA", im.size, (0, 0, 0, 0)); dg = ImageDraw.Draw(gl)     # a soft dark glow behind the letters instead
+    for rows, f, sz, lh, y in ((lr, fl, 42, 1.3, ly), (hr, fh, 56, 1.12, hy), (fr, ff, 40, 1.3, fy)):
+        put(dg, rows, f, sz, lh, X, y, col=(0, 0, 0))
+    gl = gl.filter(ImageFilter.GaussianBlur(7 * S)); gl.putalpha(gl.getchannel("A").point(lambda v: min(255, v * 2.2)))
+    im.alpha_composite(gl)
     put(dr, lr, fl, 42, 1.3, X, ly); put(dr, hr, fh, 56, 1.12, X, hy, col=POWDER); put(dr, fr, ff, 40, 1.3, X, fy)
     return done(im), ly - 80
 
