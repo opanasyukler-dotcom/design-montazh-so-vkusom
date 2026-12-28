@@ -106,7 +106,7 @@ const Corner: React.FC<{t: number; a: number; b: number; side?: 'l' | 'r'; s?: n
   const w = 1080 * s, h = 1150 * s, x = side === 'r' ? 1080 - w + 40 : -40;
   return (
     <div style={{position: 'absolute', left: x, top: y, width: w, height: h, overflow: 'hidden', opacity: clamp(p * 2) * o, transform: `translateX(${(1 - p) * (side === 'r' ? 120 : -120)}px)`,
-      WebkitMaskImage: 'linear-gradient(180deg, #000 62%, transparent 100%)', maskImage: 'linear-gradient(180deg, #000 62%, transparent 100%)',
+      WebkitMaskImage: 'linear-gradient(180deg, #000 84%, transparent 100%)', maskImage: 'linear-gradient(180deg, #000 84%, transparent 100%)',
       filter: 'drop-shadow(0 10px 30px rgba(0,5,20,0.5))'}}>
       <div style={{position: 'absolute', left: 0, top: 0, width: 1080, height: 1920, transform: `scale(${s})`, transformOrigin: '0 0'}}>
         <Talk file="f25cut.webm" a={a} b={b} transparent />
@@ -221,15 +221,15 @@ const Mark: React.FC<{t: number; a: number; b: number; px: number; py: number; l
 /** the buttocks are not seen from the front: a small inset from her back photo, with its label */
 const Inset: React.FC<{t: number; a: number; b: number}> = ({t, a, b}) => {
   const o = win(t, a, b, 0.2, 0.25); if (o <= 0) return null; const s = spr(t, a, 12, 0.7, 170), q = eo(t, a + 0.25, 0.4);
-  const W_ = 300, H_ = 230, k = W_ / 720;   // the back photo, x 250–970, y 1240–1792
+  const W_ = 400, H_ = 400, k = W_ / 780;   // the back photo, x 200–980, y 1140–1920: the waist to the thighs
   return (
-    <div style={{position: 'absolute', left: 72, top: 470, opacity: o}}>
+    <div style={{position: 'absolute', right: 72, top: 395, opacity: o, display: 'flex', flexDirection: 'column', alignItems: 'flex-end'}}>
       <div style={{display: 'inline-block', padding: '4px 22px 0', borderRadius: 24, background: 'rgba(0,12,40,0.78)', border: `2px solid ${WHITE}`, fontFamily: BEBAS, fontSize: 62, color: WHITE, lineHeight: 1.05,
         opacity: clamp(q * 2)}}>ЯГОДИЦЫ</div>
       <div style={{marginTop: 6, fontFamily: MONT, fontWeight: 400, fontSize: 30, color: WHITE, textShadow: '0 2px 10px rgba(0,5,20,0.95)', opacity: clamp(q * 2)}}>✓ устраивают</div>
       <div style={{marginTop: 12, width: W_, height: H_, borderRadius: 22, overflow: 'hidden', border: `4px solid ${WHITE}`, boxShadow: '0 14px 34px rgba(0,5,20,0.5)',
-        transform: `scale(${lerp(0.5, 1, s)})`, transformOrigin: '0 0', opacity: clamp(s * 2), position: 'relative'}}>
-        <Img src={staticFile('ph_back.jpg')} style={{position: 'absolute', left: -250 * k, top: -1240 * k, width: 1080 * k, height: 1920 * k}} />
+        transform: `scale(${lerp(0.5, 1, s)})`, transformOrigin: '100% 0', opacity: clamp(s * 2), position: 'relative'}}>
+        <Img src={staticFile('ph_back.jpg')} style={{position: 'absolute', left: -200 * k, top: -1140 * k, width: 1080 * k, height: 1920 * k}} />
         <div style={{position: 'absolute', right: 10, bottom: 8, fontFamily: MONT, fontWeight: 600, fontSize: 18, color: WHITE, letterSpacing: 2, textShadow: '0 1px 6px rgba(0,0,0,0.9)'}}>ВИД СО СПИНЫ</div>
       </div>
     </div>
@@ -369,7 +369,7 @@ const Lose: React.FC<{t: number; clean: boolean; body: BodyData | null}> = ({t, 
         <ScanLine t={t} a={S.scan + 0.15} d={1.9} />
         {T && <>
           <Stack t={t} a={S.scan + 0.2} b={end('scan') + 0.2} y={260} lines={[{text: 'ЧТО ЕЁ *УСТРАИВАЕТ?*', size: 110}]} />
-          <Mark t={t} a={S.sB} b={end('scan')} px={655} py={1150} lx={1008} ly={890} name="ГРУДЬ" verdict="устраивает" right />
+          <Mark t={t} a={S.sB} b={end('scan')} px={655} py={1150} lx={1008} ly={990} name="ГРУДЬ" verdict="устраивает" right />
           <Inset t={t} a={S.sG} b={end('scan')} />
           <Mark t={t} a={S.sA} b={end('scan')} px={545} py={1610} lx={1008} ly={1370} name="ЖИВОТ" verdict="хочет скорректировать" hot right />
         </>}

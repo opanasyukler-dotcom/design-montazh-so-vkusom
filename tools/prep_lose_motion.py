@@ -87,9 +87,11 @@ T["p1"], T["p2"], T["p3"], T["p4"] = at(107.84), at(111.24), at(114.76), at(116.
 T["planEnd"] = e
 # 50–60 the end: «Если вы продолжаете худеть ради плоского живота, я вам очень рекомендую сходить на консультацию и выяснить…»
 T["fin"] = e + 0.8
-e = piece(70.85, 80.02, T["fin"] + 0.15, fo=0.08, text=[(70.9, 74.44, "хирург", "Если вы продолжаете худеть ради плоского живота,"),
-                                                          (74.44, 77.12, "", "я вам очень рекомендую сходить на консультацию"), (77.12, 80.0, "", "и выяснить, на каком моменте лучше остановиться.")])
+e = piece(70.85, 86.4, T["fin"] + 0.15, fo=0.25, text=[(70.9, 74.44, "хирург", "Если вы продолжаете худеть ради плоского живота,"),
+                                                          (74.44, 77.12, "", "я вам очень рекомендую сходить на консультацию"), (77.12, 80.0, "", "и выяснить, на каком моменте лучше остановиться,"),
+                                                          (80.06, 84.18, "", "чтобы в целом фигура в результате была красивой"), (84.2, 86.0, "", "и гармоничной во всех зонах.")])
 T["cons"] = at(76.42)
+T["harm"] = at(84.4)                                    # «гармоничной во всех зонах»
 DUR = round(e + 1.0, 2)
 
 # ---------------------------------------------------------------- the audio
@@ -100,6 +102,26 @@ for k, (a, b, t) in enumerate(P):
 x = np.concatenate(XS); r = np.sqrt(np.mean(x[:len(x) // 960 * 960].reshape(-1, 960) ** 2, 1)); g = 0.1 / (np.sqrt(np.mean(np.sort(r)[-len(r) * 2 // 5:] ** 2)) + 1e-6)
 for x, (a, b, t) in zip(XS, P):
     i = int(t * SR); vo[i:i + len(x)] += x[:n - i] * g
+# quiet dry sound effects (synthesized; no music, no whooshes): pops on the titles and labels, ticks on the counter, a soft chime on −22 кг and on the consultation
+def env(n, d): return np.exp(-np.arange(n) / (d * SR))
+def pop(f0=900, f1=420, d=0.07, g=0.05):
+    n = int(d * SR); ph = 2 * np.pi * np.cumsum(np.linspace(f0, f1, n)) / SR; return g * np.sin(ph) * env(n, d / 4)
+def tick(g=0.03):
+    n = int(0.012 * SR); r = np.random.default_rng(1).standard_normal(n); return g * np.diff(np.concatenate([[0], r])) * env(n, 0.002)
+def chime(f=1318.5, d=0.9, g=0.045):
+    n = int(d * SR); tt = np.arange(n) / SR; return g * (np.sin(2 * np.pi * f * tt) + 0.5 * np.sin(2 * np.pi * f * 1.5 * tt)) * env(n, d / 5) * np.minimum(1, tt / 0.004)
+def thump(g=0.07):
+    n = int(0.16 * SR); tt = np.arange(n) / SR; return g * np.sin(2 * np.pi * (110 - 50 * tt / 0.16) * tt) * env(n, 0.04)
+def blip(f=1046.5, g=0.035):
+    n = int(0.09 * SR); tt = np.arange(n) / SR; return g * np.sin(2 * np.pi * f * tt) * env(n, 0.025) * np.minimum(1, tt / 0.003)
+FX = [(0.2, pop()), (0.75, pop(1000, 500)), (T["zB"], blip()), (T["zG"] + 0.25, blip()), (T["zA"], pop()), (T["zA"] + 0.35, pop(1000, 500)), (T["m3d"] + 0.1, pop(700, 350))]
+FX += [(T["kg0"] + (T["kg1"] - T["kg0"] + 0.25) * k / 22, tick()) for k in range(23)] + [(T["kg22"], chime(1568, 0.8, 0.04)), (T["blog"] + 0.1, pop(700, 350))]
+FX += [(T["scan"] + 0.15, blip(880)), (T["scan"] + 2.05, blip(1318.5)), (T["sB"], blip()), (T["sG"], blip()), (T["sA"], blip(1318.5, 0.045)), (T["scan"] + 0.2, pop())]
+FX += [(T["prof"] + 0.2, pop()), (T["prof"] + 0.45, pop(1000, 500)), (T["apron"] + 1.0, pop()), (T["w1"], thump()), (T["w2"], thump(0.06))]
+FX += [(T["rot"] + 0.1, pop()), (T["lA"], blip()), (T["toon"] + 0.1, pop()), (T["toon"] + 0.2, blip()), (T["lB"], blip()), (T["lG"], blip())]
+FX += [(T[k] - 0.1, pop(950, 450)) for k in ("p1", "p2", "p3", "p4")] + [(T["fin"] + 0.2, pop()), (T["cons"] - 0.45, pop()), (T["cons"] - 0.1, chime())]
+for t0, x in FX:
+    i = int(t0 * SR); vo[i:i + len(x)] += x[:max(0, n - i)]
 vo = np.tanh(vo * 2.2) / 2.2; vo /= max(1, np.abs(vo).max() / 0.95)
 tmp = os.path.join(PUB, "audio.raw.wav")
 with wave.open(tmp, "wb") as w: w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR); w.writeframes((vo * 32767).astype(np.int16).tobytes())
@@ -130,7 +152,8 @@ if not os.path.exists(o):
         r = seg.segment(mp.Image(image_format=mp.ImageFormat.SRGB, data=np.ascontiguousarray(im)))
         a = (1 - r.confidence_masks[0].numpy_view()).reshape(H_, W_).astype(np.float32)
         a = a if prev is None else 0.6 * a + 0.4 * prev; prev = a                       # steadier edges
-        a = cv2.GaussianBlur(np.clip((a - 0.35) / 0.4, 0, 1), (0, 0), 1.2)
+        m = (a > 0.5).astype(np.uint8); m = cv2.morphologyEx(m, cv2.MORPH_CLOSE, np.ones((9, 9), np.uint8))   # solid inside, no see-through patches
+        a = cv2.GaussianBlur(np.maximum(m.astype(np.float32), np.clip((a - 0.45) / 0.15, 0, 1)), (0, 0), 1.3)
         enc.stdin.write(np.dstack([im, (a * 255).astype(np.uint8)]).tobytes())
     enc.stdin.close(); enc.wait(); seg.close()
 # the markup: the photo only (no toolbars), each stroke timed to its words: the apron 17.5–20, the liposuction 20–25, the diastasis 25–28, the navel 28–31
