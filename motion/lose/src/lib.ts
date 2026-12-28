@@ -8,7 +8,7 @@ export const KIND: string = (TL as any).kind;
 export const AUDIO: string = (TL as any).audio;
 export const DUR: number = TL.dur;
 export const S = TL.scenes as Record<string, number>;
-export const LINES = TL.lines as {t: number; e: number; who: string; text: string}[];
+export const LINES = TL.lines as {t: number; e: number; who: string; text: string; w?: number[]}[];
 /** each clip file starts at this source second */
 export const SRC = TL.src as Record<string, number>;
 /** voice pieces: source file, [a, b] played at reel time t */

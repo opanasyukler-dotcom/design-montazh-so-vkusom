@@ -11,10 +11,13 @@ Writes into <pub>:
   ph_front.jpg, ph_side.jpg, ph_back.jpg   her photos, 1080x1920
   timeline.json, audio.wav, cover.jpg
 
-usage: python3 tools/prep_lose_motion.py <drive dir> <models dir> <pub dir>
+usage: python3 tools/prep_lose_motion.py <drive dir> <models dir> <pub dir> [<asr words.json>]
 """
 import os, sys, json, subprocess, wave, numpy as np, cv2
 SRC, MODELS, PUB = sys.argv[1:4]
+# the ASR word timings of the surgeon's file ({"F25129F8-…": [[start, end, word], …]}): the captions light each word as she says it
+WORDS = json.load(open(sys.argv[4]))["F25129F8-1BE4-4754-97D3-F6BFAC30B475"] if len(sys.argv) > 4 else []
+WITH_FX = False
 os.makedirs(PUB, exist_ok=True)
 SR = 48000
 def run(*a): subprocess.run(list(a), check=True)
@@ -87,10 +90,12 @@ T["p1"], T["p2"], T["p3"], T["p4"] = at(107.84), at(111.24), at(114.76), at(116.
 T["planEnd"] = e
 # 50–60 the end: «Если вы продолжаете худеть ради плоского живота, я вам очень рекомендую сходить на консультацию и выяснить…»
 T["fin"] = e + 0.8
+T["flat"] = None
 e = piece(70.85, 86.4, T["fin"] + 0.15, fo=0.25, text=[(70.9, 74.44, "хирург", "Если вы продолжаете худеть ради плоского живота,"),
                                                           (74.44, 77.12, "", "я вам очень рекомендую сходить на консультацию"), (77.12, 80.0, "", "и выяснить, на каком моменте лучше остановиться,"),
                                                           (80.06, 84.18, "", "для того, чтобы в целом у вас фигура в результате была красивой"), (84.2, 86.0, "", "и гармоничной во всех зонах.")])
 T["cons"] = at(76.42)
+T["flat"] = at(73.04)                                    # «ради плоского живота»
 T["harm"] = at(84.4)                                    # «гармоничной во всех зонах»
 DUR = round(e + 1.0, 2)
 
@@ -120,8 +125,9 @@ FX += [(T["scan"] + 0.15, blip(880)), (T["scan"] + 2.05, blip(1318.5)), (T["sB"]
 FX += [(T["prof"] + 0.2, pop()), (T["prof"] + 0.45, pop(1000, 500)), (T["apron"] + 1.0, pop()), (T["w1"], thump()), (T["w2"], thump(0.06))]
 FX += [(T["rot"] + 0.1, pop()), (T["lA"], blip()), (T["toon"] + 0.1, pop()), (T["toon"] + 0.2, blip()), (T["lB"], blip()), (T["lG"], blip())]
 FX += [(T[k] - 0.1, pop(950, 450)) for k in ("p1", "p2", "p3", "p4")] + [(T["fin"] + 0.2, pop()), (T["cons"] - 0.45, pop()), (T["cons"] - 0.1, chime())]
-for t0, x in FX:
-    i = int(t0 * SR); vo[i:i + len(x)] += x[:max(0, n - i)]
+if WITH_FX:      # off: the client asked for no sound effects
+    for t0, x in FX:
+        i = int(t0 * SR); vo[i:i + len(x)] += x[:max(0, n - i)]
 vo = np.tanh(vo * 2.2) / 2.2; vo /= max(1, np.abs(vo).max() / 0.95)
 tmp = os.path.join(PUB, "audio.raw.wav")
 with wave.open(tmp, "wb") as w: w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR); w.writeframes((vo * 32767).astype(np.int16).tobytes())
@@ -177,7 +183,18 @@ for f, k in (("IMG_3540.JPG", "front"), ("IMG_3541.JPG", "side"), ("IMG_3542.JPG
 o = os.path.join(PUB, "cover.jpg")
 if not os.path.exists(o): run("ffmpeg", "-v", "error", "-y", "-ss", "9.5", "-i", os.path.join(PUB, "f25.mp4"), "-frames:v", "1", "-q:v", "2", o)
 
-lines = sorted([{"t": at(a), "e": at(b), "who": w, "text": x} for a, b, w, x in L], key=lambda l: l["t"])
+def words_of(a, b, text):
+    """the reel time of each word of a caption line: the ASR words inside [a, b] matched by count, else spread over their span"""
+    ws = [w for w in WORDS if w[0] >= a - 0.15 and w[1] <= b + 0.25]; tok = text.split()
+    if not ws: return None
+    if len(ws) == len(tok): return [round(at(max(a, w[0])), 3) for w in ws]
+    s0, s1 = at(max(a, ws[0][0])), at(min(b, ws[-1][1]))
+    return [round(s0 + (s1 - s0) * k / len(tok), 3) for k in range(len(tok))]
+lines = []
+for a, b, w, x in L:
+    ws = words_of(a, b, x); t0 = ws[0] if ws else at(a)
+    lines.append({"t": t0, "e": at(b), "who": w, "text": x, **({"w": ws} if ws else {})})
+lines.sort(key=lambda l: l["t"])
 json.dump({"kind": "lose", "audio": "audio.wav", "dur": DUR, "fps": 30, "scenes": {k: round(v, 3) for k, v in T.items()}, "lines": lines,
            "src": {"f25.mp4": 0, "f25cut.webm": 0, "v7501.mp4": 0}, "pieces": [{"f": F25, "a": a, "b": b, "t": t} for a, b, t in P], "blips": []},
           open(os.path.join(PUB, "timeline.json"), "w"), ensure_ascii=False, indent=1)

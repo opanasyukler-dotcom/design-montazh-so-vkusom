@@ -158,7 +158,7 @@ const Captions: React.FC<{t: number}> = ({t}) => {
       <div style={{display: 'flex', flexWrap: 'wrap', justifyContent: 'center', columnGap: 10, padding: '9px 24px', borderRadius: 999, background: 'rgba(0,12,40,0.58)',
         backdropFilter: 'blur(12px)', WebkitBackdropFilter: 'blur(12px)', maxWidth: 792}}>
         {ws.map((w, j) => {
-          const wt = c.t + (j / ws.length) * dur, said = t >= wt - 0.03;
+          const wt = c.w ? c.w[j] : c.t + (j / ws.length) * dur, said = t >= wt - 0.05;
           return <span key={j} style={{fontFamily: MONT, fontWeight: 400, fontSize: 33, color: said ? WHITE : 'rgba(255,255,255,0.45)', display: 'inline-block', transform: `translateY(${said ? 0 : 4}px)`}}>{w}</span>;
         })}
       </div>
@@ -379,7 +379,7 @@ const Lose: React.FC<{t: number; clean: boolean; body: BodyData | null}> = ({t, 
       {/* 24 — what the surgeon sees: her profile, then the apron in 3D */}
       <Layer t={t} a={S.prof} b={end('prof')} tr="zoom" drift={0}>
         <Push t={t} a={S.prof} b={end('prof')} s0={1.05} s1={1.32} ox="58%" oy="66%"><Clip file="v7501.mp4" a={S.prof} from={15.6} /></Push>
-        {T && <Stack t={t} a={S.prof + 0.2} b={end('prof') + 0.2} y={260} lines={[{text: 'НЕ УСТРАИВАЕТ', size: 96}, {text: 'ТОЛЬКО *ЖИВОТ*', size: 150, a: S.prof + 0.45}]} />}
+        {T && <Stack t={t} a={S.prof + 0.2} b={end('prof') + 0.2} y={260} lines={[{text: 'ЧТО ВИДИТ', size: 110}, {text: '*ХИРУРГ*', size: 170, a: S.prof + 0.45}]} />}
       </Layer>
       <Layer t={t} a={S.apron} b={end('apron')} tr="fade" drift={0}>
         <Apron3D t={t} a={S.apron} b={end('apron')} d={body} clean={clean} />
@@ -426,8 +426,8 @@ const Lose: React.FC<{t: number; clean: boolean; body: BodyData | null}> = ({t, 
           {t < VEND ? <Talk file="f25.mp4" a={S.fin} b={DUR} /> : <Freeze frame={Math.round(VEND * FPS) - 2}><Talk file="f25.mp4" a={S.fin} b={DUR} /></Freeze>}
         </Push>
         {T && <>
-          <Stack t={t} a={S.fin + 0.2} b={S.cons - 0.5} y={990} align="center" lines={[{text: 'ЕСЛИ ВАС УСТРАИВАЕТ', size: 100}, {text: 'ВАША ФИГУРА,', size: 100, a: S.fin + 0.5},
-            {text: 'НО БЕСПОКОИТ *ЖИВОТ*', size: 120, a: S.fin + 1.1}]} />
+          <Stack t={t} a={S.fin + 0.2} b={S.cons - 0.5} y={990} align="center" lines={[{text: 'ЕСЛИ ВЫ ХУДЕЕТЕ', size: 120, a: S.fin + 0.6}, {text: 'РАДИ ПЛОСКОГО', size: 120, a: S.flat - 0.15},
+            {text: '*ЖИВОТА*', size: 150, a: S.flat + 0.35}]} />
           <Stack t={t} a={S.cons - 0.45} b={DUR + 1} y={975} align="center" lines={[{text: 'ПРИХОДИТЕ НА', size: 110}]} />
           <Big t={t} a={S.cons - 0.1} />
           <Note t={t} a={S.cons + 0.8} b={DUR + 1} text="посмотрим, какие варианты коррекции возможны именно в вашем случае" y={1265} size={32} center />
