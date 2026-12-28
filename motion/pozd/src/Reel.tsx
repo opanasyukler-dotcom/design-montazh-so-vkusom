@@ -34,7 +34,7 @@ const useBody = () => {
 };
 
 /* ------------------------------------------------------------------ scenes, clips */
-const LAYERS = ['hook', 'room', 'before', 'b2', 'b3', 'b4', 'belly', 'dia', 'breast', 'br2', 'scheme', 'ops', 'result', 'blift', 'round', 'push', 'walk', 'talk'];
+const LAYERS = ['hook', 'room', 'before', 'b2', 'b3', 'b4', 'belly', 'dia', 'belly2', 'breast', 'br2', 'scheme', 'result', 'blift', 'round', 'push', 'enjoy', 'walk', 'talk'];
 /** which source file each clip shows (its voice pieces keep its lips in sync) */
 const SRCF: Record<string, string> = {};
 const SC: Record<string, number> = {...S};
@@ -253,13 +253,11 @@ const Before: React.FC<{t: number; a: number; b: number}> = ({t, a, b}) => {
   );
 };
 const AFTER = 'СРАЗУ ПОСЛЕ ОПЕРАЦИИ';
-const OPS = [['01', 'АБДОМИНОПЛАСТИКА', 'o1'], ['02', 'ЛИПОСАКЦИЯ 360°', 'o2'], ['03', 'ПОДТЯЖКА ГРУДИ', 'o3'], ['04', 'ЛИПОФИЛИНГ ГРУДИ', 'o4']];
 
 /* ------------------------------------------------------------------ the reel */
 const Pozd: React.FC<{t: number; clean: boolean; body: BodyData | null}> = ({t, clean, body}) => {
   const T = !clean;
   const h1 = end('hook');
-  const k = OPS.filter(([, , key]) => t >= S[key] - 0.1).length - 1;
   return (
     <>
       {/* 0 — the hook: the surgeon in the operating room, close (the patient's body out of the frame); the patient's voice */}
@@ -323,6 +321,12 @@ const Pozd: React.FC<{t: number; clean: boolean; body: BodyData | null}> = ({t, 
         </>}
       </Layer>
 
+      <Layer t={t} a={S.belly2} b={end('belly2')} drift={0}>
+        <Cam t={t} a={S.belly2} d={end('belly2') - S.belly2} s0={1.0} s1={1.12} ox={500} oy={950}><Sync f="IMG_4639" a={S.belly2} /></Cam>
+        {T && <Tag t={t} a={S.belly2 + 0.3} b={S.navel - 0.1} text="ЛИПОСАКЦИЯ ВОКРУГ" x={72} y={260} size={62} />}
+        {T && <Tag t={t} a={S.navel} text="ПУПОК СДЕЛАЕМ ВТЯНУТЫМ" x={72} y={260} size={62} />}
+      </Layer>
+
       {/* 36 — the breast: the lift imitated by hand (a thin line along it), then the upper pole she points at, then a scheme */}
       <Layer t={t} a={S.breast} b={end('breast')} drift={0}>
         <Cam t={t} a={S.breast} d={5} s0={1.15} s1={1.35} ox={600} oy={560}><Clip file="v4639.mp4" a={S.breast} from={80.0} /></Cam>
@@ -336,31 +340,13 @@ const Pozd: React.FC<{t: number; clean: boolean; body: BodyData | null}> = ({t, 
         {T && <Tag t={t} a={S.empty - 0.2} text="ВЕРХНИЙ ПОЛЮС ПУСТОЙ" x={72} y={260} size={62} />}
       </Layer>
       <Layer t={t} a={S.scheme} b={end('scheme')} tr="fade" drift={0}>
-        <BreastScheme t={t} a={S.scheme} p={io(t, S.scheme + 0.3, 1.2)} f={io(t, S.scheme + 1.6, 1.6)} />
+        <BreastScheme t={t} a={S.scheme} p={io(t, S.scheme + 0.3, 1.2)} f={io(t, S.fat, 1.8)} />
         {T && <>
           <Stack t={t} a={S.noimp} b={end('scheme') + 0.2} y={250} glow={false} lines={[{text: 'И ВСЁ ЭТО', size: 120}, {text: '*БЕЗ ИМПЛАНТОВ*', size: 140, a: S.noimp + 0.3}]} />
           <Note t={t} a={S.scheme + 0.4} b={end('scheme')} text="условная схема" y={1340} size={24} />
         </>}
       </Layer>
 
-      {/* 50 — the four steps on a turning 3D body */}
-      <Layer t={t} a={S.ops} b={end('ops')} tr="fade" drift={0}>
-        <AbsoluteFill style={{background: `radial-gradient(70% 50% at 60% 45%, #0f5674 0%, ${NAVY} 75%)`}} />
-        <div style={{position: 'absolute', left: 230, top: 0, width: 1080, height: 1920}}>
-          <Body3D d={body} rotY={lerp(-0.7, 0.9, io(t, S.ops - 0.3, end('ops') - S.ops + 0.6))} dist={10.5} fy={2.7} breast={-0.15} sag={lerp(0.7, 0.15, io(t, S.o1, 1))}
-            zA={k === 0 || k === 1 ? 1 : 0.35 * (k > 1 ? 1 : 0)} zG={k === 1 ? 1 : 0} zB={k >= 2 ? 1 : 0} />
-        </div>
-        {T && <div style={{position: 'absolute', left: 72, top: 520}}>
-          {OPS.map(([n, name, key], i) => {
-            const p = spr(t, S[key] - 0.1, 12, 0.7, 180); if (p <= 0.001) return null;
-            return <div key={i} style={{marginBottom: 26, opacity: clamp(p * 2) * (i === k ? 1 : 0.6), transform: `translateX(${(1 - p) * -60}px)`}}>
-              <div style={{fontFamily: BEBAS, fontSize: 60, color: PINK, lineHeight: 1}}>{n}</div>
-              <div style={{fontFamily: BEBAS, fontSize: i === k ? 76 : 60, color: WHITE, lineHeight: 1, textShadow: '0 4px 16px rgba(0,10,20,0.6)'}}>{name}</div>
-            </div>;
-          })}
-          <div style={{fontFamily: MONT, fontWeight: 300, fontSize: 28, color: WHITE, marginTop: 10, opacity: eo(t, S.o4 + 0.4, 0.4)}}>за одну операцию</div>
-        </div>}
-      </Layer>
 
       {/* 57 — the result right after the operation: the waist, the flat belly, the breast (from the head end), the upper pole */}
       <Layer t={t} a={S.result} b={end('result')} tr="fade" drift={0}>
@@ -386,7 +372,10 @@ const Pozd: React.FC<{t: number; clean: boolean; body: BodyData | null}> = ({t, 
         <Cam t={t} a={S.push - 0.3} d={1.2} s0={1.3} s1={1.75} ox={230} oy={1200}><Sync f="IMG_4519" a={S.push} /></Cam>
         {T && <Hit t={t} a={S.push} b={end('push') + 0.2} text="ПУШ-АП ЭФФЕКТ" x={72} y={420} size={120} pink />}
       </Layer>
-      {T && t >= S.result && t < end('push') && <Tag t={t} a={S.result + 0.2} b={end('push')} text={AFTER} x={72} y={260} size={58} dark />}
+      <Layer t={t} a={S.enjoy} b={end('enjoy')} drift={0}>
+        <Cam t={t} a={S.enjoy} d={end('enjoy') - S.enjoy} s0={1.0} s1={1.08} ox={600} oy={800}><Sync f="IMG_4519" a={S.enjoy} /></Cam>
+      </Layer>
+      {T && t >= S.result && t < end('enjoy') && <Tag t={t} a={S.result + 0.2} b={end('enjoy')} text={AFTER} x={72} y={260} size={58} dark />}
 
       {/* 75 — a day later: she walks; her words, in step with her face; held on her last frame */}
       <Layer t={t} a={S.walk} b={end('walk')} tr="fade" drift={0}>
