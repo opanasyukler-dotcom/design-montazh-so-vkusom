@@ -172,14 +172,15 @@ const Captions: React.FC<{t: number}> = ({t}) => {
 
 /* ------------------------------------------------------------------ helpers for this reel */
 /** the source second shown at reel time t, so that a clip plays in step with its own voice piece */
-const fromOf = (f: string, t: number) => {
+const pieceOf = (f: string, t: number) => {
   const ps = PIECES.filter((p) => p.f === f);
   const p = ps.find((q) => t >= q.t - 0.5 && t <= q.t + (q.b - q.a) + 1.5) ?? ps[0];
-  return p.a + (t - p.t);
+  return p;
 };
 /** a source clip in step with its voice */
 const Sync: React.FC<{f: string; a: number; dur?: number; style?: React.CSSProperties}> = ({f, a, dur, style}) =>
-  <Clip file={`v${f.slice(4)}.mp4`} a={a} from={fromOf(f, a)} dur={dur} style={style} />;
+  { const p = pieceOf(f, a) as {a: number; t: number; seg?: string; s0?: number};
+    return p.seg ? <Clip file={p.seg} a={a} from={p.a + (a - p.t) - (p.s0 ?? 0)} dur={dur} style={style} /> : <Clip file={`v${f.slice(4)}.mp4`} a={a} from={p.a + (a - p.t)} dur={dur} style={style} />; };
 /** a picture moved by a camera: scale about (ox, oy) in frame pixels, then a shift */
 const Cam: React.FC<{t: number; a: number; d: number; s0: number; s1: number; ox: number; oy: number; dx0?: number; dx1?: number; dy0?: number; dy1?: number; children: React.ReactNode}> =
   ({t, a, d, s0, s1, ox, oy, dx0 = 0, dx1 = 0, dy0 = 0, dy1 = 0, children}) => {
@@ -244,8 +245,8 @@ const Before: React.FC<{t: number; a: number; b: number}> = ({t, a, b}) => {
   const s = spr(t, a, 12, 0.7, 170), o = 1 - io(t, b - 0.3, 0.3); if (s <= 0.001 || t > b) return null;
   return (
     <div style={{position: 'absolute', left: 72, top: 520, width: 300, opacity: clamp(s * 2) * o, transform: `translateX(${(1 - s) * -60}px)`}}>
-      <div style={{width: 300, height: 450, borderRadius: 24, overflow: 'hidden', border: `3px solid ${PINK}`, boxShadow: '0 16px 40px rgba(0,10,20,0.45)', position: 'relative'}}>
-        <Img src={staticFile('ph_4642.jpg')} style={{position: 'absolute', width: 600, height: 1067, left: -150, top: -260}} />
+      <div style={{width: 270, height: 480, borderRadius: 24, overflow: 'hidden', border: `3px solid ${PINK}`, boxShadow: '0 16px 40px rgba(0,10,20,0.45)', position: 'relative'}}>
+        <Img src={staticFile('ph_4642.jpg')} style={{position: 'absolute', width: 270, height: 480, left: 0, top: 0}} />
       </div>
       <div style={{marginTop: 10, fontFamily: BEBAS, fontSize: 46, color: WHITE, textShadow: '0 3px 12px rgba(0,10,20,0.8)', lineHeight: 1}}>ДО · <span style={{fontFamily: MONT, fontWeight: 300, fontSize: 24}}>стоя</span></div>
     </div>
@@ -263,7 +264,7 @@ const Pozd: React.FC<{t: number; clean: boolean; body: BodyData | null}> = ({t, 
     <>
       {/* 0 — the hook: the surgeon in the operating room, close (the patient's body out of the frame); the patient's voice */}
       <Layer t={t} a={0} b={h1} drift={0}>
-        <Cam t={t} a={0} d={0.35} s0={1.75} s1={2.05} ox={800} oy={430} dx0={-250} dx1={-260}><Clip file="v4519.mp4" a={0} from={0.4} /></Cam>
+        <Cam t={t} a={0} d={2.7} s0={1.28} s1={1.4} ox={670} oy={600} dx0={-130} dx1={-130}><Clip file="v4519.mp4" a={0} from={0.4} /></Cam>
         <Shade bottom k={1.1} />
         {T && <>
           <Hit t={t} a={0.25} b={h1 + 0.3} text="ПЕРЕД ОПЕРАЦИЕЙ" y={1060} size={84} align="center" />
@@ -274,10 +275,10 @@ const Pozd: React.FC<{t: number; clean: boolean; body: BodyData | null}> = ({t, 
 
       {/* 3 — she came in tears: the ward, pushed in 100 → 115 %, «В СЛЕЗАХ», «В СОПЛЯХ» as she says them */}
       <Layer t={t} a={S.room} b={end('room')} drift={0}>
-        <Cam t={t} a={S.room} d={S.came - S.room + 0.5} s0={1.0} s1={1.15} ox={480} oy={700}><Sync f="IMG_4771" a={S.room} /></Cam>
+        <Cam t={t} a={S.room} d={S.came - S.room + 0.5} s0={1.0} s1={1.15} ox={470} oy={380}><Sync f="IMG_4771" a={S.room} /></Cam>
         {T && <>
-          <Hit t={t} a={S.w1} b={S.came + 0.2} text="В СЛЕЗАХ," x={90} y={330} size={140} rot={-4} />
-          <Hit t={t} a={S.w2} b={S.came + 0.2} text="В СОПЛЯХ" x={300} y={470} size={140} pink rot={3} />
+          <Hit t={t} a={S.w1} b={S.came + 0.2} text="В СЛЕЗАХ," x={72} y={240} size={112} rot={-3} />
+          <Hit t={t} a={S.w2} b={S.came + 0.2} text="В СОПЛЯХ" x={72} y={250} size={112} pink rot={3} align="right" />
         </>}
         {T && <AbsoluteFill style={{background: `rgba(8,53,74,${0.82 * io(t, S.came, 0.3)})`}} />}
         {T && <Stack t={t} a={S.came + 0.15} b={end('room') + 0.2} y={760} align="center" glow={false} lines={[{text: 'А ВОТ С ЧЕМ', size: 120}, {text: 'ОНА К НАМ *ПРИШЛА…*', size: 120, a: S.came + 0.45}]} />}
@@ -398,7 +399,7 @@ const Pozd: React.FC<{t: number; clean: boolean; body: BodyData | null}> = ({t, 
 
       {/* 75 — a day later: she walks; her words, in step with her face; held on her last frame */}
       <Layer t={t} a={S.walk} b={end('walk')} tr="fade" drift={0}>
-        <Cam t={t} a={S.walk} d={3.2} s0={1.0} s1={1.08} ox={540} oy={900}><Clip file="v4771.mp4" a={S.walk} from={276.4} /></Cam>
+        <Cam t={t} a={S.walk} d={3.2} s0={1.0} s1={1.08} ox={540} oy={900}><Clip file="walk.mp4" a={S.walk} from={0} /></Cam>
         {T && <Stack t={t} a={S.walk + 0.3} b={end('walk') + 0.2} y={1020} align="center" glow lines={[{text: '24 ЧАСА', size: 190}, {text: 'ПОСЛЕ *ОПЕРАЦИИ*', size: 100, a: S.walk + 0.6}]} />}
       </Layer>
       <Layer t={t} a={S.talk} b={DUR} drift={0}>

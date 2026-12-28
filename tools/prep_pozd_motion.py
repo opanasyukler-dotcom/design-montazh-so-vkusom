@@ -41,11 +41,18 @@ def snap(f, t, w=0.12):
         if e < best: best, bt = e, s
     return round(bt + 0.01, 3)
 
-P, FADE, T, L = [], {}, {}, []
+P, FADE, T, L, WHO = [], {}, {}, [], {}
+def disguise(f, a, b, pad=0.4):
+    """the patient's voice, not to be recognised: −4 semitones with the formants moved too, the same length"""
+    a0 = max(0, a - pad); x = raw(f)[int(a0 * SR):int((b + pad) * SR)].astype(np.float32)
+    y = np.frombuffer(subprocess.run(["ffmpeg", "-v", "error", "-f", "f32le", "-ar", str(SR), "-ac", "1", "-i", "-",
+                                      "-af", "rubberband=pitch=0.78:formant=shifted:transients=smooth,equalizer=f=1800:t=q:w=1:g=2", "-f", "f32le", "-"],
+                                     input=x.tobytes(), capture_output=True, check=True).stdout, np.float32).astype(np.float64)
+    i = int((a - a0) * SR); return y[i:i + int((b - a) * SR)]
 def piece(f, a, b, at, fi=0.05, fo=0.18, text=(), who="", fixed=False):
     """fixed: the edges were set by hand on the level (no snapping)"""
     if not fixed: a, b = snap(f, a), snap(f, b)
-    FADE[len(P)] = (fi, fo); P.append((f, a, b, round(at, 3)))
+    FADE[len(P)] = (fi, fo); WHO[len(P)] = who; P.append((f, a, b, round(at, 3)))
     L.extend((f, x[0], x[1], who if i == 0 else "", x[2]) for i, x in enumerate(text))
     return at + b - a
 def at(x, f):
@@ -94,7 +101,7 @@ e = piece("IMG_4771", 5.73, 9.6, T["ops"], fixed=True, text=[(6.18, 7.40, "Аб�
 T["o1"], T["o2"], T["o3"], T["o4"] = at(6.18, "IMG_4771"), at(6.76, "IMG_4771"), at(7.46, "IMG_4771"), at(8.58, "IMG_4771")
 # 57–74 the result, right after the operation: «Мы закончили операцию, сделали абдоминопластику, посмотрите, какую хорошую талию сделали… пуш-ап эффект.»
 T["result"] = e + 1.2
-e = piece("IMG_4519", 0.0, 16.45, T["result"], fi=0.03, text=[(0.0, 3.62, "Мы закончили операцию, сделали абдоминопластику,"),
+e = piece("IMG_4519", 0.88, snap("IMG_4519", 16.45), T["result"], fi=0.03, fixed=True, text=[(0.96, 3.62, "Закончили операцию, сделали абдоминопластику,"),
                                                              (3.66, 5.52, "посмотрите, какую хорошую талию сделали,"), (5.80, 9.04, "абсолютно плоский живот, он даже не собирается в складки,"),
                                                              (9.06, 12.68, "сделали подтяжку груди, округлая, красивая грудь,"), (12.68, 15.36, "увеличили её в объёме, получили шикарное декольте,"),
                                                              (15.40, 16.36, "пуш-ап эффект.")], who=OR)
@@ -117,11 +124,47 @@ for f in sorted({p[0] for p in P}):
     for k, (g, a, b, t) in enumerate(P):
         if g != f: continue
         x = raw(f)[int(a * SR):int(b * SR)].copy()
+        if WHO[k] == PT: x = disguise(f, a, b)
         fi, fo = (int(v * SR) for v in FADE[k]); x[:fi] *= np.linspace(0, 1, fi); x[-fo:] *= np.linspace(1, 0, fo); XS.append((x, t))
     allx = np.concatenate([x for x, _ in XS]); r = np.sqrt(np.mean(allx[:len(allx) // 960 * 960].reshape(-1, 960) ** 2, 1))
     gain = 0.1 / (np.sqrt(np.mean(np.sort(r)[-len(r) * 2 // 5:] ** 2)) + 1e-6)
     for x, t in XS:
         i = int(t * SR); vo[i:i + len(x)] += x[:n - i] * gain
+# sound effects, synthesized (no sound pack): soft whooshes on the picture changes, thumps on the big words, pops on the labels,
+# a shutter on the still, stitches ticking, blips on the four steps, a chime on the result
+RNG = np.random.default_rng(7)
+def env(n, d): return np.exp(-np.arange(n) / (d * SR))
+def pop(f0=900, f1=420, d=0.07, g=0.06):
+    n = int(d * SR); ph = 2 * np.pi * np.cumsum(np.linspace(f0, f1, n)) / SR; return g * np.sin(ph) * env(n, d / 4)
+def tick(g=0.05):
+    n = int(0.014 * SR); r = RNG.standard_normal(n); return g * np.diff(np.concatenate([[0], r])) * env(n, 0.003)
+def chime(f=1318.5, d=1.0, g=0.05):
+    n = int(d * SR); tt = np.arange(n) / SR; return g * (np.sin(2 * np.pi * f * tt) + 0.5 * np.sin(2 * np.pi * f * 1.5 * tt) + 0.25 * np.sin(2 * np.pi * f * 2 * tt)) * env(n, d / 5) * np.minimum(1, tt / 0.004)
+def thump(g=0.12):
+    n = int(0.22 * SR); tt = np.arange(n) / SR; return g * np.sin(2 * np.pi * (120 - 60 * tt / 0.22) * tt) * env(n, 0.06)
+def blip(f=1046.5, g=0.045):
+    n = int(0.1 * SR); tt = np.arange(n) / SR; return g * np.sin(2 * np.pi * f * tt) * env(n, 0.03) * np.minimum(1, tt / 0.003)
+def whoosh(d=0.45, g=0.05, f0=300, f1=4000):
+    """noise through a resonant band sweeping up then down, swelling to the cut"""
+    n = int(d * SR); tt = np.arange(n) / n; r = RNG.standard_normal(n)
+    fc = f0 + (f1 - f0) * np.sin(np.pi * tt) ** 2; y = np.zeros(n); y1 = y2 = 0.0
+    for i in range(n):          # a two-pole band-pass, its centre moving
+        w = 2 * np.pi * fc[i] / SR; q = 0.92; c1, c2 = 2 * q * np.cos(w), -q * q
+        y0 = (1 - q) * r[i] + c1 * y1 + c2 * y2; y[i] = y0; y2, y1 = y1, y0
+    return g * y / (np.abs(y).max() + 1e-9) * np.sin(np.pi * tt) ** 1.5
+def shutter(g=0.08): return np.concatenate([tick(g), np.zeros(int(0.05 * SR)), tick(g * 0.7)])
+W = lambda k, d=0.45: (T[k] - d * 0.6, whoosh(d))
+FX = [(0.25, pop()), (0.55, thump()), (T["np"] - 0.05, thump(0.14)), W("room"), (T["w1"], thump()), (T["w2"], thump()),
+      (T["came"] - 0.2, whoosh(0.5, 0.04, 200, 1500)), (T["came"] + 0.15, pop(700, 350))]
+FX += [W("before"), W("b2", 0.35), W("b3", 0.35), W("b4", 0.35), (T["age"], thump()), (T["births"], thump())]
+FX += [W("belly"), (T["freeze"], shutter()), (T["freeze"] + 0.4, pop()), W("dia"), (T["dia"] + 1.0, pop())]
+FX += [(T["sew"] + 0.3 + 1.6 * k / 14, tick(0.04)) for k in range(14)] + [(T["sew"] + 0.5, pop())]
+FX += [W("breast"), (T["breast"] + 0.5, pop()), W("br2"), (T["empty"] - 0.2, pop()), W("scheme"), (T["noimp"], thump(0.13))]
+FX += [W("ops"), (T["o1"], blip()), (T["o2"], blip(1174.7)), (T["o3"], blip(1318.5)), (T["o4"], blip(1568))]
+FX += [W("result"), (T["result"] + 0.2, chime()), (T["waist"], pop()), (T["flat"], pop()), (T["blift"], pop()), (T["vol"], pop()), (T["push"], thump(0.13))]
+FX += [W("walk"), (T["walk"] + 0.3, thump()), (T["fin"], pop(700, 350)), (T["fin"] + 0.3, chime(1568, 1.0, 0.04))]
+for t0, x in FX:
+    i = int(t0 * SR); vo[max(0, i):i + len(x)] += x[max(0, -i):max(0, n - i) + max(0, -i)][:len(vo[max(0, i):i + len(x)])]
 vo = np.tanh(vo * 2.2) / 2.2; vo /= max(1, np.abs(vo).max() / 0.95)
 tmp = os.path.join(PUB, "audio.raw.wav")
 with wave.open(tmp, "wb") as w: w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR); w.writeframes((vo * 32767).astype(np.int16).tobytes())
@@ -140,9 +183,29 @@ for f in ("IMG_4653", "IMG_4642"):
         im = ImageOps.exif_transpose(Image.open(os.path.join(SRC, f + ".JPG"))).convert("RGB"); w, h = im.size; s = max(1080 / w, 1920 / h)
         im = im.resize((round(w * s), round(h * s)), Image.LANCZOS); w, h = im.size
         im.crop(((w - 1080) // 2, (h - 1920) // 2, (w - 1080) // 2 + 1080, (h - 1920) // 2 + 1920)).save(o, quality=94)
-for name, f, t in (("cover_room.jpg", "IMG_4771", 20.0), ("cover_or.jpg", "IMG_4519", 1.0)):
+# the synced pieces cut into short clips of their own (a long source seeks late: her lips trailed her voice), from a fixed second;
+# the patient's face blurred wherever she is seen (the ward, the walk)
+YUNET = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "models", "yunet.onnx")
+YUNET = os.environ.get("YUNET", YUNET)
+BLUR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "face_blur.py")
+SEGS = []
+def seg(name, f, a, b, blur):
     o = os.path.join(PUB, name)
-    if not os.path.exists(o): run("ffmpeg", "-v", "error", "-y", "-ss", str(t), "-i", os.path.join(PUB, "v" + f[4:] + ".mp4"), "-frames:v", "1", "-q:v", "2", o)
+    if not os.path.exists(o):
+        if blur: run(sys.executable, "-I", BLUR, os.path.join(SRC, f + ".MP4"), o, str(a), str(b), YUNET, "--k", "1.5")
+        else: run("ffmpeg", "-v", "error", "-y", "-ss", str(a), "-t", str(b - a), "-i", os.path.join(SRC, f + ".MP4"), "-an",
+                  "-vf", "scale=1080:1920:flags=lanczos,fps=30,unsharp=5:5:0.3", "-c:v", "libx264", "-crf", "16", "-preset", "medium", "-pix_fmt", "yuv420p", o)
+    return name
+for k, (f, a, b, t) in enumerate(P):
+    if f not in ("IMG_4771", "IMG_4639", "IMG_4519"): continue
+    s0 = round(max(0.0, a - 1.0), 3)
+    SEGS.append({"k": k, "file": seg(f"seg{k}_{f[4:]}_{s0:.2f}.mp4", f, s0, b + 1.5, f == "IMG_4771"), "s0": s0})
+seg("walk.mp4", "IMG_4771", 276.4, 280.6, True)
+seg("cover_room_seg.mp4", "IMG_4771", 19.5, 20.5, True)
+for name, f, t in (("cover_room.jpg", "cover_room_seg", 0.5), ("cover_or.jpg", "IMG_4519", 1.0)):
+    o = os.path.join(PUB, name)
+    src = os.path.join(PUB, f + ".mp4") if f.startswith("cover") else os.path.join(PUB, "v" + f[4:] + ".mp4")
+    if not os.path.exists(o): run("ffmpeg", "-v", "error", "-y", "-ss", str(t), "-i", src, "-frames:v", "1", "-q:v", "2", o)
 
 # ---------------------------------------------------------------- the captions: each word lit as it is said
 def words_of(f, a, b, text):
@@ -157,6 +220,6 @@ for f, a, b, w, x in L:
     lines.append({"t": ws[0] if ws else at(a, f), "e": at(b, f), "who": w, "text": x, **({"w": ws} if ws else {})})
 lines.sort(key=lambda l: l["t"])
 json.dump({"kind": "pozd", "audio": "audio.wav", "dur": DUR, "fps": 30, "scenes": {k: round(v, 3) for k, v in T.items()}, "lines": lines,
-           "src": {}, "pieces": [{"f": f, "a": a, "b": b, "t": t} for f, a, b, t in P], "blips": []},
+           "src": {}, "pieces": [{"f": f, "a": a, "b": b, "t": t, **next(({"seg": g["file"], "s0": g["s0"]} for g in SEGS if g["k"] == k), {})} for k, (f, a, b, t) in enumerate(P)], "blips": []},
           open(os.path.join(PUB, "timeline.json"), "w"), ensure_ascii=False, indent=1)
 print("ok", DUR, {k: round(v, 2) for k, v in T.items()})
