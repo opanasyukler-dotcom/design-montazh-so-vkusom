@@ -1,9 +1,9 @@
 """Stories «Чуть не ушла с операционного стола» (Drive folder 12uVqtzKj1RilPVaZX7g72A6H2Ug9gYBg): anonymisation of the clips the
 stories use. Everything is blurred wide, with a soft edge (anon_ds_keys.json):
-- heads: the whole head, crown and top-knot to the neck, around the face position [t, cx, cy, face w] — the interview IMG_4771
-  (sitting: Haar-tracked, checked; standing: keyed by hand from frame sheets);
-- bands: the full width from the top down to y(t) — IMG_4771 while she gets up and walks (head moving fast, bent forward),
-  IMG_4664 at the start (her hair and chin at the top edge);
+- hbox: the whole head, crown and top-knot to the neck, around a head box [t, x0, y0, x1, y1] tracked with OpenCV's CSRT
+  through every span of the interview IMG_4771 (smoothed over 0.3 s; where she walks past the door, 280–283.4 s, keyed by hand),
+  checked against face detections (check_ds.py);
+- bands: the full width from the top down to y(t) — IMG_4664 and IMG_4639 at the start (her hair and chin at the top edge);
 - boxes: ellipses over the lower-back tattoo in IMG_4664 wherever it shows (the side views, the back view);
 - rects: the operating-room monitor in IMG_4519 (it shows her ДО photos, the tattoo and her hair), found per frame by its pink
   picture, widened.
@@ -39,6 +39,10 @@ def mask(name, t):
     m = np.zeros((H, W), np.float32)
     for tr in K["heads"].get(name, []):
         if tr[0][0] - 0.05 <= t <= tr[-1][0] + 0.05: m = np.maximum(m, head(*interp(tr, t)))
+    for tr in K.get("hbox", {}).get(name, []):                                 # a tracked head box (face + hair)
+        if tr[0][0] - 0.05 <= t <= tr[-1][0] + 0.05:
+            x0, y0, x1, y1 = interp(tr, t); w, h = x1 - x0, y1 - y0
+            m = np.maximum(m, ell((x0 + x1) / 2, (y0 + y1) / 2 - 0.2 * h, 1.1 * w, 1.2 * h))
     for a, b, keys in K["bands"].get(name, []):
         if a <= t <= b:
             y = interp(keys, t)[0]; m = np.maximum(m, np.clip((y - YY) / 80, 0, 1))
@@ -60,6 +64,8 @@ def blur(fr):
 
 
 def run(src, out, name):
+    if os.path.exists(out) and os.path.samefile(src, out): sys.exit(f"{out} is {src} itself (a link?): it would be overwritten")
+    if os.path.islink(out): os.remove(out)
     spans = K["spans"].get(name)
     end = max(b for a, b in spans) if spans else None
     cmd = ["ffmpeg", "-v", "error", "-i", src] + (["-t", str(end)] if end else []) + ["-f", "rawvideo", "-pix_fmt", "rgb24", "-"]

@@ -2,23 +2,25 @@
 liposuction 360° and a breast lift with lipofilling, no implants; the intrigue, our ДО, the surgeon's work, the first day.
 
 Anonymised beforehand by anon_ds.py: her whole head (crown, top-knot and neck, the back of the head too) in the interview IMG_4771,
-her hair at the top edge of IMG_4664, the lower-back tattoo in IMG_4664, the operating-room monitor with her ДО photos in IMG_4519;
+her hair and chin at the top edge of IMG_4664 and IMG_4639 (its first 4.4 s), the lower-back tattoo in IMG_4664, the operating-room monitor with her ДО photos in IMG_4519;
 the cut-aways from IMG_4664 are taken where the tattoo does not show. Her nipples carry the clinic's stickers.
-Speech: the original sound, long pauses shrunk; subtitles: the real words one at a time; every text static from the first frame,
+Speech: the original sound, every thought said to its end, long pauses shrunk to 0.45 s; subtitles: the real words one at a time; every text static from the first frame,
 inside y 270–1600.
-1 — «Моя пациентка чуть не ушла с операционного стола…»: 2 s of Anna Romanovna in the operating room (IMG_4519, cropped above the
-    body: no undressed body), then the interview (IMG_4771 «На операцию я приехала в слезах…»), a slow push-in on her;
+1 — «Моя пациентка чуть не ушла с операционного стола…»: Anna Romanovna on the day of the operation telling what we will do
+    (IMG_4638, pushed in: the patient at the left edge cropped off), then the interview (IMG_4771 «Ну, расскажите, как вы к нам
+    вчера приехали…» — «…мне было очень дико страшно»), a slow push-in on her;
 2 — «41 год. Трое родов. Два года размышлений об операции.»: the examination (IMG_4639) in sync, cut-aways from IMG_4664 (bending
     forward, pushed in on the abdomen; the profile); on «перерастянута передняя брюшная стенка» a small diastasis animation
     (the recti drifting apart, «диастаз»; on «ушьём» they close, stitches);
-3 — the result in the operating room (IMG_4519) in sync, pushing in on the waist and then the breast; the procedures,
+3 — the result in the operating room (IMG_4519, to «…наслаждаться своим прекрасным телом») in sync, pushing in on the waist and then the breast; the procedures,
     «И всё это без имплантов!», «Сразу после операции.» at the bottom (over the fresh scars);
 4 — «Прошли всего сутки после комплексной операции»: the ward dialogue (IMG_4771) and her getting up and walking, in one take,
-    then «Мне комфортно, мне обезбол ставят, потому что надо»; no music, no effects;
-5 — the main question (IMG_4771 «Вы рады, что…» — «…и не ушла домой»), Anna Romanovna's words at the bottom.
+    to «…я так не выпрямлюсь», then «По ощущениям хочется, чтобы поставили обезбол…» — «…всё равно ставят»; no music, no effects;
+5 — the main question (IMG_4771 «Вы рады, что…» — «…это, наверное, тот результат, который я хотела»), Anna Romanovna's words at
+    the bottom.
 
 usage: python3 stories_ds.py UP_DIR OUT_DIR [story numbers]
-(UP_DIR: IMG_4519/4639/4664/4771.MP4 anonymised; its parent: fill.json, fill2.json — the checked words)
+(UP_DIR: IMG_4519/4639/4664/4771.MP4 anonymised, IMG_4638.MP4 as it is; its parent: fill.json, fill2.json — the checked words)
 """
 import os, sys, subprocess
 import numpy as np
@@ -140,25 +142,24 @@ def with_card(gen, t0, t_close, t_end):
 
 # ------------------------------------------------------------------ stories
 def st1():
-    a = [("4519", 0.0, 2.3)]                                                  # «Мы закончили операцию,» (Anna Romanovna)
-    b = tighten("4771", 13.55, 29.45)                                         # «На операцию я приехала в слезах… уйду из этого стола.»
-    na = int(round(dur(a) * FPS))
+    a = tighten("4638", 0.75, 24.95, keep=0.45)                                # Anna Romanovna on the day: «…сегодня мы планируем…»
+    b = tighten("4771", 9.65, 40.75, keep=0.45)                               # «Ну, расскажите, как вы к нам вчера приехали…» — «…дико страшно.»
 
     def gen():
-        yield from zoomed(frames("4519", 0.0, dur(a)), lambda i: (1.95, 680, 490))          # above the body on the table
-        yield from zoomed(F.sync(b), lambda i: (1.0 + 0.12 * ease(i / (dur(b) * FPS)), 480, 900))
+        yield from zoomed(F.sync(a), lambda i: (1.16 + 0.06 * ease(i / (dur(a) * FPS)), 620, 760))   # the patient at the left edge cropped off
+        yield from zoomed(F.sync(b), lambda i: (1.0 + 0.10 * ease(i / (dur(b) * FPS)), 480, 900))
     ov, sy = bottom("МОЯ ПАЦИЕНТКА\nЧУТЬ НЕ УШЛА\nС ОПЕРАЦИОННОГО СТОЛА…", "l", 52)
     render(1, gen(), joined(1, [a, b]), ov, words_in(a + b), sy)
 
 
 def st2():
-    segs = tighten("4639", 4.25, 8.1) + tighten("4639", 14.45, 26.5)
+    segs = tighten("4639", 2.1, 29.3, keep=0.45)                               # «За счёт чего мы это можем увидеть?…» — «…жировые отложения.»
     ins = [("4639", 15.95, 18.3, ("4664", 6.8, 1.25, 540, 860)),              # «объём живота … за счёт того»: bending forward
            ("4639", 19.6, 20.2, ("4664", 10.0, 1.1, 560, 900)),             # «брюшная»: the profile
            ("4639", 23.45, 24.9, ("4664", 17.7, 1.2, 420, 760))]              # «ушьём»: bending once more
     t0 = story_t(segs, "4639", 18.45); tc = story_t(segs, "4639", 23.55)      # «перерастянута…», «ушьём»
     ov, sy = bottom("41 ГОД. ТРОЕ РОДОВ.\nДВА ГОДА РАЗМЫШЛЕНИЙ\nОБ ОПЕРАЦИИ.", "l", 56)
-    render(2, with_card(cut(segs, ins), t0, tc, dur(segs)), speech(2, segs), ov, words_in(segs), sy)
+    render(2, with_card(cut(segs, ins), t0, tc, story_t(segs, "4639", 26.3)), speech(2, segs), ov, words_in(segs), sy)
 
 
 def block3():
@@ -172,7 +173,7 @@ def block3():
 
 
 def st3():
-    segs = tighten("4519", 0.0, 16.75)                                        # «Мы закончили операцию… пуш-ап эффект.»
+    segs = tighten("4519", 0.0, 22.45, keep=0.45)                             # «Мы закончили операцию…» — «…своим прекрасным телом.»
     tw0, tw1 = story_t(segs, "4519", 3.8), story_t(segs, "4519", 8.9)        # «посмотрите, какую хорошую талию…»
     tb0 = story_t(segs, "4519", 9.5)                                          # «Сделали подтяжку груди…»
     zk = [(0, 1.0), (tw0, 1.0), (tw0 + 0.8, 1.18), (tw1, 1.18), (tb0, 1.0), (tb0 + 0.9, 1.3), (99, 1.32)]
@@ -184,13 +185,14 @@ def st3():
 
 
 def st4():
-    segs = tighten("4771", 262.25, 273.4) + [("4771", 273.4, 284.9)] + tighten("4771", 327.1, 330.15)
+    segs = (tighten("4771", 262.25, 273.4, keep=0.45) + [("4771", 273.4, 286.0)] + tighten("4771", 286.0, 292.6, keep=0.45)
+            + tighten("4771", 323.35, 340.75, keep=0.45))     # «Как по болевым ощущениям?…» — «…я так не выпрямлюсь.», «По ощущениям…» — «…всё равно ставят.»
     ov, sy = bottom("ПРОШЛИ ВСЕГО СУТКИ\nПОСЛЕ КОМПЛЕКСНОЙ\nОПЕРАЦИИ", "l", 58)
     render(4, F.sync(segs), speech(4, segs), ov, words_in(segs), sy)
 
 
 def st5():
-    segs = tighten("4771", 341.25, 358.1)                                     # «Вы скажите, вы рады…» — «…и не ушла домой.»
+    segs = tighten("4771", 341.25, 398.3, keep=0.45)                          # «Вы скажите, вы рады…» — «…тот результат, который я хотела.»
     im, dr = canvas(); fb, ft = mont(46, BOLD), mont(42, THIN)
     br = wrap("Знаете, как же приятно мне\nслышать такие слова\nот своих пациенток", fb, W - 2 * X)
     tr = wrap("Совсем скоро встретимся на перевязке\nи обязательно поделимся с вами\nрезультатом после восстановления.", ft, W - 2 * X)
