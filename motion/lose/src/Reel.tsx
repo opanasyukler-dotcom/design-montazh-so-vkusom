@@ -54,9 +54,10 @@ const Layer: React.FC<{t: number; a: number; b: number; tr?: Tr; drift?: number;
 const Clip: React.FC<{file: string; a: number; from: number; dur?: number; style?: React.CSSProperties; transparent?: boolean}> = ({file, a, from, dur, style, transparent}) => (
   <Sequence from={Math.round(a * FPS)} durationInFrames={dur ? Math.round(dur * FPS) + 1 : undefined} layout="none">
     <OffthreadVideo src={staticFile(file)} muted transparent={transparent} startFrom={Math.max(0, Math.round(from * FPS))}
-      style={{position: 'absolute', left: 0, top: 0, width: 1080, height: 1920, ...style}} />
+      style={{position: 'absolute', left: 0, top: 0, width: 1080, height: 1920, ...style, ...(MIR.on && PEOPLE.includes(file) ? {scale: '-1 1'} : {})}} />
   </Sequence>
 );
+const PEOPLE = ['v7501.mp4', 'rec.mp4'];   // the blogger's videos: turned in the mirror version (the surgeon's turn in Talk)
 /** the surgeon talking (her selfie video flipped back, so the print on her shirt reads), her lips in sync with the voice over [a, b): one clip per voice piece */
 const MIR = {on: false};
 const Talk: React.FC<{file: string; a: number; b: number; style?: React.CSSProperties; transparent?: boolean}> = ({file, a, b, style, transparent}) => {
@@ -469,10 +470,8 @@ const Plan: React.FC<{t: number; a: number; b: number}> = ({t, a, b}) => {
   );
 };
 
-/** the mirror version: the pictures flipped left to right; every piece of text flipped back on its own, so it reads (the captions and the mark stay as they are) */
-const MIRROR_CSS = `.mir [data-txt] { scale: -1 1; }
-.mir [style*="font-family"]:not([style*="font-family"] *):not([data-txt] *) { scale: -1 1; }
-.mir text { transform-box: fill-box; transform-origin: center; scale: -1 1; }`;
+/** the mirror version: only the videos of the people turn left to right (the blogger, the surgeon); the text, the 3D, the graphics and
+ * their places stay as they are */
 export const Reel: React.FC<{clean?: boolean; mirror?: boolean}> = ({clean = false, mirror = false}) => {
   const t = useCurrentFrame() / FPS;
   const body = useBody();
@@ -481,8 +480,7 @@ export const Reel: React.FC<{clean?: boolean; mirror?: boolean}> = ({clean = fal
     <AbsoluteFill style={{background: NAVY}}>
       <Fonts />
       <Audio src={staticFile(AUDIO)} />
-      {mirror && <style>{MIRROR_CSS}</style>}
-      <AbsoluteFill className={mirror ? 'mir' : undefined} style={mirror ? {transform: 'scaleX(-1)'} : undefined}><Lose t={t} clean={clean} body={body} /></AbsoluteFill>
+      <Lose t={t} clean={clean} body={body} />
       {!clean && <Captions t={t} />}
       <Logo />
     </AbsoluteFill>
