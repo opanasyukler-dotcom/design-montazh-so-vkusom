@@ -34,7 +34,7 @@ const useBody = () => {
 };
 
 /* ------------------------------------------------------------------ scenes, clips */
-const LAYERS = ['hook', 'room', 'before', 'b2', 'b3', 'b4', 'belly', 'dia', 'belly2', 'breast', 'br2', 'scheme', 'result', 'blift', 'round', 'push', 'enjoy', 'walk', 'talk'];
+const LAYERS = ['before', 'b1', 'fear', 'room', 'b2', 'b3', 'b4', 'belly', 'dia', 'belly2', 'breast', 'br2', 'scheme', 'result', 'blift', 'round', 'push', 'enjoy', 'walk', 'talk'];
 /** which source file each clip shows (its voice pieces keep its lips in sync) */
 const SRCF: Record<string, string> = {};
 const SC: Record<string, number> = {...S};
@@ -262,34 +262,16 @@ const AFTER = 'СРАЗУ ПОСЛЕ ОПЕРАЦИИ';
 /* ------------------------------------------------------------------ the reel */
 const Pozd: React.FC<{t: number; clean: boolean; body: BodyData | null}> = ({t, clean, body}) => {
   const T = !clean;
-  const h1 = end('hook');
   return (
     <>
-      {/* 0 — the hook: the surgeon in the operating room, close (the patient's body out of the frame); the patient's voice */}
-      <Layer t={t} a={0} b={h1} drift={0}>
-        <Cam t={t} a={0} d={2.7} s0={1.28} s1={1.4} ox={670} oy={600} dx0={-130} dx1={-130}><Clip file="hook4519.mp4" a={0} from={0.4} /></Cam>
-        <Shade bottom k={1.1} />
-        {T && <>
-          <Hit t={t} a={0.25} b={h1 + 0.3} text="ПЕРЕД ОПЕРАЦИЕЙ" y={1060} size={84} align="center" />
-          <Hit t={t} a={0.55} b={h1 + 0.3} text="Я БОЯЛАСЬ," y={1140} size={140} align="center" />
-          <Hit t={t} a={S.np - 0.05} b={h1 + 0.3} text="ЧТО НЕ ПРОСНУСЬ" y={1265} size={140} pink align="center" />
-        </>}
-      </Layer>
-
-      {/* 3 — she came in tears: the ward, pushed in 100 → 115 %, «В СЛЕЗАХ», «В СОПЛЯХ» as she says them */}
-      <Layer t={t} a={S.room} b={end('room')} drift={0}>
-        <Cam t={t} a={S.room} d={S.came - S.room + 0.5} s0={1.0} s1={1.15} ox={470} oy={380}><Sync f="IMG_4771" a={S.room} /></Cam>
-        {T && <>
-          <Hit t={t} a={S.w1} b={S.came + 0.2} text="В СЛЕЗАХ," x={72} y={240} size={112} rot={-3} />
-          <Hit t={t} a={S.w2} b={S.came + 0.2} text="В СОПЛЯХ" x={72} y={250} size={112} pink rot={3} align="right" />
-        </>}
-        {T && <AbsoluteFill style={{background: `rgba(8,53,74,${0.82 * io(t, S.came, 0.3)})`}} />}
-        {T && <Stack t={t} a={S.came + 0.15} b={end('room') + 0.2} y={760} align="center" glow={false} lines={[{text: 'А ВОТ С ЧЕМ', size: 120}, {text: 'ОНА К НАМ *ПРИШЛА…*', size: 120, a: S.came + 0.45}]} />}
+      {/* 0 — the surgeon first, on screen, in sync: «Нашей пациентке 41 год, у неё было трое родов…» */}
+      <Layer t={t} a={S.before} b={end('before')} drift={0}>
+        <Cam t={t} a={S.before} d={3.0} s0={1.0} s1={1.08} ox={520} oy={560}><Sync f="IMG_4638" a={S.before} /></Cam>
       </Layer>
 
       {/* 14 — before, a new picture every two seconds: the bend, the belly, the profile, the surgeon's hands */}
-      <Layer t={t} a={S.before} b={end('before')} drift={0}>
-        <Cam t={t} a={S.before} d={2.2} s0={1.0} s1={1.12} ox={540} oy={1150}><Clip file="v4664.mp4" a={S.before} from={5.9} /></Cam>
+      <Layer t={t} a={S.b1} b={end('b1')} drift={0}>
+        <Cam t={t} a={S.b1} d={1.8} s0={1.0} s1={1.12} ox={540} oy={1150}><Clip file="v4664.mp4" a={S.b1} from={5.9} /></Cam>
       </Layer>
       <Layer t={t} a={S.b2} b={end('b2')} drift={0}>
         <Cam t={t} a={S.b2} d={2.2} s0={1.05} s1={1.3} ox={560} oy={1080}><Clip file="v4663.mp4" a={S.b2} from={2.4} /></Cam>
@@ -301,9 +283,25 @@ const Pozd: React.FC<{t: number; clean: boolean; body: BodyData | null}> = ({t, 
         <Cam t={t} a={S.b4} d={2.4} s0={1.05} s1={1.22} ox={520} oy={900}><Clip file="v4639.mp4" a={S.b4} from={3.0} /></Cam>
       </Layer>
       {T && <>
-        <Hit t={t} a={S.age} b={S.belly} text="41 ГОД" x={72} y={260} size={170} />
-        <Hit t={t} a={S.births} b={S.belly} text="3 РОДОВ" x={72} y={420} size={170} pink />
+        <Hit t={t} a={S.age} b={end('b4')} text="41 ГОД" x={72} y={260} size={170} />
+        <Hit t={t} a={S.births} b={end('b4')} text="3 РОДОВ" x={72} y={420} size={170} pink />
       </>}
+
+      {/* 9 — the patient herself (face blurred, voice changed): «Я боялась, что я не проснусь» */}
+      <Layer t={t} a={S.fear} b={end('fear')} drift={0}>
+        <Cam t={t} a={S.fear} d={2.4} s0={1.05} s1={1.12} ox={470} oy={380}><Sync f="IMG_4771" a={S.fear} /></Cam>
+        <Shade bottom k={1.1} />
+        {T && <>
+          <Hit t={t} a={S.fear + 0.1} b={end('fear') + 0.3} text="ПЕРЕД ОПЕРАЦИЕЙ" y={1060} size={84} align="center" />
+          <Hit t={t} a={S.fear + 0.3} b={end('fear') + 0.3} text="Я БОЯЛАСЬ," y={1140} size={140} align="center" />
+          <Hit t={t} a={S.np - 0.05} b={end('fear') + 0.3} text="ЧТО НЕ ПРОСНУСЬ" y={1265} size={140} pink align="center" />
+        </>}
+      </Layer>
+
+      {/* she came in tears: the ward, pushed in 100 → 115 % (no words on the screen) */}
+      <Layer t={t} a={S.room} b={end('room')} drift={0}>
+        <Cam t={t} a={S.room} d={S.came - S.room + 0.5} s0={1.0} s1={1.15} ox={470} oy={380}><Sync f="IMG_4771" a={S.room} /></Cam>
+      </Layer>
 
       {/* 23 — why the belly sticks out: her hands on it, a still with the outline, then the diastasis in 3D */}
       <Layer t={t} a={S.belly} b={end('belly')} drift={0}>
