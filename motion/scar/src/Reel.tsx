@@ -57,15 +57,18 @@ const Layer: React.FC<{t: number; a: number; b: number; tr?: Tr; drift?: number;
 const Clip: React.FC<{file: string; a: number; from: number; dur?: number; style?: React.CSSProperties; transparent?: boolean}> = ({file, a, from, dur, style, transparent}) => (
   <Sequence from={Math.round(a * FPS)} durationInFrames={dur ? Math.round(dur * FPS) + 1 : undefined} layout="none">
     <OffthreadVideo src={staticFile(file)} muted transparent={transparent} startFrom={Math.max(0, Math.round(from * FPS))}
-      style={{position: 'absolute', left: 0, top: 0, width: 1080, height: 1920, ...style}} />
+      style={{position: 'absolute', left: 0, top: 0, width: 1080, height: 1920, ...style, ...(MIR.on && PEOPLE.includes(file) ? {scale: '-1 1'} : {})}} />
   </Sequence>
 );
+/** the mirror version: only the videos of the people turn left to right (the patient, the tablet scene, the surgeon); the text, the 3D, the graphics stay */
+const MIR = {on: false};
+const PEOPLE = ['v0312.mp4', 'v4581.mp4'];
 /** the surgeon talking (her selfie video flipped back, so the print on her shirt reads), her lips in sync with the voice over [a, b): one clip per voice piece */
 const Talk: React.FC<{file: string; a: number; b: number; style?: React.CSSProperties; transparent?: boolean}> = ({file, a, b, style, transparent}) => {
   const ps = PIECES.filter((p) => p.f === SRCF[file]).sort((x, y) => x.t - y.t), cuts = [a, ...ps.map((p) => p.t).filter((x) => x > a && x < b), b];
   return <>{cuts.slice(0, -1).map((s, i) => {
     const e = cuts[i + 1], p = ps.find((q) => s < q.t + (q.b - q.a) - 0.01) ?? ps[ps.length - 1];
-    return <Clip key={i} file={file} a={s} from={p.a + (s - p.t)} dur={e - s} style={{transform: 'scaleX(-1)', ...style}} transparent={transparent} />;
+    return <Clip key={i} file={file} a={s} from={p.a + (s - p.t)} dur={e - s} style={{transform: MIR.on ? 'none' : 'scaleX(-1)', ...style}} transparent={transparent} />;
   })}</>;
 };
 /** a clip pushed in on a point */
@@ -174,17 +177,19 @@ const Captions: React.FC<{t: number}> = ({t}) => {
 const SCAR: [number, number][] = [[268, 1418], [282, 1478], [300, 1515], [336, 1538], [380, 1552]];
 const ScarPhoto: React.FC<{t: number; a: number; line: number; k?: number; dx?: number; dy?: number; label?: string; la?: number; clean?: boolean}> =
   ({t, a, line, k = 1.5, dx = 160, dy = -205, label, la = 0, clean}) => {
-  const z = lerp(1, k, io(t, a, 1.2)), mx = lerp(0, dx, io(t, a, 1.2)), my = lerp(0, dy, io(t, a, 1.2));
+  const z = lerp(1, k, io(t, a, 1.2)), mx = lerp(0, MIR.on ? -dx : dx, io(t, a, 1.2)), my = lerp(0, dy, io(t, a, 1.2));
   const p = io(t, line, 0.9), L = 420;
   const d = SCAR.map(([x, y], i) => `${i ? 'L' : 'M'} ${x - 2} ${y + 14}`).join(' ');
   return (
-    <AbsoluteFill style={{transform: `translate(${mx}px, ${my}px) scale(${z})`, transformOrigin: '330px 1500px'}}>
+    <AbsoluteFill style={{transform: `translate(${mx}px, ${my}px) scale(${z})`, transformOrigin: MIR.on ? '750px 1500px' : '330px 1500px'}}>
+      <AbsoluteFill style={MIR.on ? {scale: '-1 1'} : undefined}>
       <Img src={staticFile('ph_3559.jpg')} style={{position: 'absolute', width: 1080, height: 1920}} />
       {!clean && <svg width={1080} height={1920} style={{position: 'absolute', left: 0, top: 0}}>
         <path d={d} fill="none" stroke={PINK} strokeWidth={4 / z} strokeLinecap="round" strokeDasharray={L} strokeDashoffset={L * (1 - p)} style={{filter: 'drop-shadow(0 0 6px rgba(233,197,193,0.9))'}} />
         {p > 0.95 && <circle cx={SCAR[0][0] - 2} cy={SCAR[0][1] + 14} r={7 / z} fill={PINK} />}
       </svg>}
-      {!clean && label && <div style={{position: 'absolute', left: 120, top: 1335, transform: `scale(${1 / z})`, transformOrigin: '0 100%', opacity: eo(t, la, 0.4)}}>
+      </AbsoluteFill>
+      {!clean && label && <div style={{position: 'absolute', ...(MIR.on ? {right: 120} : {left: 120}), top: 1335, transform: `scale(${1 / z})`, transformOrigin: MIR.on ? '100% 100%' : '0 100%', opacity: eo(t, la, 0.4)}}>
         <div style={{padding: '4px 22px 0', borderRadius: 24, background: PINK, fontFamily: BEBAS, fontSize: 64, color: NAVY, lineHeight: 1.05, whiteSpace: 'nowrap'}}>{label}</div>
       </div>}
     </AbsoluteFill>
@@ -401,7 +406,7 @@ const Scar: React.FC<{t: number; clean: boolean; body: BodyData | null}> = ({t, 
 
       {/* 40 — the plan on her tablet (its own voice), then the abdominoplasty in 3D */}
       <Layer t={t} a={S.tab} b={end('tab')} tr="slide" drift={0}>
-        <Push t={t} a={S.tab} b={end('tab')} s0={1.35} s1={1.5} ox="22%" oy="45%"><Clip file="v4581.mp4" a={S.tab} from={21.0} /></Push>
+        <Push t={t} a={S.tab} b={end('tab')} s0={1.35} s1={1.5} ox={MIR.on ? "78%" : "22%"} oy="45%"><Clip file="v4581.mp4" a={S.tab} from={21.0} /></Push>
         {T && <Tag t={t} a={S.tab + 0.3} b={end('tab')} text="ПЛАН КОРРЕКЦИИ" x={72} y={260} size={70} />}
       </Layer>
       <Layer t={t} a={a0} b={end('abdo')} tr="fade" drift={0}>
@@ -434,7 +439,8 @@ const Scar: React.FC<{t: number; clean: boolean; body: BodyData | null}> = ({t, 
   );
 };
 
-export const Reel: React.FC<{clean?: boolean}> = ({clean = false}) => {
+export const Reel: React.FC<{clean?: boolean; mirror?: boolean}> = ({clean = false, mirror = false}) => {
+  MIR.on = mirror;
   const t = useCurrentFrame() / FPS;
   const body = useBody();
   return (
