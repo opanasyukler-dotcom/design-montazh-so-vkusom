@@ -125,7 +125,7 @@ def sticker(img):
     ys, xs = np.nonzero(m); return xs, ys
 
 
-PY, PH = 490, 1110                                                         # the body window on the black screen, full width
+PY, PH = 0, 1920                                                           # the body fills the whole screen, neck at the top, knees at the bottom
 # per pair, in the ДО photo's 1080x1920 coords: the window from the base of the neck (just above the shoulders) to below the knees,
 # the body centre; the ПОСЛЕ photo is shifted onto it so the shoulders (and the knees) line up — the scale of both shoots is the
 # same (shoulder width 435 / 440 px, shoulder-to-knee 1290 / 1290 px in three-quarter; shoulder-to-knee 1255 / 1280 in profile)
@@ -191,15 +191,21 @@ def slider(before, after, x):
     im.alpha_composite(ov.resize((W, PH), Image.LANCZOS)); return np.asarray(im.convert("RGB")).astype(np.float32)
 
 
+_y = np.arange(H, dtype=np.float32)
+SHADE = (1 - 0.72 * np.clip((_y - 1050) / 300, 0, 1))[:, None, None]                     # darker under the texts at the bottom
+
+
 def st3():
-    """ДО/ПОСЛЕ slider, the body cut out from the neck to the knees on a black full screen, aligned at the shoulders: three-quarter (IMG_4294 | IMG_4833), then profile (IMG_4298 | IMG_4836); the divider sweeps from
+    """ДО/ПОСЛЕ slider, the body cut out from the neck to the knees filling the whole black screen, aligned at the shoulders: three-quarter (IMG_4294 | IMG_4833), then profile (IMG_4298 | IMG_4836); the divider sweeps from
     all-ДО to all-ПОСЛЕ, comes back to the middle and rests; a dissolve between the pairs"""
     txt, dr = canvas(); fh, fs, fn = mont(46, BOLD), mont(36, THIN), mont(28, THIN)
     hr = wrap("ПОСМОТРИТЕ, КАК ДЕЛИКАТНО\nМОЖНО ИЗМЕНИТЬ ФОРМУ ГРУДИ", fh, W - 2 * X)
-    y = put(dr, hr, fh, 46, 1.14, W / 2, TOP, "c", MILK) + 10
-    put(dr, wrap("Добавить наполненности, сохранив\nестественные пропорции фигуры", fs, W - 2 * X), fs, 36, 1.3, W / 2, y, "c", MILK)
-    put(dr, ["Ранний результат"], fn, 30, 1.2, W / 2, PY + PH + 14, "c", POWDER)
-    pill(dr, X, PY + 24, "ДО"); pill(dr, W - X, PY + 24, "ПОСЛЕ", "r")
+    sr = wrap("Добавить наполненности, сохранив\nестественные пропорции фигуры", fs, W - 2 * X)
+    y = BOT - lines_h(hr, 46, 1.14) - 10 - lines_h(sr, 36, 1.3) - 16 - 38               # the texts low, over the thighs: the breast stays clear
+    y = put(dr, hr, fh, 46, 1.14, W / 2, y, "c", MILK) + 10
+    y = put(dr, sr, fs, 36, 1.3, W / 2, y, "c", MILK) + 16
+    put(dr, ["Ранний результат"], fn, 28, 1.2, W / 2, y, "c", POWDER)
+    pill(dr, X, TOP, "ДО"); pill(dr, W - X, TOP, "ПОСЛЕ", "r")
     o = np.asarray(done(txt)).astype(np.float32) / 255; oa, orgb = o[..., 3:], o[..., :3] * 255
     pairs = [(framed("4294", GEOM["34"], False), framed("4833", GEOM["34"], True)),
              (framed("4298", GEOM["pr"], False), framed("4836", GEOM["pr"], True))]
@@ -211,7 +217,7 @@ def st3():
         k = np.searchsorted([k[0] for k in keys], t)
         if 0 < k < len(keys):                                                  # eased between the keys
             (t0, x0), (t1, x1) = keys[k - 1], keys[k]; x = x0 + (x1 - x0) * ease((t - t0) / (t1 - t0))
-        fr = np.zeros((H, W, 3), np.float32); fr[PY:PY + PH] = slider(*pairs[pi], x)
+        fr = np.zeros((H, W, 3), np.float32); fr[PY:PY + PH] = slider(*pairs[pi], x); fr *= SHADE
         return fr * (1 - oa) + orgb * oa
 
     def gen():
