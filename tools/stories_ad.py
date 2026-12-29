@@ -1,17 +1,17 @@
 """5 stories 9:16 «А вы бы догадались?» — breast augmentation with her own fat (Drive folder 1qPZkKSzJBiQBFqKjoVeM0fsq4kAwHqI9).
-Calm look: milk text, the brand's powder-pink accents, thin lines, slow push-ins; a soft synthesised piano bed (music_soft_piano.py),
-no speech. Her face and the tattoo under her collarbone are blurred beforehand by anon_ad.py; her nipples carry the clinic's
+Her face is blurred to the neck (the shoulders open) and the tattoo under her collarbone, by anon_ad.py. Calm look: milk text, the brand's powder-pink accents, thin lines, slow push-ins; a soft synthesised piano bed (music_soft_piano.py),
+no speech. Her nipples carry the clinic's
 stickers, the briefs are opaque. Every text static from the first frame, inside y 270–1600.
-1 — «А вы бы догадались…»: the surgeon's hands with the marker (IMG_4307 0–4 s), dissolving into the turn after the operation
-    (IMG_4846 0–6.5 s), which opens out from a close-up;
+1 — «А вы бы догадались…»: straight from the result, the turn after the operation (IMG_4846 0–7 s), opening out from a close-up,
+    the «ПОСЛЕ» pill;
 2 — ДО (a pill): the turn IMG_4306 15–29 s; in profile the frame stops and pushes in on the breast, a thin line along the upper pole;
-3 — ДО | ПОСЛЕ collages on black: three-quarter (IMG_4294 | IMG_4833), then profile (IMG_4298 | IMG_4836), the same scale,
-    aligned at the nipple; «Ранний результат»;
-4 — the result in motion: IMG_4845 (front, close) then IMG_4846's right profile and the turn back, slow push-in, dissolves;
-5 — the poll slide (a still 05.jpg): IMG_4836 below the text, room for the poll sticker, the «ТЕСТ» note at the bottom.
+3 — ДО/ПОСЛЕ slider on black: three-quarter (IMG_4294 | IMG_4833), then profile (IMG_4298 | IMG_4836), the same scale, aligned at
+    the nipple; «Ранний результат»;
+4 — the result in motion («ПОСЛЕ»): IMG_4845 (front, close) then IMG_4846's right profile and the turn back, slow push-in, dissolves;
+5 — the poll slide (a still 05.jpg) on the operating-room photo from our chat (IMG_9779.jpg), room for the poll sticker, the «ТЕСТ» note.
 
 usage: python3 stories_ad.py UP_DIR OUT_DIR [story numbers]
-(UP_DIR: anon_ad.py output — IMG_4306/4307/4845/4846.MP4 and IMG_*.png; its parent: piano.wav, and fill.json / fill2.json ({}))
+(UP_DIR: anon_ad.py output — IMG_4306/4845/4846.MP4 and IMG_*.png; its parent: piano.wav, IMG_9779.jpg, fill.json / fill2.json ({}))
 """
 import os, sys, subprocess
 import numpy as np
@@ -61,24 +61,20 @@ def block(head, sub, hsize=52, ssize=38, upper=True, shade=0.6):
 
 
 # ------------------------------------------------------------------ 1
+def with_pill(ov, txt):
+    ov = ov.convert("RGBA"); lab, dr = canvas(); pill(dr, X, TOP, txt); ov.alpha_composite(done(lab)); return ov
+
+
 def st1():
-    a, b, xf = 4.0, 6.5, 0.7                                            # the marker, the turn, the dissolve
+    """straight from the result: the turn after the operation (IMG_4846 0–7 s), opening out from a close-up; the «ПОСЛЕ» pill"""
+    b = 7.0
 
     def gen():
-        mk = list(frames("4307", 0.0, a))
-        n = int(xf * FPS)
-        for i, fr in enumerate(mk[:-n]): yield zoom(fr, 1.0 + 0.06 * i / len(mk), 620, 560)
-        after = frames("4846", 0.0, b)
-        for i, fr in enumerate(after):
-            t = i / FPS; z = 1.0 + 0.22 * (1 - ease(t / 2.6))             # opens out from the breast to the whole figure
-            g = zoom(fr, z, 560, 620)
-            if i < n:
-                k = (i + 1) / (n + 1); m = zoom(mk[len(mk) - n + i], 1.06, 620, 560)
-                g = (m.astype(np.float32) * (1 - k) + g.astype(np.float32) * k).astype(np.uint8)
-            yield g
+        for i, fr in enumerate(frames("4846", 0.0, b)):
+            t = i / FPS; yield zoom(fr, 1.0 + 0.22 * (1 - ease(t / 2.6)), 560, 620)
     ov = block("А вы бы догадались, что эта грудь после пластической операции?",
                "Сегодня покажу вам, как может выглядеть\nувеличение груди собственным жиром", 54)
-    render(1, gen(), music(1, a + b - xf, 0.0), ov)
+    render(1, gen(), music(1, b, 0.0), with_pill(ov, "ПОСЛЕ"))
 
 
 # ------------------------------------------------------------------ 2
@@ -117,7 +113,7 @@ def st2():
             yield zoom(lines(fr, p) if p > 0.01 else fr, z, cx, cy)
     ov = block("Когда хочется немного\nбольше объёма, но при этом\nмаксимально естественную\nгрудь, я рассматриваю\nвозможность липофилинга.",
                "То есть увеличения груди\nсобственной жировой тканью", 44, upper=False)
-    ov = ov.convert("RGBA"); lab, dr = canvas(); pill(dr, X, TOP, "ДО"); ov.alpha_composite(done(lab))
+    ov = with_pill(ov, "ДО")
     render(2, gen(), music(2, b - a + hold, 6.0), ov)
 
 
@@ -130,52 +126,61 @@ def sticker(img):
     ys, xs = np.nonzero(m); return xs, ys
 
 
-PW, PH, GAP, PY = 524, 1000, 12, 560                                      # the two panels
+PY, PH = 560, 1000                                                         # the slider panel, full width
 
 
-def panel(name, side_x=None):
+def framed(name, cx):
+    """the photo on black, the body centre at x 540 and the nipple 260 px below the panel top, at the photos' own (equal) scale"""
     im = Image.open(os.path.join(F.SRC, f"IMG_{name}.png")).convert("RGB")
-    xs, ys = sticker(im); ny = float(np.median(ys)) * 4
-    cx = side_x if side_x else 540
-    box = (cx - PW / 2, ny - 230, cx + PW / 2, ny - 230 + PH)
-    return im.crop(tuple(int(round(v)) for v in box)), ny
+    xs, ys = sticker(im); ny = float(np.median(ys)) * 4; print(name, "nipple y", ny)
+    box = (cx - W / 2, ny - 260, cx + W / 2, ny - 260 + PH)
+    out = Image.new("RGB", (W, PH)); out.paste(im.crop(tuple(int(round(v)) for v in box)), (0, 0))
+    return np.asarray(out).astype(np.float32)
 
 
-def collage(pair, label_y):
-    im, dr = canvas()
-    for i, (name, cx) in enumerate(pair):
-        p, ny = panel(name, cx); print(name, "nipple y", ny)
-        m = Image.new("L", (PW * S, PH * S), 0); ImageDraw.Draw(m).rounded_rectangle((0, 0, PW * S - 1, PH * S - 1), 18 * S, fill=255)
-        x = (W - 2 * PW - GAP) // 2 + i * (PW + GAP)
-        im.paste(p.resize((PW * S, PH * S), Image.LANCZOS), (x * S, PY * S), m)
-        pill(dr, x + PW / 2, label_y, "ДО" if i == 0 else "ПОСЛЕ", "c")
-    return im
+def slider(before, after, x):
+    """ДО left of the divider at x, ПОСЛЕ right of it; a thin milk line with a round handle"""
+    f = np.where((np.arange(W) < x)[None, :, None], before, after)
+    im = Image.fromarray(f.astype(np.uint8)).convert("RGBA"); ov = Image.new("RGBA", (W * 2, PH * 2), (0, 0, 0, 0)); d = ImageDraw.Draw(ov)
+    if 2 < x < W - 2:
+        d.line((x * 2, 0, x * 2, PH * 2), fill=MILK + (235,), width=5)
+        cy = PH; r = 34; d.ellipse((x * 2 - r * 2, cy - r * 2, x * 2 + r * 2, cy + r * 2), fill=MILK + (240,))
+        for sgn in (-1, 1):
+            tx = x * 2 + sgn * 26; d.polygon([(tx + sgn * 14, cy), (tx - sgn * 4, cy - 16), (tx - sgn * 4, cy + 16)], fill=NAVY + (255,))
+    im.alpha_composite(ov.resize((W, PH), Image.LANCZOS)); return np.asarray(im.convert("RGB")).astype(np.float32)
 
 
 def st3():
-    hold1, xf, hold2 = 4.6, 0.6, 5.6
+    """ДО/ПОСЛЕ slider on black: three-quarter (IMG_4294 | IMG_4833), then profile (IMG_4298 | IMG_4836); the divider sweeps from
+    all-ДО to all-ПОСЛЕ, comes back to the middle and rests; a dissolve between the pairs"""
     txt, dr = canvas(); fh, fs, fn = mont(46, BOLD), mont(36, THIN), mont(28, THIN)
     hr = wrap("ПОСМОТРИТЕ, КАК ДЕЛИКАТНО\nМОЖНО ИЗМЕНИТЬ ФОРМУ ГРУДИ", fh, W - 2 * X)
     y = put(dr, hr, fh, 46, 1.14, W / 2, TOP, "c", MILK) + 10
     put(dr, wrap("Добавить наполненности, сохранив\nестественные пропорции фигуры", fs, W - 2 * X), fs, 36, 1.3, W / 2, y, "c", MILK)
     put(dr, ["Ранний результат"], fn, 28, 1.2, W / 2, PY + PH + 26, "c", POWDER)
-    ly = PY + PH - 70
-    c1 = collage([("4294", 545), ("4833", 560)], ly); c1.alpha_composite(txt)
-    c2 = collage([("4298", 570), ("4836", 555)], ly); c2.alpha_composite(txt)
-    bg = np.zeros((H, W, 3), np.float32)
+    pill(dr, X, PY + 24, "ДО"); pill(dr, W - X, PY + 24, "ПОСЛЕ", "r")
+    o = np.asarray(done(txt)).astype(np.float32) / 255; oa, orgb = o[..., 3:], o[..., :3] * 255
+    pairs = [(framed("4294", 545), framed("4833", 560)), (framed("4298", 570), framed("4836", 555))]
+    keys = [(0, W), (0.7, W), (2.6, 0), (3.2, 0), (4.4, W / 2), (5.3, W / 2)]   # (s, divider x)
+    each, xf = keys[-1][0], 0.5
 
-    def flat(c):
-        o = np.asarray(done(c)).astype(np.float32) / 255; return bg * (1 - o[..., 3:]) + o[..., :3] * 255 * o[..., 3:]
-    f1, f2 = flat(c1), flat(c2)
-    Image.fromarray(f1.astype(np.uint8)).save(os.path.join(F.OUT, "03_a.jpg"), quality=92)
-    Image.fromarray(f2.astype(np.uint8)).save(os.path.join(F.OUT, "03_b.jpg"), quality=92)
+    def page(pi, t):
+        x = np.interp(t, [k[0] for k in keys], [k[1] for k in keys])
+        k = np.searchsorted([k[0] for k in keys], t)
+        if 0 < k < len(keys):                                                  # eased between the keys
+            (t0, x0), (t1, x1) = keys[k - 1], keys[k]; x = x0 + (x1 - x0) * ease((t - t0) / (t1 - t0))
+        fr = np.zeros((H, W, 3), np.float32); fr[PY:PY + PH] = slider(*pairs[pi], x)
+        return fr * (1 - oa) + orgb * oa
 
     def gen():
-        for _ in range(int(hold1 * FPS)): yield f1.astype(np.uint8)
-        n = int(xf * FPS)
-        for k in range(n): a = (k + 1) / (n + 1); yield (f1 * (1 - a) + f2 * a).astype(np.uint8)
-        for _ in range(int(hold2 * FPS)): yield f2.astype(np.uint8)
-    render(3, gen(), music(3, hold1 + xf + hold2, 20.0), Image.new("RGBA", (W, H), (0, 0, 0, 0)))
+        n = int(each * FPS); m = int(xf * FPS)
+        for i in range(n): yield page(0, i / FPS).astype(np.uint8)
+        a, b = page(0, each), page(1, 0)
+        for i in range(m): k = (i + 1) / (m + 1); yield (a * (1 - k) + b * k).astype(np.uint8)
+        for i in range(n): yield page(1, i / FPS).astype(np.uint8)
+        for i in range(int(0.6 * FPS)): yield page(1, each).astype(np.uint8)
+    Image.fromarray(page(1, 4.0).astype(np.uint8)).save(os.path.join(F.OUT, "03_frame.jpg"), quality=92)
+    render(3, gen(), music(3, 2 * each + xf + 0.6, 20.0), Image.new("RGBA", (W, H), (0, 0, 0, 0)))
 
 
 # ------------------------------------------------------------------ 4
@@ -198,22 +203,23 @@ def st4():
 
 # ------------------------------------------------------------------ 5
 def st5():
-    """the poll slide: the profile ПОСЛЕ (IMG_4836) from below the blurred band, moved down below the text, black above; room for the poll sticker"""
-    ph = Image.open(os.path.join(F.SRC, "IMG_4836.png")).convert("RGB").resize((W, H), Image.LANCZOS)
-    base = Image.new("RGB", (W, H), (0, 0, 0)); top, dy = 400, 640                # from below the blurred band (her chin, the tattoo)
-    fade = np.clip(np.arange(H - dy) / 220, 0, 1)[:, None, None]
-    part = (np.asarray(ph)[top:top + H - dy].astype(np.float32) * fade).astype(np.uint8)
-    base.paste(Image.fromarray(part), (0, dy))
+    """the poll slide on the cover photo from our chat: Anna Romanovna in the operating room (IMG_9779.jpg, beside UP_DIR), her face
+    in the upper part; the poll sticker goes over the gown in the middle, the text in the lower part"""
+    ph = Image.open(os.path.join(F.SRC, "..", "IMG_9779.jpg")).convert("RGB")
+    sc = H / ph.height; ph = ph.resize((int(ph.width * sc), H), Image.LANCZOS)
+    base = ph.crop((ph.width - W, 0, ph.width, H))                                  # right-aligned: the drapes at the left edge out
     im, dr = canvas(); fh, fs, fn = mont(50, BOLD), mont(36, THIN), mont(30, THIN)
-    y = put(dr, wrap("А КАКУЮ ГРУДЬ\nВЫ БЫ ХОТЕЛИ ДЛЯ СЕБЯ?", fh, W - 2 * X), fh, 50, 1.14, W / 2, TOP, "c", MILK) + 16
-    y = put(dr, wrap("Максимально естественную, чтобы никто\nдаже не догадался об операции?\nИли всё-таки с более выраженным\n"
-                     "объёмом и наполненным декольте?", fs, W - 2 * X), fs, 36, 1.32, W / 2, y, "c", MILK)
-    print("text bottom", y)
+    hr = wrap("А КАКУЮ ГРУДЬ\nВЫ БЫ ХОТЕЛИ ДЛЯ СЕБЯ?", fh, W - 2 * X)
+    qr = wrap("Максимально естественную, чтобы никто\nдаже не догадался об операции?\nИли всё-таки с более выраженным\n"
+              "объёмом и наполненным декольте?", fs, W - 2 * X)
     nr = wrap("Не знаете, что вам больше подойдёт:\nлипофилинг или импланты? В актуальном\n«ТЕСТ» можно подробнее разобраться\nв этом вопросе", fn, W - 2 * X)
-    ny = BOT - lines_h(nr, 30, 1.3)
-    F.shade(im, (-100, ny - 60, W + 100, BOT + 120), 0.72, 70)
-    put(dr, nr, fn, 30, 1.3, W / 2, ny, "c", MILK)
-    print("poll room", int(y) + 40, "-", int(ny) - 40)
+    hgt = lines_h(hr, 50, 1.14) + 16 + lines_h(qr, 36, 1.32) + 34 + lines_h(nr, 30, 1.3); y = BOT - hgt
+    F.shade(im, (-100, y - 120, W + 100, H + 100), 0.8, 90)
+    y = put(dr, hr, fh, 50, 1.14, W / 2, y, "c", MILK) + 16
+    y = put(dr, qr, fs, 36, 1.32, W / 2, y, "c", MILK) + 14
+    dr.line(((W / 2 - 45) * S, (y + 4) * S, (W / 2 + 45) * S, (y + 4) * S), fill=POWDER + (255,), width=2 * S); y += 20
+    put(dr, nr, fn, 30, 1.3, W / 2, y, "c", MILK)
+    print("text from", int(BOT - hgt), "- the poll sticker above it, over the gown")
     out = base.convert("RGBA"); out.alpha_composite(done(im))
     p = os.path.join(F.OUT, "05.jpg"); out.convert("RGB").save(p, quality=95, subsampling=0); print("done 5", p)
 
