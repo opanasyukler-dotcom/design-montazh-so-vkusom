@@ -186,8 +186,12 @@ const Sync: React.FC<{f: string; a: number; dur?: number; style?: React.CSSPrope
 const Cam: React.FC<{t: number; a: number; d: number; s0: number; s1: number; ox: number; oy: number; dx0?: number; dx1?: number; dy0?: number; dy1?: number; children: React.ReactNode}> =
   ({t, a, d, s0, s1, ox, oy, dx0 = 0, dx1 = 0, dy0 = 0, dy1 = 0, children}) => {
   const p = io(t, a, d);
-  return <AbsoluteFill style={{transform: `translate(${lerp(dx0, dx1, p)}px, ${lerp(dy0, dy1, p)}px) scale(${lerp(s0, s1, p)})`, transformOrigin: `${ox}px ${oy}px`}}>{children}</AbsoluteFill>;
+  return <Flip><AbsoluteFill style={{transform: `translate(${lerp(dx0, dx1, p)}px, ${lerp(dy0, dy1, p)}px) scale(${lerp(s0, s1, p)})`, transformOrigin: `${ox}px ${oy}px`}}>{children}</AbsoluteFill></Flip>;
 };
+/** the mirror version: only the pictures of the people turn left to right (with their camera moves, so a zoom stays on its spot);
+ * the text, the 3D, the schemes and the graphics stay as they are */
+const MIR = {on: false};
+const Flip: React.FC<{children: React.ReactNode}> = ({children}) => MIR.on ? <AbsoluteFill style={{scale: '-1 1'}}>{children}</AbsoluteFill> : <>{children}</>;
 /** a word that hits: springs in big */
 const Hit: React.FC<{t: number; a: number; b: number; text: string; x?: number; y: number; size?: number; pink?: boolean; rot?: number; align?: 'left' | 'center' | 'right'}> =
   ({t, a, b, text, x = 72, y, size = 150, pink, rot = 0, align = 'left'}) => {
@@ -247,7 +251,7 @@ const Before: React.FC<{t: number; a: number; b: number}> = ({t, a, b}) => {
   return (
     <div style={{position: 'absolute', left: 72, top: 520, width: 300, opacity: clamp(s * 2) * o, transform: `translateX(${(1 - s) * -60}px)`}}>
       <div style={{width: 270, height: 480, borderRadius: 24, overflow: 'hidden', border: `3px solid ${PINK}`, boxShadow: '0 16px 40px rgba(0,10,20,0.45)', position: 'relative'}}>
-        <Img src={staticFile('ph_4642.jpg')} style={{position: 'absolute', width: 270, height: 480, left: 0, top: 0}} />
+        <Img src={staticFile('ph_4642.jpg')} style={{position: 'absolute', width: 270, height: 480, left: 0, top: 0, ...(MIR.on ? {scale: '-1 1'} : {})}} />
       </div>
       <div style={{marginTop: 10, fontFamily: BEBAS, fontSize: 46, color: WHITE, textShadow: '0 3px 12px rgba(0,10,20,0.8)', lineHeight: 1}}>ДО · <span style={{fontFamily: MONT, fontWeight: 300, fontSize: 24}}>стоя</span></div>
     </div>
@@ -303,7 +307,7 @@ const Pozd: React.FC<{t: number; clean: boolean; body: BodyData | null}> = ({t, 
 
       {/* 23 — why the belly sticks out: her hands on it, a still with the outline, then the diastasis in 3D */}
       <Layer t={t} a={S.belly} b={end('belly')} drift={0}>
-        <Sync f="IMG_4639" a={S.belly} />
+        <Flip><Sync f="IMG_4639" a={S.belly} /></Flip>
       </Layer>
       <Layer t={t} a={S.dia} b={end('dia')} tr="fade" drift={0}>
         <AbsoluteFill style={{background: `radial-gradient(70% 50% at 50% 45%, #0f5674 0%, ${NAVY} 75%)`}} />
@@ -382,7 +386,8 @@ const Pozd: React.FC<{t: number; clean: boolean; body: BodyData | null}> = ({t, 
   );
 };
 
-export const Reel: React.FC<{clean?: boolean}> = ({clean = false}) => {
+export const Reel: React.FC<{clean?: boolean; mirror?: boolean}> = ({clean = false, mirror = false}) => {
+  MIR.on = mirror;
   const t = useCurrentFrame() / FPS;
   const body = useBody();
   return (

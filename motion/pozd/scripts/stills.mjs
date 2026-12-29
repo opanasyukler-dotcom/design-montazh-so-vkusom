@@ -6,7 +6,7 @@ const [out, list] = process.argv.slice(2);
 const browserExecutable = '/opt/pw-browsers/chromium_headless_shell-1243/chrome-headless-shell-linux64/chrome-headless-shell';
 const serveUrl = await bundle({entryPoint: path.resolve('src/index.ts')});
 const chromiumOptions = {gl: 'angle'};
-const composition = await selectComposition({serveUrl, id: 'Reel', browserExecutable, chromiumOptions});
+const composition = await selectComposition({serveUrl, id: process.env.COMP || 'Reel', browserExecutable, chromiumOptions});
 for (const s of list.split(',')) {
   const frame = Math.round(parseFloat(s) * 30);
   await renderStill({serveUrl, composition, frame, output: path.join(out, `st_${s.padStart(5, '0')}.jpeg`), imageFormat: 'jpeg', jpegQuality: 85, browserExecutable, chromiumOptions});
