@@ -303,7 +303,7 @@ const strip = (d: BodyData, x0: number, x1: number, y0: number, y1: number, inse
     const inner = Math.abs(x0) < Math.abs(x1) ? x0 : x1, outer = inner === x0 ? x1 : x0, u = i / nx;
     const x = inner + (outer - inner) * u * taper;
     const z = surf(d, x, y)[2] - inset; pos.push(x, y, z);
-    const fib = 0.86 + 0.14 * Math.sin(u * 40), band = [0.42, 0.62, 0.8].some((b) => Math.abs(v - b) < 0.012) ? 1 : 0;
+    const fib = 0.93 + 0.07 * Math.sin(u * 22), band = Math.max(...[0.42, 0.62, 0.8].map((b) => clamp(1 - Math.abs(v - b) / 0.018))) * 0.8;
     col.push(lerp(0.72 * fib, 0.93, band), lerp(0.2 * fib, 0.86, band), lerp(0.24 * fib, 0.82, band));
   }
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const a = j * (nx + 1) + i; idx.push(a, a + 1, a + nx + 1, a + 1, a + nx + 2, a + nx + 1); }
@@ -311,11 +311,14 @@ const strip = (d: BodyData, x0: number, x1: number, y0: number, y1: number, inse
 };
 export const Diastasis3D: React.FC<{d: BodyData | null; op: number; g: number; sew: number; rotY?: number}> = ({d, op, g, sew, rotY = 0.18}) => {
   const skin = useSkin();
+  const gx = lerp(0.02, 0.25, g);                 // half the gap between the two muscles
+  const key = Math.round(gx * 400);
+  // the muscles built where they are on this frame, each point on the body's own curve (moving whole strips cut through the line)
   const mus = useMemo(() => {
     if (!d) return null;
-    const mk = (gap: number) => ({l: strip(d, -gap / 2 - 0.62, -gap / 2, 1.45, 3.9, 0.06), r: strip(d, gap / 2, gap / 2 + 0.62, 1.45, 3.9, 0.06)});
-    return {wide: mk(0.5), shut: mk(0.04), line: strip(d, -0.25, 0.25, 1.45, 3.9, 0.075)};
-  }, [d]);
+    const h = key / 400;
+    return {l: strip(d, -h - 0.62, -h, 1.45, 3.9, 0.05), r: strip(d, h, h + 0.62, 1.45, 3.9, 0.05), line: strip(d, -Math.max(h, 0.03), Math.max(h, 0.03), 1.45, 3.9, 0.1)};
+  }, [d, key]);
   const stitches = useMemo(() => {
     if (!d) return [] as THREE.Vector3[][];
     const out: THREE.Vector3[][] = [];
@@ -327,17 +330,15 @@ export const Diastasis3D: React.FC<{d: BodyData | null; op: number; g: number; s
   u.uSag.value = 0.45 * g; u.uNar.value = 0; u.uCH.value = 0; u.uCV.value = 1; u.uDraw.value = 0; u.uFill.value = 0; u.uScar.value = 0; u.uLipo.value = 0;
   u.uZB.value = 0; u.uZG.value = 0; u.uZA.value = 0; u.uScan.value = -9;
   (skin as any).transparent = true; (skin as any).opacity = op; (skin as any).depthWrite = op > 0.95;
-  const M = g > 0.5 ? mus.wide : mus.shut;
-  const shift = (g > 0.5 ? (g - 1) : g) * 0.0;   // the two sets of strips swap at the half-way point; the gap itself animates below
-  const gx = lerp(0.02, 0.25, g);                 // half the gap
+  const mo = clamp((1 - op) * 1.6);
   return (
     <ThreeCanvas width={W} height={H} camera={{position: [0, 0, 10], fov: FOV}} gl={{antialias: true}} style={{position: 'absolute', left: 0, top: 0}}>
       <Lights />
       <Look p={[0, 0.0, 4.9]} at={[0, -0.12, 0]} />
       <group position={[0, -2.55 * SC, 0]} rotation={[0, rotY, 0]} scale={SC}>
-        <mesh geometry={mus.line} renderOrder={1}><meshStandardMaterial color="#efd9d2" side={THREE.DoubleSide} roughness={0.6} transparent opacity={0.75 * (1 - op) * clamp(g * 1.5)} /></mesh>
-        <group position={[-(gx - 0.25) + shift, 0, 0]}><mesh geometry={mus.wide.l} renderOrder={2}><meshStandardMaterial vertexColors side={THREE.DoubleSide} roughness={0.45} transparent opacity={clamp((1 - op) * 1.6)} /></mesh></group>
-        <group position={[(gx - 0.25) - shift, 0, 0]}><mesh geometry={mus.wide.r} renderOrder={2}><meshStandardMaterial vertexColors side={THREE.DoubleSide} roughness={0.45} transparent opacity={clamp((1 - op) * 1.6)} /></mesh></group>
+        <mesh geometry={mus.line} renderOrder={1}><meshStandardMaterial color="#efd9d2" side={THREE.DoubleSide} roughness={0.6} transparent opacity={0.75 * (1 - op) * clamp(g * 1.5)} depthWrite={false} /></mesh>
+        <mesh geometry={mus.l} renderOrder={2}><meshStandardMaterial vertexColors side={THREE.DoubleSide} roughness={0.5} transparent={mo < 0.999} opacity={mo} polygonOffset polygonOffsetFactor={-1} polygonOffsetUnits={-1} /></mesh>
+        <mesh geometry={mus.r} renderOrder={2}><meshStandardMaterial vertexColors side={THREE.DoubleSide} roughness={0.5} transparent={mo < 0.999} opacity={mo} polygonOffset polygonOffsetFactor={-1} polygonOffsetUnits={-1} /></mesh>
         {stitches.map((s, k) => sew * 14 > k ? <mesh key={k} renderOrder={3}><tubeGeometry args={[new THREE.LineCurve3(s[0], s[1]), 2, 0.012, 6, false]} />
           <meshStandardMaterial color={PINK} emissive={PINK} emissiveIntensity={0.8} /></mesh> : null)}
         <mesh geometry={d.geo} material={skin} morphTargetInfluences={[-0.1, 0, 0]} renderOrder={4} />

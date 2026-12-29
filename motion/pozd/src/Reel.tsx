@@ -174,7 +174,8 @@ const Captions: React.FC<{t: number}> = ({t}) => {
 /** the source second shown at reel time t, so that a clip plays in step with its own voice piece */
 const pieceOf = (f: string, t: number) => {
   const ps = PIECES.filter((p) => p.f === f);
-  const p = ps.find((q) => t >= q.t - 0.5 && t <= q.t + (q.b - q.a) + 1.5) ?? ps[0];
+  // the piece playing at t first (a neighbour's tail only if none is): a clip must not run off the end of a short piece's file
+  const p = ps.find((q) => t >= q.t - 0.05 && t < q.t + (q.b - q.a)) ?? ps.find((q) => t >= q.t - 0.5 && t <= q.t + (q.b - q.a) + 1.5) ?? ps[0];
   return p;
 };
 /** a source clip in step with its voice */
