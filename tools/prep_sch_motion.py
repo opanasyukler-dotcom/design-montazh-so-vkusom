@@ -60,7 +60,8 @@ T["prenatal"] = at(28.5, "IMG_4729")                    # «которая бы�
 T["consult"] = e + 0.4
 e = piece("IMG_4729", 44.25, 46.0, T["consult"], who=PT, text=[(44.25, 46.0, "Придя на консультацию,")])
 T["cut"] = e + 0.12
-e = piece("IMG_4729", 49.74, 53.2, T["cut"], fo=0.1, text=[(49.85, 53.2, "я поняла, что я нашла своего врача.")])
+# starts in the 10 ms dip after «…поговорив с ней» (49.74 still held «ней»)
+e = piece("IMG_4729", 49.92, 53.2, T["cut"], fi=0.02, fo=0.1, text=[(49.92, 53.2, "я поняла, что я нашла своего врача.")])
 T["mydoc"] = at(51.5, "IMG_4729")                       # «нашла своего врача»
 # 4–5  the surgeon at the examination: «Мы делали подтяжку груди с имплантами круглыми, 325. Посмотрите, какой мы получили естественный результат.»
 T["surg"] = e + 0.45
@@ -69,12 +70,16 @@ e = piece("IMG_4737", 0.04, 8.5, T["surg"], fo=0.08, who=OR, text=[(0.1, 4.95, "
 T["lift"] = at(0.62, "IMG_4737"); T["impl"] = at(1.86, "IMG_4737"); T["n325"] = at(3.3, "IMG_4737")
 T["reveal"] = at(5.25, "IMG_4737")                      # the three before/after pairs, first time the result is seen
 T["r2"], T["r3"] = T["reveal"] + 1.1, T["reveal"] + 2.2
-# 6  the honest moment, to the end of the thought: «Ещё, конечно, у нас рубцы не совсем побелели, но в этом направлении мы работаем.
+# 6  the honest moment, to the end of her thought (the care, then «Я довольна результатом…»): «Ещё, конечно, у нас рубцы не совсем побелели, но в этом направлении мы работаем.
 #    Пациентка мажет кремом и делает определённый массаж, который мы сегодня ей сказали делать.»
 T["scars"] = e + 0.45
-e = piece("IMG_4737", 15.3, 24.82, T["scars"], fo=0.08, text=[(15.46, 19.86, "Ещё, конечно, у нас рубцы не совсем побелели, но в этом направлении мы работаем."),
-                                                             (19.94, 24.8, "Пациентка мажет кремом и делает определённый массаж, который мы сегодня ей сказали делать.")])
+# she talks on without a pause to «…то, что пациентка и хотела.» (its last word drawn out to 29.8; 29.92 is the first silence): the thought kept whole
+e = piece("IMG_4737", 15.3, 29.92, T["scars"], fo=0.08, text=[(15.46, 19.86, "Ещё, конечно, у нас рубцы не совсем побелели, но в этом направлении мы работаем."),
+                                                             (19.94, 24.9, "Пациентка мажет кремом и делает определённый массаж, который мы сегодня ей сказали делать."),
+                                                             (25.0, 25.9, "Я довольна результатом."),
+                                                             (25.99, 29.75, "Получилась очень естественная грудь, то, что пациентка и хотела.")])
 T["scar_w"] = at(16.5, "IMG_4737"); T["work"] = at(18.76, "IMG_4737"); T["cream"] = at(20.76, "IMG_4737"); T["massage"] = at(22.32, "IMG_4737")
+T["happy"] = at(25.0, "IMG_4737"); T["natural"] = at(26.88, "IMG_4737")
 # 7  her verdict, as the brief has it: «Грудь мягкая, податливая, ничего не болит, никакого дискомфорта я не испытываю.
 #    Результат превзошёл мои ожидания.» — first the result on video, then her face for the last words
 T["final"] = e + 0.5
@@ -125,7 +130,7 @@ FX = [(0.25, thump()), (0.55, pop()), (T["kids"], pop(1100, 520)), W(T["gone"]),
 FX += [W(T["consult"]), (T["consult"] + 0.3, pop()), W(T["cut"] - 0.35, 0.3), W(T["cut"] + 0.75, 0.3), (T["mydoc"], thump())]
 FX += [W(T["surg"]), (T["lift"], pop()), (T["impl"], pop(1100, 520)), (T["n325"], pop(1300, 600))]
 FX += [W(T["reveal"]), (T["reveal"] + 0.1, chime()), W(T["r2"], 0.35), W(T["r3"], 0.35)]
-FX += [W(T["scars"]), (T["scar_w"], pop()), (T["cream"], pop()), (T["massage"], pop(1100, 520))]
+FX += [W(T["scars"]), (T["scar_w"], pop()), (T["cream"], pop()), (T["massage"], pop(1100, 520)), (T["happy"], whoosh(0.3, 0.04)), (T["natural"], thump(0.1))]
 FX += [W(T["final"]), (T["soft"], tick()), (T["pliant"], tick()), (T["nopain"], pop()), W(T["verdict"], 0.35), (T["exceed"], thump())]
 FX += [W(T["cta"]), (T["cta"] + 0.3, thump(0.1)), (T["cta"] + 1.3, pop(700, 350)), (T["cta"] + 1.6, chime(1568, 1.0, 0.04))]
 for t0, x in FX:

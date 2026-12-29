@@ -262,10 +262,11 @@ const Sch: React.FC<{t: number; clean: boolean}> = ({t, clean}) => {
         </Cam>
         <Shade top={0.8} />
         {T && <>
-          <Tag t={t} a={S.scar_w} b={end('scars')} text="РУБЦЫ ЕЩЁ СВЕТЛЕЮТ" y={260} size={58} dark />
-          <Tag t={t} a={S.work} b={end('scars')} text="ВОССТАНОВЛЕНИЕ ПРОДОЛЖАЕТСЯ" y={360} size={58} />
-          <Tick t={t} a={S.cream} b={end('scars')} text="КРЕМ" y={470} />
-          <Tick t={t} a={S.massage} b={end('scars')} text="МАССАЖ" y={570} />
+          <Tag t={t} a={S.scar_w} b={S.happy} text="РУБЦЫ ЕЩЁ СВЕТЛЕЮТ" y={260} size={58} dark />
+          <Tag t={t} a={S.work} b={S.happy} text="ВОССТАНОВЛЕНИЕ ПРОДОЛЖАЕТСЯ" y={360} size={58} />
+          <Tick t={t} a={S.cream} b={S.happy} text="КРЕМ" y={470} />
+          <Tick t={t} a={S.massage} b={S.happy} text="МАССАЖ" y={570} />
+          <Stack t={t} a={S.natural} b={end('scars') + 0.2} y={260} lines={[{text: 'ЕСТЕСТВЕННАЯ', size: 140}, {text: '*ГРУДЬ*', size: 140, a: S.natural + 0.25}]} />
         </>}
       </Layer>
       {/* 40 — «Грудь мягкая, податливая…»: the result on video */}
