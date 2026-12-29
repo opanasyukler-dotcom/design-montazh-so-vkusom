@@ -302,21 +302,15 @@ const Pozd: React.FC<{t: number; clean: boolean; body: BodyData | null}> = ({t, 
 
       {/* 23 — why the belly sticks out: her hands on it, a still with the outline, then the diastasis in 3D */}
       <Layer t={t} a={S.belly} b={end('belly')} drift={0}>
-        {t < S.freeze ? <Sync f="IMG_4639" a={S.belly} /> : <Freeze frame={Math.round(S.freeze * FPS)}><Sync f="IMG_4639" a={S.belly} /></Freeze>}
-        <AbsoluteFill style={{background: `rgba(8,53,74,${0.35 * eo(t, S.freeze, 0.3)})`}} />
-        {t >= S.freeze && <svg width={1080} height={1920} style={{position: 'absolute', left: 0, top: 0}}>
-          <ellipse cx={500} cy={905} rx={250} ry={190} fill="none" stroke={PINK} strokeWidth={5} strokeDasharray={1400} strokeDashoffset={1400 * (1 - io(t, S.freeze, 0.6))}
-            style={{filter: 'drop-shadow(0 0 8px rgba(232,200,202,0.9))'}} />
-        </svg>}
-        {T && <Tag t={t} a={S.freeze + 0.4} text="ПЕРЕРАСТЯНУТА БРЮШНАЯ СТЕНКА" x={72} y={260} size={60} />}
+        <Sync f="IMG_4639" a={S.belly} />
       </Layer>
       <Layer t={t} a={S.dia} b={end('dia')} tr="fade" drift={0}>
         <AbsoluteFill style={{background: `radial-gradient(70% 50% at 50% 45%, #0f5674 0%, ${NAVY} 75%)`}} />
-        <Diastasis3D d={body} op={lerp(1, 0.28, io(t, S.dia + 0.2, 0.9))} g={1 - io(t, S.sew + 0.3, 1.6)} sew={io(t, S.sew + 0.3, 1.6)} rotY={lerp(0.12, -0.04, io(t, S.dia, 4))} />
+        <Diastasis3D d={body} op={lerp(1, 0.28, io(t, S.dia, 0.5))} g={1 - io(t, S.sew - 0.1, 1.0)} sew={io(t, S.sew - 0.1, 1.0)} rotY={lerp(0.12, -0.04, io(t, S.dia, 4))} />
         <Shade top bottom k={0.9} />
         {T && <>
           <Stack t={t} a={S.dia + 0.2} b={end('dia') + 0.2} y={250} glow={false} lines={[{text: 'ДЕЛО НЕ ВСЕГДА', size: 116}, {text: 'В *ЛИШНЕМ ЖИРЕ*', size: 116, a: S.dia + 0.5}]} />
-          <Tag t={t} a={S.dia + 1.0} b={S.sew + 0.2} text="ДИАСТАЗ" x={620} y={980} size={58} />
+          <Tag t={t} a={S.dia + 2.1} b={S.sew + 0.2} text="ДИАСТАЗ" x={620} y={980} size={58} />
           <Tag t={t} a={S.sew + 0.5} text="ШВЫ НА МЫШЦАХ" x={560} y={980} size={58} />
         </>}
       </Layer>
@@ -334,9 +328,6 @@ const Pozd: React.FC<{t: number; clean: boolean; body: BodyData | null}> = ({t, 
       </Layer>
       <Layer t={t} a={S.br2} b={end('br2')} drift={0}>
         <Cam t={t} a={S.br2} d={3} s0={1.2} s1={1.4} ox={600} oy={520}><Sync f="IMG_4639" a={S.br2} /></Cam>
-        {T && <svg width={1080} height={1920} style={{position: 'absolute', left: 0, top: 0}}>
-          <ellipse cx={600} cy={430} rx={300} ry={120} fill="rgba(255,233,168,0.12)" stroke={PINK} strokeWidth={4} strokeDasharray="16 12" opacity={eo(t, S.empty - 0.3, 0.4)} />
-        </svg>}
         {T && <Tag t={t} a={S.empty - 0.2} text="ВЕРХНИЙ ПОЛЮС ПУСТОЙ" x={72} y={260} size={62} />}
       </Layer>
       <Layer t={t} a={S.scheme} b={end('scheme')} tr="fade" drift={0}>
@@ -351,10 +342,6 @@ const Pozd: React.FC<{t: number; clean: boolean; body: BodyData | null}> = ({t, 
       {/* 57 — the result right after the operation: the waist, the flat belly, the breast (from the head end), the upper pole */}
       <Layer t={t} a={S.result} b={end('result')} tr="fade" drift={0}>
         <Cam t={t} a={S.flat - 0.2} d={1.2} s0={1.0} s1={1.55} ox={600} oy={1280}><Sync f="IMG_4519" a={S.result} /></Cam>
-        {T && <svg width={1080} height={1920} style={{position: 'absolute', left: 0, top: 0, opacity: win(t, S.waist, S.flat - 0.1, 0.3, 0.3)}}>
-          <path d="M 380 1150 C 450 1200, 560 1200, 640 1150" fill="none" stroke={PINK} strokeWidth={5} strokeLinecap="round" />
-          <path d="M 380 1430 C 450 1380, 560 1380, 640 1430" fill="none" stroke={PINK} strokeWidth={5} strokeLinecap="round" />
-        </svg>}
         {T && <Tag t={t} a={S.waist} b={S.flat} text="ТАЛИЯ" x={72} y={980} size={64} />}
         {T && <Tag t={t} a={S.flat + 0.2} b={S.blift} text="ПЛОСКИЙ ЖИВОТ" x={72} y={420} size={64} />}
         {T && <Before t={t} a={S.flat + 1.0} b={S.blift - 0.1} />}

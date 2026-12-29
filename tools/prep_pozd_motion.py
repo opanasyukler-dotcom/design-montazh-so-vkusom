@@ -84,8 +84,7 @@ e = piece("IMG_4639", 15.86, 36.12, T["belly"], fi=0.02, fo=0.05, fixed=True, te
                                                     (21.14, 22.80, "то есть у нас есть диастаз,"), (22.80, 26.18, "поэтому мы его ушьём, и тогда живот станет более плоским."),
                                                     (26.18, 29.10, "Дальше заберём вокруг все жировые отложения."), (29.10, 31.76, "В пупочке небольшая грыжа, я думаю,"),
                                                     (31.76, 33.20, "потому что пупок выпуклый,"), (34.20, 35.70, "а мы сделаем его более втянутым.")], who=OR)
-T["freeze"] = at(19.9, "IMG_4639")                      # the still with the outline, on «передняя брюшная стенка»
-T["dia"] = at(21.3, "IMG_4639")                         # the 3D diastasis, on «то есть у нас есть диастаз»
+T["dia"] = at(19.9, "IMG_4639")                         # the 3D diastasis, on «перерастянута передняя брюшная стенка» (no still frame)
 T["sew"] = at(23.46, "IMG_4639")                        # «ушьём»
 T["belly2"] = at(26.18, "IMG_4639")                     # back to her: «дальше заберём вокруг все жировые отложения»
 T["navel"] = at(32.14, "IMG_4639")                      # «пупок»
@@ -162,8 +161,8 @@ W = lambda k, d=0.45: (T[k] - d * 0.6, whoosh(d))
 FX = [(0.25, pop()), (0.55, thump()), (T["np"] - 0.05, thump(0.14)), W("room"), (T["w1"], thump()), (T["w2"], thump()),
       (T["came"] - 0.2, whoosh(0.5, 0.04, 200, 1500)), (T["came"] + 0.15, pop(700, 350))]
 FX += [W("before"), W("b2", 0.35), W("b3", 0.35), W("b4", 0.35), (T["age"], thump()), (T["births"], thump())]
-FX += [W("belly"), (T["freeze"], shutter()), (T["freeze"] + 0.4, pop()), W("dia"), (T["dia"] + 1.0, pop())]
-FX += [(T["sew"] + 0.3 + 1.6 * k / 14, tick(0.04)) for k in range(14)] + [(T["sew"] + 0.5, pop())]
+FX += [W("belly"), W("dia"), (T["dia"] + 2.1, pop())]
+FX += [(T["sew"] - 0.1 + 1.0 * k / 14, tick(0.04)) for k in range(14)] + [(T["sew"] + 0.5, pop())]
 FX += [W("breast"), (T["breast"] + 0.5, pop()), W("br2"), (T["empty"] - 0.2, pop()), W("scheme"), (T["noimp"], thump(0.13))]
 FX += [W("belly2", 0.35), (T["navel"], pop()), (T["fat"], blip(1318.5)), W("enjoy", 0.35)]
 FX += [W("result"), (T["result"] + 0.2, chime()), (T["waist"], pop()), (T["flat"], pop()), (T["blift"], pop()), (T["vol"], pop()), (T["push"], thump(0.13))]
