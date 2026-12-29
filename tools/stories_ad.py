@@ -125,7 +125,7 @@ def sticker(img):
     ys, xs = np.nonzero(m); return xs, ys
 
 
-PY, PH = 560, 1000                                                         # the slider panel, full width
+PY, PH = 490, 1110                                                         # the body window on the black screen, full width
 # per pair, in the ДО photo's 1080x1920 coords: the window from the base of the neck (just above the shoulders) to below the knees,
 # the body centre; the ПОСЛЕ photo is shifted onto it so the shoulders (and the knees) line up — the scale of both shoots is the
 # same (shoulder width 435 / 440 px, shoulder-to-knee 1290 / 1290 px in three-quarter; shoulder-to-knee 1255 / 1280 in profile)
@@ -133,7 +133,7 @@ GEOM = {"34": dict(top=200, bot=1560, cx=495, dx=23, dy=-40, k=1.0), "pr": dict(
 # the black briefs of IMG_4836 meet the black backdrop at the buttock and the front of the hip: the body outline there by hand
 SEAL = {"4836": [[(420, 885), (525, 885), (525, 1012), (377, 1006), (388, 975), (398, 930)],
                  [(625, 958), (724, 972), (713, 1040), (696, 1092), (625, 1092)]]}
-BG0, BG1 = (240, 234, 230), (224, 214, 212)                                # the panel: a soft milk-to-powder studio
+BG0, BG1 = (0, 0, 0), (0, 0, 0)                                            # black, one with the rest of the screen
 
 
 def matte(im, name, colours=None):
@@ -178,28 +178,28 @@ def backdrop():
 
 
 def slider(before, after, x):
-    """ДО left of the divider at x, ПОСЛЕ right of it, both cut out on the light panel; a thin navy line with a round handle"""
+    """ДО left of the divider at x, ПОСЛЕ right of it, both cut out on black; a thin milk line with a round handle"""
     f = np.where((np.arange(W) < x)[None, :, None], before, after); al = f[..., 3:] / 255
     f = backdrop() * (1 - al) + f[..., :3] * al
     im = Image.fromarray(f.clip(0, 255).astype(np.uint8)).convert("RGBA"); ov = Image.new("RGBA", (W * 2, PH * 2), (0, 0, 0, 0))
     d = ImageDraw.Draw(ov)
     if 2 < x < W - 2:
-        d.line((x * 2, 0, x * 2, PH * 2), fill=NAVY + (230,), width=5)
-        cy = PH; r = 34; d.ellipse((x * 2 - r * 2, cy - r * 2, x * 2 + r * 2, cy + r * 2), fill=NAVY + (245,))
+        d.line((x * 2, 0, x * 2, PH * 2), fill=MILK + (230,), width=5)
+        cy = PH; r = 34; d.ellipse((x * 2 - r * 2, cy - r * 2, x * 2 + r * 2, cy + r * 2), fill=MILK + (245,))
         for sgn in (-1, 1):
-            tx = x * 2 + sgn * 26; d.polygon([(tx + sgn * 14, cy), (tx - sgn * 4, cy - 16), (tx - sgn * 4, cy + 16)], fill=MILK + (255,))
+            tx = x * 2 + sgn * 26; d.polygon([(tx + sgn * 14, cy), (tx - sgn * 4, cy - 16), (tx - sgn * 4, cy + 16)], fill=NAVY + (255,))
     im.alpha_composite(ov.resize((W, PH), Image.LANCZOS)); return np.asarray(im.convert("RGB")).astype(np.float32)
 
 
 def st3():
-    """ДО/ПОСЛЕ slider, the body cut out from the neck to the knees on a light panel, aligned at the shoulders: three-quarter (IMG_4294 | IMG_4833), then profile (IMG_4298 | IMG_4836); the divider sweeps from
+    """ДО/ПОСЛЕ slider, the body cut out from the neck to the knees on a black full screen, aligned at the shoulders: three-quarter (IMG_4294 | IMG_4833), then profile (IMG_4298 | IMG_4836); the divider sweeps from
     all-ДО to all-ПОСЛЕ, comes back to the middle and rests; a dissolve between the pairs"""
     txt, dr = canvas(); fh, fs, fn = mont(46, BOLD), mont(36, THIN), mont(28, THIN)
     hr = wrap("ПОСМОТРИТЕ, КАК ДЕЛИКАТНО\nМОЖНО ИЗМЕНИТЬ ФОРМУ ГРУДИ", fh, W - 2 * X)
     y = put(dr, hr, fh, 46, 1.14, W / 2, TOP, "c", MILK) + 10
     put(dr, wrap("Добавить наполненности, сохранив\nестественные пропорции фигуры", fs, W - 2 * X), fs, 36, 1.3, W / 2, y, "c", MILK)
-    put(dr, ["Ранний результат"], fn, 28, 1.2, W / 2, PY + PH + 26, "c", POWDER)
-    pill(dr, X, PY + 24, "ДО", dark=True); pill(dr, W - X, PY + 24, "ПОСЛЕ", "r", dark=True)
+    put(dr, ["Ранний результат"], fn, 30, 1.2, W / 2, PY + PH + 14, "c", POWDER)
+    pill(dr, X, PY + 24, "ДО"); pill(dr, W - X, PY + 24, "ПОСЛЕ", "r")
     o = np.asarray(done(txt)).astype(np.float32) / 255; oa, orgb = o[..., 3:], o[..., :3] * 255
     pairs = [(framed("4294", GEOM["34"], False), framed("4833", GEOM["34"], True)),
              (framed("4298", GEOM["pr"], False), framed("4836", GEOM["pr"], True))]
