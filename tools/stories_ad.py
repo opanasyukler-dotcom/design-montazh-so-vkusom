@@ -1,17 +1,16 @@
 """5 stories 9:16 «А вы бы догадались?» — breast augmentation with her own fat (Drive folder 1qPZkKSzJBiQBFqKjoVeM0fsq4kAwHqI9).
-Her face is blurred to the neck (the shoulders open) and the tattoo under her collarbone, by anon_ad.py. Calm look: milk text, the brand's powder-pink accents, thin lines, slow push-ins; a soft synthesised piano bed (music_soft_piano.py),
-no speech. Her nipples carry the clinic's
+Her face is blurred to the neck (the shoulders open) and the tattoo under her collarbone, by anon_ad.py. Calm look: milk text, the brand's powder-pink accents, thin lines, slow push-ins; silent (no music). Her nipples carry the clinic's
 stickers, the briefs are opaque. Every text static from the first frame, inside y 270–1600.
 1 — «А вы бы догадались…»: straight from the result, the turn after the operation (IMG_4846 0–7 s), opening out from a close-up,
     the «ПОСЛЕ» pill;
 2 — ДО (a pill): the turn IMG_4306 15–29 s; in profile the frame stops and pushes in on the breast, a thin line along the upper pole;
-3 — ДО/ПОСЛЕ slider on black: three-quarter (IMG_4294 | IMG_4833), then profile (IMG_4298 | IMG_4836), the same scale, aligned at
-    the nipple; «Ранний результат»;
+3 — ДО/ПОСЛЕ slider, the body cut out (neck to knees) on a light panel, aligned at the shoulders: three-quarter (IMG_4294 | IMG_4833), then profile (IMG_4298 | IMG_4836), the same scale; «Ранний результат»;
 4 — the result in motion («ПОСЛЕ»): IMG_4845 (front, close) then IMG_4846's right profile and the turn back, slow push-in, dissolves;
 5 — the poll slide (a still 05.jpg) on the operating-room photo from our chat (IMG_9779.jpg), room for the poll sticker, the «ТЕСТ» note.
 
 usage: python3 stories_ad.py UP_DIR OUT_DIR [story numbers]
-(UP_DIR: anon_ad.py output — IMG_4306/4845/4846.MP4 and IMG_*.png; its parent: piano.wav, IMG_9779.jpg, fill.json / fill2.json ({}))
+(UP_DIR: anon_ad.py output — IMG_4306/4845/4846.MP4 and IMG_*.png; its parent: IMG_9779.jpg, jpg/IMG_*.png (the photos
+unblurred, for the cut-out mask only), fill.json / fill2.json ({}))
 """
 import os, sys, subprocess
 import numpy as np
@@ -25,10 +24,10 @@ MILK = (248, 241, 233)
 
 
 def music(n, total, off=0.0):
+    """silence (no music, as asked); a silent track so the story plays everywhere"""
     out = os.path.join(F.TMP, f"m{n}.m4a")
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", f"{off}", "-i", os.path.join(F.SRC, "..", "piano.wav"), "-t", f"{total}",
-                    "-af", f"volume=-6dB,afade=t=in:d=0.6,afade=t=out:st={total - 1.2}:d=1.2", "-ac", "2", "-ar", "48000",
-                    "-c:a", "aac", "-b:a", "192k", out], check=True)
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", "-t", f"{total}",
+                    "-c:a", "aac", "-b:a", "128k", out], check=True)
     return out
 
 
@@ -41,11 +40,11 @@ def zoom(fr, z, cx=W / 2, cy=H / 2):
 def ease(t): t = min(1, max(0, t)); return t * t * (3 - 2 * t)
 
 
-def pill(d, x, y, txt, anchor="l", size=28):
+def pill(d, x, y, txt, anchor="l", size=28, dark=False):
     ft = mont(size, BOLD); tw = ft.getlength(txt) / S; pw, ph = tw + 48, size + 26
     x0 = x if anchor == "l" else (x - pw / 2 if anchor == "c" else x - pw)
-    d.rounded_rectangle((x0 * S, y * S, (x0 + pw) * S, (y + ph) * S), ph / 2 * S, fill=POWDER + (255,))
-    d.text(((x0 + pw / 2) * S, (y + ph / 2) * S), txt, font=ft, fill=NAVY + (255,), anchor="mm")
+    d.rounded_rectangle((x0 * S, y * S, (x0 + pw) * S, (y + ph) * S), ph / 2 * S, fill=(NAVY if dark else POWDER) + (255,))
+    d.text(((x0 + pw / 2) * S, (y + ph / 2) * S), txt, font=ft, fill=(MILK if dark else NAVY) + (255,), anchor="mm")
 
 
 def block(head, sub, hsize=52, ssize=38, upper=True, shade=0.6):
@@ -127,40 +126,83 @@ def sticker(img):
 
 
 PY, PH = 560, 1000                                                         # the slider panel, full width
+# per pair, in the ДО photo's 1080x1920 coords: the window from the base of the neck (just above the shoulders) to below the knees,
+# the body centre; the ПОСЛЕ photo is shifted onto it so the shoulders (and the knees) line up — the scale of both shoots is the
+# same (shoulder width 435 / 440 px, shoulder-to-knee 1290 / 1290 px in three-quarter; shoulder-to-knee 1255 / 1280 in profile)
+GEOM = {"34": dict(top=200, bot=1560, cx=495, dx=23, dy=-40, k=1.0), "pr": dict(top=165, bot=1470, cx=545, dx=-10, dy=60, k=1.02)}
+# the black briefs of IMG_4836 meet the black backdrop at the buttock and the front of the hip: the body outline there by hand
+SEAL = {"4836": [[(420, 885), (525, 885), (525, 1012), (377, 1006), (388, 975), (398, 930)],
+                 [(625, 958), (724, 972), (713, 1040), (696, 1092), (625, 1092)]]}
+BG0, BG1 = (240, 234, 230), (224, 214, 212)                                # the panel: a soft milk-to-powder studio
 
 
-def framed(name, cx):
-    """the photo on black, the body centre at x 540 and the nipple 260 px below the panel top, at the photos' own (equal) scale"""
+def matte(im, name, colours=None):
+    """the body cut out of the black backdrop: brightness, the holes filled (the black briefs inside the skin), the largest
+    component only, the hand seals, a soft edge; the edge colours taken from inside (no dark fringe)"""
+    import cv2
+    a = np.asarray(im).astype(np.float32); lum = a.max(2)
+    if colours is not None: a = np.asarray(colours).astype(np.float32)     # the cut from the original, the colours anonymised
+    h, w = lum.shape; bg = float(np.median(np.concatenate([lum[h // 10:h * 3 // 4, :w // 18].ravel(), lum[h // 10:h * 3 // 4, -w // 18:].ravel()])))
+    hard = (lum > bg + 32).astype(np.uint8); print(name, "backdrop", round(bg))
+    n, lab, st, _ = cv2.connectedComponentsWithStats(hard)
+    big = 1 + int(np.argmax(st[1:, 4])); body = (lab == big).astype(np.uint8)
+    for poly in SEAL.get(name, []): cv2.fillPoly(body, [np.int32([(x * im.width / W, y * im.height / H) for x, y in poly])], 1)
+    ff = body.copy(); mask = np.zeros((ff.shape[0] + 2, ff.shape[1] + 2), np.uint8)
+    for x, y in [(x, y) for x in range(0, w, 8) for y in (0, h - 1)] + [(x, y) for y in range(0, h, 8) for x in (0, w - 1)]:
+        if ff[y, x] == 0: cv2.floodFill(ff, mask, (x, y), 2)             # the backdrop reached from every edge
+    body = np.where(ff == 2, 0, 1).astype(np.float32)                      # holes inside the silhouette filled
+    soft = np.clip((lum - bg - 12) / 40, 0, 1)
+    al = np.where(body > 0, np.maximum(soft, (cv2.erode(body, np.ones((5, 5), np.uint8)) > 0) * 1.0), 0)
+    al = cv2.GaussianBlur(al.astype(np.float32), (0, 0), 1.2)
+    core = (al > 0.95).astype(np.float32)
+    num = cv2.GaussianBlur(a * core[..., None], (0, 0), 6); den = cv2.GaussianBlur(core, (0, 0), 6)[..., None]
+    fill = num / np.maximum(den, 1e-3); a = np.where((al < 0.95)[..., None] & (den > 0.02), fill, a)
+    return np.dstack([a, al * 255]).clip(0, 255).astype(np.uint8)
+
+
+def framed(name, g, after):
+    """the cut-out body in the panel (W x PH, RGBA float): the window of GEOM (shifted by dx/dy for the ПОСЛЕ photo) scaled to PH"""
     im = Image.open(os.path.join(F.SRC, f"IMG_{name}.png")).convert("RGB")
-    xs, ys = sticker(im); ny = float(np.median(ys)) * 4; print(name, "nipple y", ny)
-    box = (cx - W / 2, ny - 260, cx + W / 2, ny - 260 + PH)
-    out = Image.new("RGB", (W, PH)); out.paste(im.crop(tuple(int(round(v)) for v in box)), (0, 0))
-    return np.asarray(out).astype(np.float32)
+    orig = Image.open(os.path.join(F.SRC, "..", "jpg", f"IMG_{name}.png")).convert("RGB").resize(im.size, Image.LANCZOS)
+    rgba = Image.fromarray(matte(orig, name, im), "RGBA"); pad = 700
+    big = Image.new("RGBA", (rgba.width + 2 * pad, rgba.height + 2 * pad), (0, 0, 0, 0)); big.paste(rgba, (pad, pad))
+    z = g["k"] if after else 1.0; hh = (g["bot"] - g["top"]) * z; ww = W * hh / PH
+    cx, top = g["cx"] + (g["dx"] if after else 0), g["top"] + (g["dy"] if after else 0)
+    box = (cx - ww / 2 + pad, top + pad, cx + ww / 2 + pad, top + hh + pad)
+    return np.asarray(big.resize((W, PH), Image.LANCZOS, box=box)).astype(np.float32)
+
+
+def backdrop():
+    t = np.linspace(0, 1, PH)[:, None, None]
+    return np.broadcast_to(np.float32(BG0) * (1 - t) + np.float32(BG1) * t, (PH, W, 3)).astype(np.float32)
 
 
 def slider(before, after, x):
-    """ДО left of the divider at x, ПОСЛЕ right of it; a thin milk line with a round handle"""
-    f = np.where((np.arange(W) < x)[None, :, None], before, after)
-    im = Image.fromarray(f.astype(np.uint8)).convert("RGBA"); ov = Image.new("RGBA", (W * 2, PH * 2), (0, 0, 0, 0)); d = ImageDraw.Draw(ov)
+    """ДО left of the divider at x, ПОСЛЕ right of it, both cut out on the light panel; a thin navy line with a round handle"""
+    f = np.where((np.arange(W) < x)[None, :, None], before, after); al = f[..., 3:] / 255
+    f = backdrop() * (1 - al) + f[..., :3] * al
+    im = Image.fromarray(f.clip(0, 255).astype(np.uint8)).convert("RGBA"); ov = Image.new("RGBA", (W * 2, PH * 2), (0, 0, 0, 0))
+    d = ImageDraw.Draw(ov)
     if 2 < x < W - 2:
-        d.line((x * 2, 0, x * 2, PH * 2), fill=MILK + (235,), width=5)
-        cy = PH; r = 34; d.ellipse((x * 2 - r * 2, cy - r * 2, x * 2 + r * 2, cy + r * 2), fill=MILK + (240,))
+        d.line((x * 2, 0, x * 2, PH * 2), fill=NAVY + (230,), width=5)
+        cy = PH; r = 34; d.ellipse((x * 2 - r * 2, cy - r * 2, x * 2 + r * 2, cy + r * 2), fill=NAVY + (245,))
         for sgn in (-1, 1):
-            tx = x * 2 + sgn * 26; d.polygon([(tx + sgn * 14, cy), (tx - sgn * 4, cy - 16), (tx - sgn * 4, cy + 16)], fill=NAVY + (255,))
+            tx = x * 2 + sgn * 26; d.polygon([(tx + sgn * 14, cy), (tx - sgn * 4, cy - 16), (tx - sgn * 4, cy + 16)], fill=MILK + (255,))
     im.alpha_composite(ov.resize((W, PH), Image.LANCZOS)); return np.asarray(im.convert("RGB")).astype(np.float32)
 
 
 def st3():
-    """ДО/ПОСЛЕ slider on black: three-quarter (IMG_4294 | IMG_4833), then profile (IMG_4298 | IMG_4836); the divider sweeps from
+    """ДО/ПОСЛЕ slider, the body cut out from the neck to the knees on a light panel, aligned at the shoulders: three-quarter (IMG_4294 | IMG_4833), then profile (IMG_4298 | IMG_4836); the divider sweeps from
     all-ДО to all-ПОСЛЕ, comes back to the middle and rests; a dissolve between the pairs"""
     txt, dr = canvas(); fh, fs, fn = mont(46, BOLD), mont(36, THIN), mont(28, THIN)
     hr = wrap("ПОСМОТРИТЕ, КАК ДЕЛИКАТНО\nМОЖНО ИЗМЕНИТЬ ФОРМУ ГРУДИ", fh, W - 2 * X)
     y = put(dr, hr, fh, 46, 1.14, W / 2, TOP, "c", MILK) + 10
     put(dr, wrap("Добавить наполненности, сохранив\nестественные пропорции фигуры", fs, W - 2 * X), fs, 36, 1.3, W / 2, y, "c", MILK)
     put(dr, ["Ранний результат"], fn, 28, 1.2, W / 2, PY + PH + 26, "c", POWDER)
-    pill(dr, X, PY + 24, "ДО"); pill(dr, W - X, PY + 24, "ПОСЛЕ", "r")
+    pill(dr, X, PY + 24, "ДО", dark=True); pill(dr, W - X, PY + 24, "ПОСЛЕ", "r", dark=True)
     o = np.asarray(done(txt)).astype(np.float32) / 255; oa, orgb = o[..., 3:], o[..., :3] * 255
-    pairs = [(framed("4294", 545), framed("4833", 560)), (framed("4298", 570), framed("4836", 555))]
+    pairs = [(framed("4294", GEOM["34"], False), framed("4833", GEOM["34"], True)),
+             (framed("4298", GEOM["pr"], False), framed("4836", GEOM["pr"], True))]
     keys = [(0, W), (0.7, W), (2.6, 0), (3.2, 0), (4.4, W / 2), (5.3, W / 2)]   # (s, divider x)
     each, xf = keys[-1][0], 0.5
 
