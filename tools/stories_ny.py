@@ -49,38 +49,39 @@ def sparkle(d, x, y, r, a=255):
 
 # ---------- the photo: full width, moved up so the face sits above the text
 ph = Image.open(PHOTO).convert("RGB")
-ph = ph.resize((W, round(ph.height * W / ph.width)), Image.LANCZOS)
+Z = 1.08                                                                          # a touch closer: the face higher, more air for the text
+ph = ph.resize((round(W * Z), round(ph.height * W * Z / ph.width)), Image.LANCZOS)
 SHIFT = H - ph.height if ph.height > H else 0                               # the photo reaches the bottom edge: no seam
-base = Image.new("RGB", (W, H), GRAPHITE); base.paste(ph, (0, SHIFT))
+base = Image.new("RGB", (W, H), GRAPHITE); base.paste(ph, ((W - ph.width) // 2, SHIFT))
 a = np.asarray(base).astype(np.float32)
 y = np.arange(H, dtype=np.float32)[:, None, None]
-t = np.clip((y - 640) / 620, 0, 1); fade = 0.74 * t * t * (3 - 2 * t)                 # a light smooth darkening under the text, no edge
+t = np.clip((y - 700) / 560, 0, 1); fade = 0.78 * t * t * (3 - 2 * t)                 # a light smooth darkening under the text, no edge
 a = a * (1 - fade) + np.float32(GRAPHITE) * fade
 im = Image.fromarray(a.clip(0, 255).astype(np.uint8)).convert("RGBA").resize((W * S, H * S), Image.LANCZOS)
 
-# ---------- texts, laid out from the bottom up so they end at BOT
-fh, fb = mont(48, 700), mont(36, 300)
-hr = wrap(HEAD, fh, W - 2 * X)
-br = [wrap(p, fb, W - 2 * X) for p in BODY]
-HL, BL, GAP = 48 * 1.18, 36 * 1.34, 22
-total = len(hr) * HL + 34 + sum(len(r) for r in br) * BL + GAP * (len(br) - 1)
+# ---------- texts: left-aligned, airy — a small greeting line, a bold headline, short paragraphs with room between them
+fg, fh, fb = mont(36, 400), mont(54, 700), mont(34, 300)
+gr = ["Мои дорогие,"]
+hr = ["С наступающим", "Новым годом!"]
+br = [wrap(p, fb, W - 2 * X - 20) for p in BODY]
+GL, HL, BL, GAP = 34 * 1.3, 54 * 1.12, 34 * 1.4, 26
+total = GL + 8 + len(hr) * HL + 40 + sum(len(r) for r in br) * BL + GAP * (len(br) - 1)
 top = BOT - total
 ov = Image.new("RGBA", im.size, (0, 0, 0, 0)); d = ImageDraw.Draw(ov)
 yy = top
+d.text((X * S, yy * S), gr[0], font=fg, fill=MILK + (255,)); yy += GL + 8
 for r in hr:
-    d.text((W / 2 * S, yy * S), r, font=fh, fill=MILK + (255,), anchor="ma"); yy += HL
-hw = max(fh.getlength(r) for r in hr) / S
-# sparkles by the headline (the ✨) and a thin powder rule under it
-sparkle(d, W / 2 + hw / 2 + 26, top + 18, 14); sparkle(d, W / 2 + hw / 2 + 46, top - 4, 7, 220); sparkle(d, W / 2 - hw / 2 - 28, top + HL + 30, 9, 220)
-yy += 12; d.line(((W / 2 - 60) * S, yy * S, (W / 2 + 60) * S, yy * S), fill=POWDER + (200,), width=2 * S); yy += 22
-for i, rows in enumerate(br):
+    d.text((X * S, yy * S), r, font=fh, fill=MILK + (255,)); yy += HL
+hw = fh.getlength(hr[-1]) / S
+sparkle(d, X + hw + 32, yy - HL + 26, 15); sparkle(d, X + hw + 58, yy - HL + 4, 7, 220)   # the ✨
+yy += 40
+for rows in br:
     for r in rows:
-        d.text((W / 2 * S, yy * S), r, font=fb, fill=MILK + (255,), anchor="ma"); yy += BL
+        d.text((X * S, yy * S), r, font=fb, fill=MILK + (255,)); yy += BL
     yy += GAP
-# the fir tree (the 🎄) after the last line: a small gold sparkle pair
-last = br[-1][-1]; lw = fb.getlength(last) / S
-sparkle(d, W / 2 + lw / 2 + 24, yy - GAP - BL + 20, 11); sparkle(d, W / 2 + lw / 2 + 42, yy - GAP - BL + 4, 6, 220)
+last = br[-1][-1]; lw = fb.getlength(last) / S                                              # the 🎄: a small gold pair
+sparkle(d, X + lw + 22, yy - GAP - BL + 19, 10); sparkle(d, X + lw + 39, yy - GAP - BL + 4, 5, 220)
 sh = Image.new("RGBA", im.size, (10, 10, 14, 0)); sh.putalpha(ov.getchannel("A").filter(ImageFilter.GaussianBlur(9 * S)).point(lambda v: int(v * 0.55)))
 im.alpha_composite(sh); im.alpha_composite(ov)
 im.convert("RGB").resize((W, H), Image.LANCZOS).save(OUT, quality=94)
-print("rows", [len(r) for r in br], "top", round(top), "end", round(yy - GAP))
+print("rows", br, "top", round(top), "end", round(yy - GAP))
