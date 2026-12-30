@@ -1,4 +1,4 @@
-"""Новогодняя сторис: портрет Анны Романовны сверху, снизу плавный переход в тёмный графит и поздравление.
+"""Новогодняя сторис: портрет Анны Романовны во весь экран, под текстом лёгкое плавное затемнение без границ.
 
 usage: python3 stories_ny.py PHOTO.jpg OUT.jpg
 Montserrat Bold для заголовка, Light для текста; золотые искры вместо эмодзи (в шрифте их нет).
@@ -50,11 +50,11 @@ def sparkle(d, x, y, r, a=255):
 # ---------- the photo: full width, moved up so the face sits above the text
 ph = Image.open(PHOTO).convert("RGB")
 ph = ph.resize((W, round(ph.height * W / ph.width)), Image.LANCZOS)
-SHIFT = -90
+SHIFT = H - ph.height if ph.height > H else 0                               # the photo reaches the bottom edge: no seam
 base = Image.new("RGB", (W, H), GRAPHITE); base.paste(ph, (0, SHIFT))
 a = np.asarray(base).astype(np.float32)
 y = np.arange(H, dtype=np.float32)[:, None, None]
-fade = np.clip((y - 740) / 330, 0, 1) ** 1.2                                      # the jacket melts into graphite
+t = np.clip((y - 640) / 620, 0, 1); fade = 0.74 * t * t * (3 - 2 * t)                 # a light smooth darkening under the text, no edge
 a = a * (1 - fade) + np.float32(GRAPHITE) * fade
 im = Image.fromarray(a.clip(0, 255).astype(np.uint8)).convert("RGBA").resize((W * S, H * S), Image.LANCZOS)
 
@@ -80,6 +80,7 @@ for i, rows in enumerate(br):
 # the fir tree (the 🎄) after the last line: a small gold sparkle pair
 last = br[-1][-1]; lw = fb.getlength(last) / S
 sparkle(d, W / 2 + lw / 2 + 24, yy - GAP - BL + 20, 11); sparkle(d, W / 2 + lw / 2 + 42, yy - GAP - BL + 4, 6, 220)
-im.alpha_composite(ov)
+sh = Image.new("RGBA", im.size, (10, 10, 14, 0)); sh.putalpha(ov.getchannel("A").filter(ImageFilter.GaussianBlur(9 * S)).point(lambda v: int(v * 0.55)))
+im.alpha_composite(sh); im.alpha_composite(ov)
 im.convert("RGB").resize((W, H), Image.LANCZOS).save(OUT, quality=94)
 print("rows", [len(r) for r in br], "top", round(top), "end", round(yy - GAP))
