@@ -1,6 +1,6 @@
 import React, {useEffect, useState} from 'react';
 import {AbsoluteFill, Audio, Freeze, Img, OffthreadVideo, Sequence, continueRender, delayRender, staticFile, useCurrentFrame} from 'remotion';
-import {AUDIO, BEBAS, DUR, FPS, LINES, MONT, NAVY, NAVY2, PIECES, PINK, S, WHITE, clamp, eo, io, lerp, spr, win} from './lib';
+import {AUDIO, BEBAS, DUR, FPS, LINES, MONT, NAVY, NAVY2, PIECES, PINK, ROSE, S, WHITE, clamp, eo, io, lerp, spr, win} from './lib';
 import {Check, Words} from './ui';
 
 /* Reel «Грудь после кормления»: the patient's story (two children, the breast gone with the milk), her decision, the surgeon's comment at the
@@ -28,7 +28,7 @@ export const Fonts: React.FC = () => {
 };
 
 /* ------------------------------------------------------------------ scenes, clips */
-const LAYERS = ['hook', 'gone', 'want', 'prenatal', 'consult', 'ins', 'plan2', 'surg', 'reveal', 'scars', 'final', 'verdict'];
+const LAYERS = ['surg', 'reveal', 'ask', 'hook', 'gone', 'want', 'prenatal', 'consult', 'ins', 'plan2', 'scars', 'final', 'verdict'];
 const SC: Record<string, number> = {...S, ins: S.cut - 0.45, plan2: S.cut + 0.75};
 const ORDER = Object.entries(SC).filter(([k]) => LAYERS.includes(k)).sort((a, b) => a[1] - b[1]);
 function end(name: string) { const i = ORDER.findIndex(([n]) => n === name); return i + 1 < ORDER.length ? ORDER[i + 1][1] : DUR; }
@@ -150,41 +150,87 @@ const Captions: React.FC<{t: number}> = ({t}) => {
   );
 };
 
-/* ------------------------------------------------------------------ the headline: from the first frame over her, then up to the top over the photos */
-const Headline: React.FC<{t: number}> = ({t}) => {
-  const b = S.want + 0.1; if (t >= b) return null;
-  const m = io(t, S.gone - 0.05, 0.45), o = 1 - io(t, b - 0.3, 0.3);
+/* ------------------------------------------------------------------ the card (the references' picture-in-picture): the frame shrinks into a
+   rounded card so that the text stands above it on the navy ground and never over the body; p 0 = full screen, 1 = card */
+const CT = 540, CB = 1400, CK = 936 / 1080;
+const Ground: React.FC<{t: number}> = ({t}) => (
+  <AbsoluteFill style={{background: `radial-gradient(70% 45% at 50% 55%, #16285e 0%, ${NAVY2} 50%, ${NAVY} 100%)`}}>
+    <AbsoluteFill style={{opacity: 0.1, backgroundImage: 'linear-gradient(rgba(233,197,193,0.6) 1px, transparent 1px), linear-gradient(90deg, rgba(233,197,193,0.6) 1px, transparent 1px)',
+      backgroundSize: '90px 90px', backgroundPosition: `0px ${(t * 14) % 90}px`}} />
+  </AbsoluteFill>
+);
+const CardFrame: React.FC<{t: number; p: number; oy: number; children: React.ReactNode}> = ({t, p, oy, children}) => {
+  const k = lerp(1, CK, p), x = lerp(0, 72, p), y = lerp(0, CT - oy * CK, p), r = 40 * p;
   return (
-    <div style={{position: 'absolute', left: 0, top: 0, width: 1080, transform: `translateY(${lerp(1000, 250, m)}px) scale(${lerp(1, 0.78, m)})`, transformOrigin: '540px 0px', opacity: o}}>
-      <Stack t={t} a={0.05} b={99} y={0} align="center" lines={[{text: 'ГРУДЬ', size: 210}, {text: 'ПОСЛЕ *КОРМЛЕНИЯ*', size: 132, a: 0.35}]} />
-    </div>
+    <AbsoluteFill>
+      {p > 0.001 && <Ground t={t} />}
+      <AbsoluteFill style={{clipPath: `inset(${CT * p}px ${72 * p}px ${(1920 - CB) * p}px ${72 * p}px round ${r}px)`}}>
+        <AbsoluteFill style={{transform: `translate(${x}px, ${y}px) scale(${k})`, transformOrigin: '0 0'}}>{children}</AbsoluteFill>
+      </AbsoluteFill>
+      {p > 0.001 && <div style={{position: 'absolute', left: 72, top: CT, width: 936, height: CB - CT, borderRadius: 40, border: `3px solid rgba(233,197,193,${0.55 * p})`,
+        boxShadow: `0 30px 70px rgba(0,4,16,${0.5 * p})`, boxSizing: 'border-box', opacity: p}} />}
+    </AbsoluteFill>
+  );
+};
+/** the card's progress: in at a, out at b (the frame grows back to full screen) */
+const cardP = (t: number, a: number, b = 999, d = 0.45) => clamp(eo(t, a, d) - io(t, b - d, d));
+
+/* ------------------------------------------------------------------ before / after: full screen, a slider sweeping across */
+const PAIRS: [string, string][] = [['ph_3668.jpg', 'ph_3671.jpg'], ['ph_3669.jpg', 'ph_3672.jpg'], ['ph_3670.jpg', 'ph_3673.jpg']];
+const Slider: React.FC<{t: number}> = ({t}) => {
+  const ks = [S.reveal, S.r2, S.r3], i = t < S.r2 ? 0 : t < S.r3 ? 1 : 2, a = ks[i], d = (i < 2 ? ks[i + 1] : S.ask) - a;
+  // the handle comes in from the right, sweeps to the left edge (all after), then settles in the middle
+  const u = (t - a) / d, X = u < 0.45 ? lerp(1000, 170, io(t, a, d * 0.45)) : lerp(170, 540, io(t, a + d * 0.45, d * 0.45));
+  return (
+    <AbsoluteFill style={{background: '#000'}}>
+      <Photo f={PAIRS[i][0]} />
+      <AbsoluteFill style={{clipPath: `inset(0 0 0 ${X}px)`}}><Photo f={PAIRS[i][1]} /></AbsoluteFill>
+      <div style={{position: 'absolute', left: X - 2, top: 0, width: 4, height: 1920, background: WHITE, boxShadow: '0 0 18px rgba(0,0,0,0.5)'}} />
+      <div style={{position: 'absolute', left: X - 44, top: 1060, width: 88, height: 88, borderRadius: 44, background: WHITE, display: 'flex', alignItems: 'center', justifyContent: 'center',
+        boxShadow: '0 10px 30px rgba(0,0,0,0.45)'}}>
+        <svg width={52} height={52} viewBox="0 0 24 24"><path d="M9 6l-6 6 6 6M15 6l6 6-6 6" fill="none" stroke={NAVY} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" /></svg>
+      </div>
+      <div style={{position: 'absolute', left: 72, top: 250, padding: '6px 24px 1px', borderRadius: 30, background: 'rgba(0,12,40,0.8)', border: `2px solid ${PINK}`, fontFamily: BEBAS, fontSize: 48, color: WHITE}}>ДО</div>
+      <div style={{position: 'absolute', right: 72, top: 250, padding: '6px 24px 1px', borderRadius: 30, background: PINK, fontFamily: BEBAS, fontSize: 48, color: NAVY, whiteSpace: 'nowrap'}}>ПОСЛЕ · 4 МЕСЯЦА</div>
+    </AbsoluteFill>
   );
 };
 
-/* ------------------------------------------------------------------ before / after: two rounded cards on the brand ground */
-const PAIRS: [string, string][] = [['ph_3668.jpg', 'ph_3671.jpg'], ['ph_3669.jpg', 'ph_3672.jpg'], ['ph_3670.jpg', 'ph_3673.jpg']];
-const Card: React.FC<{f: string; x: number; y: number; w: number; h: number; label: string; p: number; light?: boolean; rot?: number}> = ({f, x, y, w, h, label, p, light, rot = 0}) => {
-  const k = w / 700;   // the photo's region x 190–890, y 250–1490 fills the card
-  return (
-    <div style={{position: 'absolute', left: x, top: y, width: w, height: h, transform: `translateY(${(1 - p) * 140}px) rotate(${rot * (1 - p)}deg) scale(${lerp(0.9, 1, p)})`, opacity: clamp(p * 2)}}>
-      <div style={{position: 'absolute', inset: 0, borderRadius: 34, overflow: 'hidden', background: NAVY2, boxShadow: '0 26px 60px rgba(0,4,16,0.55)', border: `3px solid ${light ? PINK : 'rgba(255,255,255,0.25)'}`}}>
-        <Img src={staticFile(f)} style={{position: 'absolute', width: 1080 * k, height: 1920 * k, left: -190 * k, top: -250 * k}} />
-      </div>
-      <div style={{position: 'absolute', left: '50%', top: -30, transform: 'translateX(-50%)', padding: '6px 26px 1px', borderRadius: 30, background: light ? PINK : NAVY, border: `2px solid ${PINK}`,
-        fontFamily: BEBAS, fontSize: 50, color: light ? NAVY : WHITE, whiteSpace: 'nowrap'}}>{label}</div>
+/* ------------------------------------------------------------------ the references' UI card: a comment that flies in */
+const Comment: React.FC<{t: number; a: number; b: number; text: string; y: number}> = ({t, a, b, text, y}) => {
+  const s = spr(t, a, 11, 0.7, 170), o = 1 - io(t, b - 0.25, 0.25); if (s <= 0.001 || t > b) return null;
+  return <div style={{position: 'absolute', left: 120, top: y, width: 840, display: 'flex', alignItems: 'center', gap: 22, padding: '20px 28px', borderRadius: 30, background: 'rgba(255,255,255,0.96)',
+    boxShadow: '0 20px 50px rgba(0,4,16,0.45)', opacity: clamp(s * 2) * o, transform: `translateY(${(1 - s) * 60}px) rotate(${lerp(-5, -1.5, s)}deg) scale(${lerp(0.8, 1, s)})`}}>
+    <div style={{width: 70, height: 70, borderRadius: 35, background: `linear-gradient(135deg, ${PINK}, ${ROSE})`, flexShrink: 0}} />
+    <div>
+      <div style={{fontFamily: MONT, fontWeight: 600, fontSize: 26, color: '#262626'}}>пациентка</div>
+      <div style={{fontFamily: MONT, fontWeight: 400, fontSize: 34, color: '#262626', marginTop: 2}}>{text}</div>
     </div>
-  );
+    <svg width={40} height={40} viewBox="0 0 24 24" style={{marginLeft: 'auto', flexShrink: 0}}><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 4.5 6.6 4.5c2.1 0 3.6 1.2 4.4 2.6.8-1.4 2.3-2.6 4.4-2.6 3.6 0 5.7 3.9 4.2 7.3C19.5 16.4 12 21 12 21z" fill="#ed4956" /></svg>
+  </div>;
 };
-const Compare: React.FC<{t: number}> = ({t}) => {
-  const ks = [S.reveal, S.r2, S.r3], i = t < S.r2 ? 0 : t < S.r3 ? 1 : 2, a = ks[i];
-  return (
-    <AbsoluteFill style={{background: `radial-gradient(70% 45% at 50% 55%, #16285e 0%, ${NAVY2} 50%, ${NAVY} 100%)`}}>
-      <AbsoluteFill style={{opacity: 0.1, backgroundImage: 'linear-gradient(rgba(233,197,193,0.6) 1px, transparent 1px), linear-gradient(90deg, rgba(233,197,193,0.6) 1px, transparent 1px)',
-        backgroundSize: '90px 90px', backgroundPosition: `0px ${(t * 14) % 90}px`}} />
-      <Card f={PAIRS[i][0]} x={72} y={560} w={450} h={800} label="ДО" p={eo(t, a, 0.45)} rot={-6} />
-      <Card f={PAIRS[i][1]} x={558} y={560} w={450} h={800} label="ПОСЛЕ" p={eo(t, a + 0.12, 0.45)} light rot={6} />
-    </AbsoluteFill>
-  );
+/** the references' line art: the two implant shapes drawn by a stroke — round and anatomical (a teardrop) */
+const Shapes: React.FC<{t: number; a: number; b: number; y: number}> = ({t, a, b, y}) => {
+  const o = 1 - io(t, b - 0.25, 0.25); if (t < a || t > b) return null;
+  const p1 = eo(t, a, 0.8), p2 = eo(t, a + 0.4, 0.8), L = 560;
+  const lab = (x: number, s: string, on: number) => <div style={{position: 'absolute', left: x, top: y + 200, width: 300, textAlign: 'center', fontFamily: MONT, fontWeight: 300, fontSize: 30, color: WHITE, opacity: on}}>{s}</div>;
+  return <div style={{position: 'absolute', left: 0, top: 0, width: 1080, height: 1920, opacity: o}}>
+    <svg width={1080} height={1920} style={{position: 'absolute'}}>
+      <circle cx={360} cy={y + 95} r={88} fill="none" stroke={PINK} strokeWidth={5} strokeDasharray={L} strokeDashoffset={L * (1 - p1)} />
+      <path d={`M 720 ${y + 5} C 660 ${y + 70}, 625 ${y + 120}, 640 ${y + 160} C 655 ${y + 195}, 785 ${y + 195}, 800 ${y + 160} C 815 ${y + 120}, 780 ${y + 70}, 720 ${y + 5} Z`}
+        fill="none" stroke={WHITE} strokeWidth={5} strokeDasharray={L} strokeDashoffset={L * (1 - p2)} />
+    </svg>
+    {lab(210, 'круглый', eo(t, a + 0.5, 0.4))}{lab(570, 'анатомический', eo(t, a + 0.9, 0.4))}
+  </div>;
+};
+/** the references' viewfinder: corners and a red REC dot over the interview */
+const Rec: React.FC<{t: number}> = ({t}) => {
+  const c = (x: number, y: number, r: number) => <div style={{position: 'absolute', left: x, top: y, width: 70, height: 70, borderLeft: '4px solid rgba(255,255,255,0.85)', borderTop: '4px solid rgba(255,255,255,0.85)', transform: `rotate(${r}deg)`}} />;
+  return <AbsoluteFill>
+    {c(72, 250, 0)}{c(938, 250, 90)}{c(72, 1330, -90)}{c(938, 1330, 180)}
+    <div style={{position: 'absolute', left: 160, top: 262, display: 'flex', alignItems: 'center', gap: 12, fontFamily: MONT, fontWeight: 600, fontSize: 28, color: WHITE}}>
+      <div style={{width: 18, height: 18, borderRadius: 9, background: '#ff3b30', opacity: Math.floor(t * 2) % 2 ? 0.35 : 1}} />REC</div>
+  </AbsoluteFill>;
 };
 
 /* ------------------------------------------------------------------ the reel */
@@ -192,104 +238,92 @@ const Sch: React.FC<{t: number; clean: boolean}> = ({t, clean}) => {
   const T = !clean;
   return (
     <>
-      {/* 0 — her face (blurred in the footage), pushed in; the headline from the first frame; «2 детей» on her words */}
-      <Layer t={t} a={0} b={end('hook')}>
-        <Cam t={t} a={0} d={6} s0={1.18} s1={1.3} ox={560} oy={560}><AbsoluteFill style={{transform: `scale(${punch(t, S.kids, 0.06)})`, transformOrigin: '560px 560px'}}><Sync f="IMG_4729" a={0} /></AbsoluteFill></Cam>
-        <Shade bottom={0.85} />
+      {/* 0 — the surgeon at the examination, in a card from the first frame: the headline above, then 1 ПОДТЯЖКА, 2 КРУГЛЫЕ ИМПЛАНТЫ · 325 */}
+      <Layer t={t} a={0} b={end('surg')}>
+        <CardFrame t={t} p={1} oy={300}><Cam t={t} a={0} d={5.5} s0={1.0} s1={1.06} ox={540} oy={800}><Sync f="IMG_4737" a={0} /></Cam></CardFrame>
         {T && <>
-          <Badge t={t} a={S.kids} b={S.gone} n="2" x={830} y={560} />
-          <Note t={t} a={S.kids + 0.15} b={S.gone} text="детей" x={760} y={630} w={200} size={40} center />
+          <Stack t={t} a={0.05} b={S.lift - 0.05} y={250} align="center" lines={[{text: 'ГРУДЬ', size: 150}, {text: 'ПОСЛЕ *КОРМЛЕНИЯ*', size: 104, a: 0.3}]} />
+          <Badge t={t} a={S.lift} b={end('surg')} n="1" x={130} y={300} d={92} />
+          <Tag t={t} a={S.lift + 0.08} b={end('surg')} text="ПОДТЯЖКА" x={194} y={264} size={62} />
+          <Badge t={t} a={S.impl} b={end('surg')} n="2" x={130} y={420} d={92} />
+          <Tag t={t} a={S.impl + 0.08} b={end('surg')} text="КРУГЛЫЕ ИМПЛАНТЫ" x={194} y={384} size={62} />
+          <Tag t={t} a={S.n325} b={end('surg')} text="325" x={690} y={384} size={62} dark />
         </>}
       </Layer>
-      {/* 6 — «грудь ушла…»: a flash, the before photo */}
+      {/* 5.5 — «Посмотрите, какой мы получили естественный результат»: before / after, full screen, the slider */}
+      <Layer t={t} a={S.reveal} b={end('reveal')} tr="zoom"><Slider t={t} /></Layer>
+      {/* 8.8 — «Многие пациенты спрашивают…»: back to the examination, a comment flies in; the two shapes drawn; «круглый» */}
+      <Layer t={t} a={S.ask} b={end('ask')} tr="zoom">
+        <CardFrame t={t} p={1} oy={300}><Cam t={t} a={S.ask} d={6.5} s0={1.04} s1={1.12} ox={540} oy={800}><Sync f="IMG_4737" a={S.ask} /></Cam></CardFrame>
+        {T && <>
+          <Comment t={t} a={S.ask + 0.1} b={S.looks - 0.1} text="А это анатомический имплант?" y={290} />
+          <Shapes t={t} a={S.looks} b={S.round} y={262} />
+          <Tick t={t} a={S.round} b={end('ask') + 0.2} text="СТАВИЛИ КРУГЛЫЙ" x={250} y={320} />
+        </>}
+      </Layer>
+      {/* 15.8 — a hard cut to her story: the interview, full screen, the viewfinder; «2 детей» beside her face */}
+      <Layer t={t} a={S.hook} b={end('hook')}>
+        <Cam t={t} a={S.hook} d={5.3} s0={1.12} s1={1.24} ox={560} oy={560}><AbsoluteFill style={{transform: `scale(${punch(t, S.kids, 0.06)})`, transformOrigin: '560px 560px'}}><Sync f="IMG_4729" a={S.hook} /></AbsoluteFill></Cam>
+        {T && <><Rec t={t} /><Badge t={t} a={S.kids} b={S.gone} n="2" x={850} y={470} /><Note t={t} a={S.kids + 0.15} b={S.gone} text="детей" x={750} y={535} w={200} size={40} center /></>}
+      </Layer>
+      {/* 21 — «грудь ушла вместе с моим молоком»: the before photo in a card, the words above */}
       <Layer t={t} a={S.gone} b={end('gone')} tr="zoom">
-        <Cam t={t} a={S.gone} d={3.8} s0={1.0} s1={1.12} ox={540} oy={760}><Photo f="ph_3668.jpg" /></Cam>
-        <Shade top={0.8} bottom={0.6} />
-        {T && <Tag t={t} a={S.gone + 0.35} b={end('gone')} text="ДО ОПЕРАЦИИ" y={560} dark size={52} />}
+        <CardFrame t={t} p={1} oy={330}><Cam t={t} a={S.gone} d={4} s0={1.0} s1={1.08} ox={540} oy={760}><Photo f="ph_3668.jpg" /></Cam></CardFrame>
+        {T && <Stack t={t} a={S.gone + 0.05} b={end('gone') + 0.2} y={262} align="center" lines={[{text: 'ГРУДЬ УШЛА', size: 140}, {text: 'ВМЕСТЕ С *МОЛОКОМ*', size: 104, a: S.gone + 0.5}]} />}
       </Layer>
-      {/* 10 — «И я очень хотела себе красивую грудь…»: the before video, turning */}
+      {/* 25 — «И я очень хотела себе красивую грудь…»: the before video, turning; then the three-quarter photo */}
       <Layer t={t} a={S.want} b={end('want')} tr="slide">
-        <Cam t={t} a={S.want} d={3.2} s0={1.05} s1={1.15} ox={540} oy={700}><Clip file="v4617.mp4" a={S.want} from={1.0} /></Cam>
-        <Shade top={0.6} />
-        {T && <Hit t={t} a={S.want + 0.25 + 1.3} b={end('want') + 0.2} text="КРАСИВУЮ ГРУДЬ" y={280} size={120} />}
+        <CardFrame t={t} p={1} oy={300}><Cam t={t} a={S.want} d={3.2} s0={1.0} s1={1.06} ox={540} oy={700}><Clip file="v4617.mp4" a={S.want} from={1.0} /></Cam></CardFrame>
+        {T && <Stack t={t} a={S.want + 1.45} b={end('want') + 0.2} y={262} align="center" lines={[{text: 'КРАСИВУЮ ГРУДЬ,', size: 140}]} />}
       </Layer>
-      {/* 13 — «…которая была до родов»: the three-quarter photo; two children, after feeding */}
       <Layer t={t} a={S.prenatal} b={end('prenatal')} tr="zoom">
-        <Cam t={t} a={S.prenatal} d={2.4} s0={1.0} s1={1.1} ox={560} oy={760}><Photo f="ph_3669.jpg" /></Cam>
-        <Shade top={0.8} />
+        <CardFrame t={t} p={1} oy={330}><Cam t={t} a={S.prenatal} d={2.4} s0={1.0} s1={1.06} ox={560} oy={760}><Photo f="ph_3669.jpg" /></Cam></CardFrame>
         {T && <>
-          <Stack t={t} a={S.prenatal + 0.1} b={end('prenatal') + 0.2} y={250} lines={[{text: 'КАК *ДО РОДОВ*', size: 140}]} />
-          <Plate t={t} a={S.prenatal + 0.6} b={end('prenatal') + 0.2} text="Двое детей, после завершения кормления" y={410} />
+          <Stack t={t} a={S.prenatal + 0.05} b={end('prenatal') + 0.2} y={250} align="center" lines={[{text: 'КАК *ДО РОДОВ*', size: 140}]} />
+          <Note t={t} a={S.prenatal + 0.6} b={end('prenatal') + 0.2} text="Двое детей, после завершения кормления" y={405} size={34} center />
         </>}
       </Layer>
-      {/* 15 — «Придя на консультацию,» — the first plan */}
-      <Layer t={t} a={S.consult} b={end('consult')} tr="fade">
+      {/* 30.6 — «Придя на консультацию,» — full screen, the viewfinder */}
+      <Layer t={t} a={S.consult} b={end('consult')} tr="zoom">
         <Cam t={t} a={S.consult} d={2} s0={1.04} s1={1.1} ox={560} oy={600}><Sync f="IMG_4729" a={S.consult} /></Cam>
-        <Shade bottom={0.6} />
-        {T && <Tag t={t} a={S.consult + 0.3} b={end('consult')} text="КОНСУЛЬТАЦИЯ" y={300} />}
+        {T && <Rec t={t} />}
       </Layer>
       {/* the cut covered by the examination */}
       <Layer t={t} a={SC.ins} b={end('ins')} tr="zoom">
         <Cam t={t} a={SC.ins} d={1.3} s0={1.15} s1={1.25} ox={620} oy={760}><Clip file="v4737.mp4" a={SC.ins} from={6.2} /></Cam>
       </Layer>
-      {/* 17.7 — «…я поняла, что я нашла своего врача» — the second plan, closer */}
+      {/* «…я поняла, что я нашла своего врача» — the frame shrinks into the card on «нашла», the words above */}
       <Layer t={t} a={SC.plan2} b={end('plan2')} tr="zoom">
-        <Cam t={t} a={SC.plan2} d={3} s0={1.3} s1={1.4} ox={570} oy={560}><AbsoluteFill style={{transform: `scale(${punch(t, S.mydoc, 0.07)})`, transformOrigin: '570px 560px'}}><Sync f="IMG_4729" a={SC.plan2} /></AbsoluteFill></Cam>
-        <Shade bottom={0.85} />
-        {T && <Stack t={t} a={S.mydoc} b={end('plan2') + 0.2} y={960} align="center" lines={[{text: 'НАШЛА', size: 150}, {text: '*СВОЕГО ВРАЧА*', size: 150, a: S.mydoc + 0.25}]} />}
+        <CardFrame t={t} p={cardP(t, S.mydoc - 0.2)} oy={260}><Cam t={t} a={SC.plan2} d={3} s0={1.15} s1={1.22} ox={570} oy={560}><Sync f="IMG_4729" a={SC.plan2} /></Cam></CardFrame>
+        {T && <Stack t={t} a={S.mydoc + 0.1} b={end('plan2') + 0.2} y={262} align="center" lines={[{text: 'НАШЛА', size: 140}, {text: '*СВОЕГО ВРАЧА*', size: 104, a: S.mydoc + 0.35}]} />}
       </Layer>
-      {/* 21 — the surgeon at the examination: 1 ПОДТЯЖКА, 2 КРУГЛЫЕ ИМПЛАНТЫ · 325 */}
-      <Layer t={t} a={S.surg} b={end('surg')} tr="slide">
-        <Cam t={t} a={S.surg} d={5} s0={1.0} s1={1.08} ox={540} oy={800}><Sync f="IMG_4737" a={S.surg} /></Cam>
-        <Shade top={0.75} />
+      {/* 36 — the honest moment: the scars, the care, ticked; «Я довольна результатом… естественная грудь» */}
+      <Layer t={t} a={S.scars} b={end('scars')} tr="slide">
+        <CardFrame t={t} p={1} oy={360}><Cam t={t} a={S.scar_w - 0.2} d={1.2} s0={1.0} s1={1.12} ox={500} oy={900}>
+          <AbsoluteFill style={{transform: `scale(${lerp(1, 1 / 1.12, io(t, S.work, 1.0))})`, transformOrigin: '500px 900px'}}><Sync f="IMG_4737" a={S.scars} /></AbsoluteFill>
+        </Cam></CardFrame>
         {T && <>
-          <Badge t={t} a={S.lift} b={end('surg')} n="1" x={130} y={320} d={96} />
-          <Tag t={t} a={S.lift + 0.08} b={end('surg')} text="ПОДТЯЖКА" x={196} y={284} size={64} />
-          <Badge t={t} a={S.impl} b={end('surg')} n="2" x={130} y={450} d={96} />
-          <Tag t={t} a={S.impl + 0.08} b={end('surg')} text="КРУГЛЫЕ ИМПЛАНТЫ" x={196} y={414} size={64} />
-          <Tag t={t} a={S.n325} b={end('surg')} text="325" x={700} y={414} size={64} dark />
+          <Tag t={t} a={S.scar_w} b={S.cream - 0.1} text="РУБЦЫ ЕЩЁ СВЕТЛЕЮТ" x={72} y={262} size={58} dark />
+          <Tag t={t} a={S.work} b={S.cream - 0.1} text="ВОССТАНОВЛЕНИЕ ПРОДОЛЖАЕТСЯ" x={72} y={370} size={58} />
+          <Tick t={t} a={S.cream} b={S.happy} text="КРЕМ" y={262} />
+          <Tick t={t} a={S.massage} b={S.happy} text="МАССАЖ" y={372} />
+          <Stack t={t} a={S.natural} b={end('scars') + 0.2} y={262} align="center" lines={[{text: 'ЕСТЕСТВЕННАЯ', size: 140}, {text: '*ГРУДЬ*', size: 104, a: S.natural + 0.25}]} />
         </>}
       </Layer>
-      {/* 26 — the result, first seen: three before/after pairs */}
-      <Layer t={t} a={S.reveal} b={end('reveal')} tr="fade">
-        <Compare t={t} />
-        {T && <Stack t={t} a={S.reveal + 0.15} b={end('reveal') + 0.2} y={250} align="center" lines={[{text: '4 МЕСЯЦА', size: 150}, {text: '*ПОСЛЕ ОПЕРАЦИИ*', size: 104, a: S.reveal + 0.4}]} />}
-      </Layer>
-      {/* 30 — the honest moment: the scars, pushed in; then the care, ticked */}
-      <Layer t={t} a={S.scars} b={end('scars')} tr="zoom">
-        <Cam t={t} a={S.scar_w - 0.2} d={1.2} s0={1.0} s1={1.22} ox={500} oy={900}>
-          <AbsoluteFill style={{transform: `scale(${lerp(1, 1 / 1.22, io(t, S.work, 1.0))})`, transformOrigin: '500px 900px'}}><Sync f="IMG_4737" a={S.scars} /></AbsoluteFill>
-        </Cam>
-        <Shade top={0.8} />
-        {T && <>
-          <Tag t={t} a={S.scar_w} b={S.happy} text="РУБЦЫ ЕЩЁ СВЕТЛЕЮТ" y={260} size={58} dark />
-          <Tag t={t} a={S.work} b={S.happy} text="ВОССТАНОВЛЕНИЕ ПРОДОЛЖАЕТСЯ" y={360} size={58} />
-          <Tick t={t} a={S.cream} b={S.happy} text="КРЕМ" y={470} />
-          <Tick t={t} a={S.massage} b={S.happy} text="МАССАЖ" y={570} />
-          <Stack t={t} a={S.natural} b={end('scars') + 0.2} y={260} lines={[{text: 'ЕСТЕСТВЕННАЯ', size: 140}, {text: '*ГРУДЬ*', size: 140, a: S.natural + 0.25}]} />
-        </>}
-      </Layer>
-      {/* 40 — «Грудь мягкая, податливая…»: the result on video */}
+      {/* 51 — «Грудь мягкая, податливая…»: the result on video, in the card; the words above, then ticked */}
       <Layer t={t} a={S.final} b={end('final')} tr="slide">
-        <Cam t={t} a={S.final} d={7.5} s0={1.04} s1={1.14} ox={540} oy={760}><Clip file="v4737.mp4" a={S.final} from={30.3} /></Cam>
-        <Shade top={0.75} />
+        <CardFrame t={t} p={1} oy={330}><Cam t={t} a={S.final} d={7.5} s0={1.0} s1={1.08} ox={540} oy={760}><Clip file="v4737.mp4" a={S.final} from={30.3} /></Cam></CardFrame>
         {T && <>
-          <Hit t={t} a={S.soft} b={S.nopain + 0.1} text="МЯГКАЯ," y={260} size={130} rot={-3} />
-          <Hit t={t} a={S.pliant} b={S.nopain + 0.1} text="ПОДАТЛИВАЯ" y={380} size={130} pink rot={2} />
-          <Tick t={t} a={S.nopain} b={end('final')} text="НИЧЕГО НЕ БОЛИТ" y={280} />
-          <Tick t={t} a={S.nopain + 1.6} b={end('final')} text="НИКАКОГО ДИСКОМФОРТА" y={380} />
+          <Hit t={t} a={S.soft} b={S.nopain} text="МЯГКАЯ," y={262} size={130} rot={-3} align="center" x={72} />
+          <Hit t={t} a={S.pliant} b={S.nopain} text="ПОДАТЛИВАЯ" y={380} size={130} pink rot={2} align="center" x={72} />
+          <Tick t={t} a={S.nopain} b={end('final')} text="НИЧЕГО НЕ БОЛИТ" y={262} />
+          <Tick t={t} a={S.nodisc} b={end('final')} text="НИКАКОГО ДИСКОМФОРТА" y={372} />
         </>}
       </Layer>
-      {/* 48 — her face again for «Результат превзошёл мои ожидания», held after her last word */}
+      {/* 59 — her face: the frame shrinks into the card on «превзошёл»; then the call (the picture runs on, no still frame) */}
       <Layer t={t} a={S.verdict} b={DUR} tr="zoom">
-        <Cam t={t} a={S.verdict} d={3.5} s0={1.22} s1={1.32} ox={560} oy={560}>
-          <AbsoluteFill style={{transform: `scale(${punch(t, S.exceed, 0.07)})`, transformOrigin: '560px 560px'}}>
-            {t < S.vend ? <Sync f="IMG_4729" a={S.verdict} /> : <Freeze frame={Math.round(S.vend * FPS) - 2}><Sync f="IMG_4729" a={S.verdict} /></Freeze>}
-          </AbsoluteFill>
-        </Cam>
-        <Shade bottom={0.85} />
-        {T && <Stack t={t} a={S.exceed} b={S.cta + 0.2} y={960} align="center" lines={[{text: 'ПРЕВЗОШЁЛ', size: 150}, {text: '*МОИ ОЖИДАНИЯ*', size: 150, a: S.exceed + 0.3}]} />}
-        {/* the call: the frame darkens to navy, the line, the direct icon */}
+        <CardFrame t={t} p={cardP(t, S.exceed - 0.2, S.cta + 0.3)} oy={260}><Cam t={t} a={S.verdict} d={3.5} s0={1.15} s1={1.22} ox={560} oy={560}><Sync f="IMG_4729" a={S.verdict} /></Cam></CardFrame>
+        {T && <Stack t={t} a={S.exceed + 0.1} b={S.cta + 0.2} y={262} align="center" lines={[{text: 'ПРЕВЗОШЁЛ', size: 140}, {text: '*МОИ ОЖИДАНИЯ*', size: 104, a: S.exceed + 0.4}]} />}
         <AbsoluteFill style={{background: `rgba(0,12,40,${0.88 * io(t, S.cta, 0.5)})`}} />
         {T && <>
           <Stack t={t} a={S.cta + 0.2} b={DUR + 1} y={640} align="center" lines={[{text: 'ХОТИТЕ ОБСУДИТЬ', size: 120}, {text: 'ВОССТАНОВЛЕНИЕ', size: 120, a: S.cta + 0.45}, {text: '*ФОРМЫ ГРУДИ?*', size: 120, a: S.cta + 0.7}]} />
@@ -297,8 +331,7 @@ const Sch: React.FC<{t: number; clean: boolean}> = ({t, clean}) => {
           <Note t={t} a={S.cta + 1.5} b={DUR + 1} text="Запись на консультацию в директ" y={1200} x={120} w={840} size={40} center />
         </>}
       </Layer>
-      <Headline t={t} />
-      <Flash t={t} a={S.gone} /><Flash t={t} a={S.reveal} o={0.8} /><Flash t={t} a={S.final} o={0.6} />
+      <Flash t={t} a={S.reveal} o={0.8} /><Flash t={t} a={S.hook} /><Flash t={t} a={S.gone} o={0.7} /><Flash t={t} a={S.final} o={0.6} />
     </>
   );
 };

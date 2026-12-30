@@ -46,46 +46,50 @@ def at(x, f):
     raise ValueError((f, x))
 
 PT, OR = "пациентка", "хирург"
-# 1–2  the hook and her wish: «У меня двое детей, и после того, как я откормила второго ребенка, грудь ушла вместе с моим молоком, как говорится.
-#      И я очень хотела себе красивую грудь, которая была до родов.»  (the whole sentence: it begins at «У меня двое детей»)
-T["hook"] = 0.0
-e = piece("IMG_4729", 15.82, 30.22, 0.3, who=PT, text=[(15.94, 21.08, "У меня двое детей, и после того, как я откормила второго ребёнка,"),
+# 1  the surgeon first, at the examination, to the end of her thought (she talks on without a pause until 15.25):
+#    «Мы делали подтяжку груди с имплантами круглыми, 325. Посмотрите, какой мы получили естественный результат. Многие пациенты спрашивают,
+#    анатомический имплант. Посмотрите, имплант выглядит как анатомический, несмотря на то, что мы ставили круглый.»
+T["surg"] = 0.0
+e = piece("IMG_4737", 0.04, 15.25, 0.3, fo=0.08, who=OR, text=[(0.1, 4.95, "Мы делали подтяжку груди с имплантами круглыми, 325."),
+                                                             (5.3, 8.48, "Посмотрите, какой мы получили естественный результат."),
+                                                             (8.54, 10.9, "Многие пациенты спрашивают, анатомический имплант."),
+                                                             (10.94, 15.2, "Посмотрите, имплант выглядит как анатомический, несмотря на то, что мы ставили круглый.")])
+T["lift"] = at(0.62, "IMG_4737"); T["impl"] = at(1.86, "IMG_4737"); T["n325"] = at(3.3, "IMG_4737")
+T["reveal"] = at(5.25, "IMG_4737")                      # the before/after slider, full screen
+T["r2"], T["r3"] = T["reveal"] + 1.1, T["reveal"] + 2.2
+T["ask"] = at(8.54, "IMG_4737")                         # «Многие пациенты спрашивают…»: a comment card
+T["looks"] = at(11.26, "IMG_4737")                      # «имплант выглядит как анатомический»: the two shapes drawn
+T["round"] = at(14.68, "IMG_4737")                      # «…ставили круглый»
+# 2  a hard cut to her story: «У меня двое детей, и после того, как я откормила второго ребенка, грудь ушла вместе с моим молоком, как говорится.
+#    И я очень хотела себе красивую грудь, которая была до родов.»
+T["hook"] = e + 0.3
+e = piece("IMG_4729", 15.82, 30.22, T["hook"], who=PT, text=[(15.94, 21.08, "У меня двое детей, и после того, как я откормила второго ребёнка,"),
                                                      (21.12, 25.25, "грудь ушла вместе с моим молоком, как говорится."),
                                                      (25.38, 30.2, "И я очень хотела себе красивую грудь, которая была до родов.")])
 T["kids"] = at(16.96, "IMG_4729")                       # «двое детей»
-T["gone"] = at(21.62, "IMG_4729")                       # «ушла»: the before photo
+T["gone"] = at(21.12, "IMG_4729")                       # «грудь ушла»: the before photo
 T["want"] = at(25.38, "IMG_4729")                       # «И я очень хотела…»: the before video, turning
 T["prenatal"] = at(28.5, "IMG_4729")                    # «которая была до родов»: the three-quarter photo
-# 3  her decision: «Придя на консультацию, [увидя её вживую, поговорив с ней,] я поняла, что я нашла своего врача.» — the cut covered by the examination
+# 3  her decision: «Придя на консультацию, [увидя её вживую, поговорив с ней,] я поняла, что я нашла своего врача.» — the cut covered
 T["consult"] = e + 0.4
 e = piece("IMG_4729", 44.25, 46.0, T["consult"], who=PT, text=[(44.25, 46.0, "Придя на консультацию,")])
 T["cut"] = e + 0.12
 # starts in the 10 ms dip after «…поговорив с ней» (49.74 still held «ней»)
 e = piece("IMG_4729", 49.92, 53.2, T["cut"], fi=0.02, fo=0.1, text=[(49.92, 53.2, "я поняла, что я нашла своего врача.")])
 T["mydoc"] = at(51.5, "IMG_4729")                       # «нашла своего врача»
-# 4–5  the surgeon at the examination: «Мы делали подтяжку груди с имплантами круглыми, 325. Посмотрите, какой мы получили естественный результат.»
-T["surg"] = e + 0.45
-e = piece("IMG_4737", 0.04, 8.5, T["surg"], fo=0.08, who=OR, text=[(0.1, 4.95, "Мы делали подтяжку груди с имплантами круглыми, 325."),
-                                                                   (5.3, 8.48, "Посмотрите, какой мы получили естественный результат.")])
-T["lift"] = at(0.62, "IMG_4737"); T["impl"] = at(1.86, "IMG_4737"); T["n325"] = at(3.3, "IMG_4737")
-T["reveal"] = at(5.25, "IMG_4737")                      # the three before/after pairs, first time the result is seen
-T["r2"], T["r3"] = T["reveal"] + 1.1, T["reveal"] + 2.2
-# 6  the honest moment, to the end of her thought (the care, then «Я довольна результатом…»): «Ещё, конечно, у нас рубцы не совсем побелели, но в этом направлении мы работаем.
-#    Пациентка мажет кремом и делает определённый массаж, который мы сегодня ей сказали делать.»
+# 4  the honest moment, to the end of her thought (to «…то, что пациентка и хотела.», its last word drawn out to 29.8; 29.92 the first silence)
 T["scars"] = e + 0.45
-# she talks on without a pause to «…то, что пациентка и хотела.» (its last word drawn out to 29.8; 29.92 is the first silence): the thought kept whole
-e = piece("IMG_4737", 15.3, 29.92, T["scars"], fo=0.08, text=[(15.46, 19.86, "Ещё, конечно, у нас рубцы не совсем побелели, но в этом направлении мы работаем."),
+e = piece("IMG_4737", 15.3, 29.92, T["scars"], fo=0.08, who=OR, text=[(15.46, 19.86, "Ещё, конечно, у нас рубцы не совсем побелели, но в этом направлении мы работаем."),
                                                              (19.94, 24.9, "Пациентка мажет кремом и делает определённый массаж, который мы сегодня ей сказали делать."),
                                                              (25.0, 25.9, "Я довольна результатом."),
                                                              (25.99, 29.75, "Получилась очень естественная грудь, то, что пациентка и хотела.")])
 T["scar_w"] = at(16.5, "IMG_4737"); T["work"] = at(18.76, "IMG_4737"); T["cream"] = at(20.76, "IMG_4737"); T["massage"] = at(22.32, "IMG_4737")
 T["happy"] = at(25.0, "IMG_4737"); T["natural"] = at(26.88, "IMG_4737")
-# 7  her verdict, as the brief has it: «Грудь мягкая, податливая, ничего не болит, никакого дискомфорта я не испытываю.
-#    Результат превзошёл мои ожидания.» — first the result on video, then her face for the last words
+# 5  her verdict: «Грудь мягкая, податливая, ничего не болит, никакого дискомфорта я не испытываю. Результат превзошёл мои ожидания.»
 T["final"] = e + 0.5
 e = piece("IMG_4729", 1.9, 13.2, T["final"], fo=0.12, who=PT, text=[(2.08, 4.7, "Грудь мягкая, податливая,"), (5.14, 9.3, "ничего не болит, никакого дискомфорта я не испытываю."),
                                                                    (9.89, 13.1, "Результат превзошёл мои ожидания.")])
-T["soft"] = at(2.94, "IMG_4729"); T["pliant"] = at(4.06, "IMG_4729"); T["nopain"] = at(5.14, "IMG_4729")
+T["soft"] = at(2.94, "IMG_4729"); T["pliant"] = at(4.06, "IMG_4729"); T["nopain"] = at(5.14, "IMG_4729"); T["nodisc"] = at(6.74, "IMG_4729")
 T["verdict"] = at(9.7, "IMG_4729"); T["exceed"] = at(10.32, "IMG_4729")
 T["vend"] = e
 T["cta"] = e + 0.35
@@ -123,15 +127,17 @@ def whoosh(d=0.45, g=0.05, f0=300, f1=4000):
         w = 2 * np.pi * fc[i] / SR; q = 0.92; c1, c2 = 2 * q * np.cos(w), -q * q
         y0 = (1 - q) * r[i] + c1 * y1 + c2 * y2; y[i] = y0; y2, y1 = y1, y0
     return g * y / (np.abs(y).max() + 1e-9) * np.sin(np.pi * tt) ** 1.5
+def blip(f=1046.5, g=0.045):
+    n = int(0.1 * SR); tt = np.arange(n) / SR; return g * np.sin(2 * np.pi * f * tt) * env(n, 0.03) * np.minimum(1, tt / 0.003)
 def shutter(g=0.07): return np.concatenate([tick(g), np.zeros(int(0.05 * SR)), tick(g * 0.7)])
 W = lambda t, d=0.45: (t - d * 0.6, whoosh(d))
-FX = [(0.25, thump()), (0.55, pop()), (T["kids"], pop(1100, 520)), W(T["gone"]), (T["gone"] + 0.05, shutter()), (T["gone"] + 0.3, thump(0.1)),
-      W(T["want"], 0.35), W(T["prenatal"], 0.35), (T["prenatal"] + 0.05, shutter(0.05)), (T["prenatal"] + 0.4, pop())]
-FX += [W(T["consult"]), (T["consult"] + 0.3, pop()), W(T["cut"] - 0.35, 0.3), W(T["cut"] + 0.75, 0.3), (T["mydoc"], thump())]
-FX += [W(T["surg"]), (T["lift"], pop()), (T["impl"], pop(1100, 520)), (T["n325"], pop(1300, 600))]
-FX += [W(T["reveal"]), (T["reveal"] + 0.1, chime()), W(T["r2"], 0.35), W(T["r3"], 0.35)]
-FX += [W(T["scars"]), (T["scar_w"], pop()), (T["cream"], pop()), (T["massage"], pop(1100, 520)), (T["happy"], whoosh(0.3, 0.04)), (T["natural"], thump(0.1))]
-FX += [W(T["final"]), (T["soft"], tick()), (T["pliant"], tick()), (T["nopain"], pop()), W(T["verdict"], 0.35), (T["exceed"], thump())]
+FX = [(0.2, thump()), W(T["lift"], 0.3), (T["lift"], pop()), (T["impl"], pop(1100, 520)), (T["n325"], pop(1300, 600))]
+FX += [W(T["reveal"]), (T["reveal"] + 0.1, chime()), W(T["r2"], 0.35), W(T["r3"], 0.35), W(T["ask"]), (T["ask"] + 0.1, blip()), (T["looks"], tick()), (T["round"], pop(1100, 520))]
+FX += [W(T["hook"], 0.5), (T["hook"], thump(0.13)), (T["kids"], pop(1100, 520)), W(T["gone"]), (T["gone"] + 0.05, shutter()), W(T["want"], 0.35),
+       W(T["prenatal"], 0.35), (T["prenatal"] + 0.05, shutter(0.05))]
+FX += [W(T["consult"]), W(T["cut"] - 0.35, 0.3), W(T["cut"] + 0.75, 0.3), (T["mydoc"], thump())]
+FX += [W(T["scars"]), (T["scar_w"], pop()), (T["work"], pop()), (T["cream"], pop()), (T["massage"], pop(1100, 520)), (T["happy"], whoosh(0.3, 0.04)), (T["natural"], thump(0.1))]
+FX += [W(T["final"]), (T["soft"], tick()), (T["pliant"], tick()), (T["nopain"], pop()), (T["nodisc"], pop(1100, 520)), W(T["verdict"], 0.35), (T["exceed"], thump())]
 FX += [W(T["cta"]), (T["cta"] + 0.3, thump(0.1)), (T["cta"] + 1.3, pop(700, 350)), (T["cta"] + 1.6, chime(1568, 1.0, 0.04))]
 for t0, x in FX:
     i = int(t0 * SR); vo[max(0, i):i + len(x)] += x[max(0, -i):max(0, n - i) + max(0, -i)][:len(vo[max(0, i):i + len(x)])]
@@ -153,7 +159,8 @@ video("v4617.mp4", "IMG_4617"); video("v4737.mp4", "IMG_4737")
 SEGS = []
 for k, (f, a, b, t) in enumerate(P):
     s0 = round(max(0.0, a - 1.0), 3)
-    SEGS.append({"k": k, "file": video(f"seg{k}_{f[4:]}_{s0:.2f}.mp4", f, s0, b + 1.5), "s0": s0})
+    tail = 6.0 if k == len(P) - 1 else 1.5
+    SEGS.append({"k": k, "file": video(f"seg{k}_{f[4:]}_{s0:.2f}_{b + tail:.2f}.mp4", f, s0, b + tail), "s0": s0})
 from PIL import Image, ImageOps
 for f in ("IMG_3668", "IMG_3669", "IMG_3670", "IMG_3671", "IMG_3672", "IMG_3673"):
     o = os.path.join(PUB, "ph_" + f[4:] + ".jpg")
