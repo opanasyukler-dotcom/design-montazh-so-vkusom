@@ -168,7 +168,7 @@ const Drop: React.FC<{children: React.ReactNode}> = ({children}) => (
   </AbsoluteFill>
 );
 const CardFrame: React.FC<{t: number; p: number; oy: number; body?: boolean; children: React.ReactNode}> = ({t, p, oy, body, children}) => {
-  if (t >= S.gone - 0.02) return body ? <Drop>{children}</Drop> : <AbsoluteFill>{children}</AbsoluteFill>;   // from «грудь ушла» on: full screen
+  if (t >= S.gone - 0.02) return <AbsoluteFill>{children}</AbsoluteFill>;   // from «грудь ушла» on: full screen
   const k = lerp(1, CK, p), x = lerp(0, 72, p), y = lerp(0, CT - oy * CK, p), r = 40 * p;
   return (
     <AbsoluteFill>
@@ -278,18 +278,18 @@ const Sch: React.FC<{t: number; clean: boolean}> = ({t, clean}) => {
       {/* 21 — «грудь ушла вместе с моим молоком»: the before photo in a card, the words above */}
       <Layer t={t} a={S.gone} b={end('gone')} tr="zoom">
         <CardFrame body t={t} p={1} oy={330}><Cam t={t} a={S.gone} d={4} s0={1.0} s1={1.08} ox={540} oy={760}><Photo f="ph_3668.jpg" /></Cam></CardFrame>
-        {T && <Stack t={t} a={S.gone + 0.05} b={end('gone') + 0.2} y={262} align="center" lines={[{text: 'ГРУДЬ УШЛА', size: 140}, {text: 'ВМЕСТЕ С *МОЛОКОМ*', size: 104, a: S.gone + 0.5}]} />}
+        {T && <Stack t={t} a={S.gone + 0.05} b={end('gone') + 0.2} y={980} align="center" lines={[{text: 'ГРУДЬ УШЛА', size: 140}, {text: 'ВМЕСТЕ С *МОЛОКОМ*', size: 104, a: S.gone + 0.5}]} />}
       </Layer>
       {/* 25 — «И я очень хотела себе красивую грудь…»: the before video, turning; then the three-quarter photo */}
       <Layer t={t} a={S.want} b={end('want')} tr="slide">
         <CardFrame body t={t} p={1} oy={300}><Cam t={t} a={S.want} d={3.2} s0={1.0} s1={1.06} ox={540} oy={700}><Clip file="v4617.mp4" a={S.want} from={1.0} /></Cam></CardFrame>
-        {T && <Stack t={t} a={S.want + 1.45} b={end('want') + 0.2} y={262} align="center" lines={[{text: 'КРАСИВУЮ ГРУДЬ,', size: 140}]} />}
+        {T && <Stack t={t} a={S.want + 1.45} b={end('want') + 0.2} y={1000} align="center" lines={[{text: 'КРАСИВУЮ ГРУДЬ,', size: 140}]} />}
       </Layer>
       <Layer t={t} a={S.prenatal} b={end('prenatal')} tr="zoom">
         <CardFrame body t={t} p={1} oy={330}><Cam t={t} a={S.prenatal} d={2.4} s0={1.0} s1={1.06} ox={560} oy={760}><Photo f="ph_3669.jpg" /></Cam></CardFrame>
         {T && <>
-          <Stack t={t} a={S.prenatal + 0.05} b={end('prenatal') + 0.2} y={250} align="center" lines={[{text: 'КАК *ДО РОДОВ*', size: 140}]} />
-          <Note t={t} a={S.prenatal + 0.6} b={end('prenatal') + 0.2} text="Двое детей, после завершения кормления" y={405} size={34} center />
+          <Stack t={t} a={S.prenatal + 0.05} b={end('prenatal') + 0.2} y={980} align="center" lines={[{text: 'КАК *ДО РОДОВ*', size: 140}]} />
+          <Note t={t} a={S.prenatal + 0.6} b={end('prenatal') + 0.2} text="Двое детей, после завершения кормления" y={1135} size={34} center />
         </>}
       </Layer>
       {/* 30.6 — «Придя на консультацию,» — full screen, the viewfinder */}
@@ -312,21 +312,21 @@ const Sch: React.FC<{t: number; clean: boolean}> = ({t, clean}) => {
           <AbsoluteFill style={{transform: `scale(${lerp(1, 1 / 1.12, io(t, S.work, 1.0))})`, transformOrigin: '500px 900px'}}><Sync f="IMG_4737" a={S.scars} /></AbsoluteFill>
         </Cam></CardFrame>
         {T && <>
-          <Tag t={t} a={S.scar_w} b={S.cream - 0.1} text="РУБЦЫ ЕЩЁ СВЕТЛЕЮТ" x={72} y={262} size={58} dark />
-          <Tag t={t} a={S.work} b={S.cream - 0.1} text="ВОССТАНОВЛЕНИЕ ПРОДОЛЖАЕТСЯ" x={72} y={370} size={58} />
-          <Tick t={t} a={S.cream} b={S.happy} text="КРЕМ" y={262} />
-          <Tick t={t} a={S.massage} b={S.happy} text="МАССАЖ" y={372} />
-          <Stack t={t} a={S.natural} b={end('scars') + 0.2} y={262} align="center" lines={[{text: 'ЕСТЕСТВЕННАЯ', size: 140}, {text: '*ГРУДЬ*', size: 104, a: S.natural + 0.25}]} />
+          <Tag t={t} a={S.scar_w} b={S.cream - 0.1} text="РУБЦЫ ЕЩЁ СВЕТЛЕЮТ" x={72} y={960} size={58} dark />
+          <Tag t={t} a={S.work} b={S.cream - 0.1} text="ВОССТАНОВЛЕНИЕ ПРОДОЛЖАЕТСЯ" x={72} y={1068} size={58} />
+          <Tick t={t} a={S.cream} b={S.happy} text="КРЕМ" y={960} />
+          <Tick t={t} a={S.massage} b={S.happy} text="МАССАЖ" y={1070} />
+          <Stack t={t} a={S.natural} b={end('scars') + 0.2} y={960} align="center" lines={[{text: 'ЕСТЕСТВЕННАЯ', size: 140}, {text: '*ГРУДЬ*', size: 104, a: S.natural + 0.25}]} />
         </>}
       </Layer>
       {/* 51 — «Грудь мягкая, податливая…»: the result on video, in the card; the words above, then ticked */}
       <Layer t={t} a={S.final} b={end('final')} tr="slide">
         <CardFrame body t={t} p={1} oy={330}><Cam t={t} a={S.final} d={7.5} s0={1.0} s1={1.08} ox={540} oy={760}><Clip file="v4737.mp4" a={S.final} from={30.3} /></Cam></CardFrame>
         {T && <>
-          <Hit t={t} a={S.soft} b={S.nopain} text="МЯГКАЯ," y={262} size={130} rot={-3} align="center" x={72} />
-          <Hit t={t} a={S.pliant} b={S.nopain} text="ПОДАТЛИВАЯ" y={380} size={130} pink rot={2} align="center" x={72} />
-          <Tick t={t} a={S.nopain} b={end('final')} text="НИЧЕГО НЕ БОЛИТ" y={262} />
-          <Tick t={t} a={S.nodisc} b={end('final')} text="НИКАКОГО ДИСКОМФОРТА" y={372} />
+          <Hit t={t} a={S.soft} b={S.nopain} text="МЯГКАЯ," y={960} size={130} rot={-3} align="center" x={72} />
+          <Hit t={t} a={S.pliant} b={S.nopain} text="ПОДАТЛИВАЯ" y={1078} size={130} pink rot={2} align="center" x={72} />
+          <Tick t={t} a={S.nopain} b={end('final')} text="НИЧЕГО НЕ БОЛИТ" y={960} />
+          <Tick t={t} a={S.nodisc} b={end('final')} text="НИКАКОГО ДИСКОМФОРТА" y={1070} />
         </>}
       </Layer>
       {/* 59 — her face: the frame shrinks into the card on «превзошёл»; then the call (the picture runs on, no still frame) */}
