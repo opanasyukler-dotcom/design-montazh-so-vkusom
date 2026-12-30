@@ -159,7 +159,16 @@ const Ground: React.FC<{t: number}> = ({t}) => (
       backgroundSize: '90px 90px', backgroundPosition: `0px ${(t * 14) % 90}px`}} />
   </AbsoluteFill>
 );
-const CardFrame: React.FC<{t: number; p: number; oy: number; children: React.ReactNode}> = ({t, p, oy, children}) => {
+/** full screen with the body: the frame drops below the words; above it the same frame, blurred and dark (the words never on the body) */
+const DROP = 460;
+const Drop: React.FC<{children: React.ReactNode}> = ({children}) => (
+  <AbsoluteFill style={{background: NAVY}}>
+    <AbsoluteFill style={{transform: 'scale(1.35)', transformOrigin: '540px 300px', filter: 'blur(38px) brightness(0.45) saturate(0.8)'}}>{children}</AbsoluteFill>
+    <AbsoluteFill style={{transform: `translateY(${DROP}px)`, WebkitMaskImage: 'linear-gradient(to bottom, transparent 0px, black 90px)', maskImage: 'linear-gradient(to bottom, transparent 0px, black 90px)'}}>{children}</AbsoluteFill>
+  </AbsoluteFill>
+);
+const CardFrame: React.FC<{t: number; p: number; oy: number; body?: boolean; children: React.ReactNode}> = ({t, p, oy, body, children}) => {
+  if (t >= S.gone - 0.02) return body ? <Drop>{children}</Drop> : <AbsoluteFill>{children}</AbsoluteFill>;   // from «грудь ушла» on: full screen
   const k = lerp(1, CK, p), x = lerp(0, 72, p), y = lerp(0, CT - oy * CK, p), r = 40 * p;
   return (
     <AbsoluteFill>
@@ -268,16 +277,16 @@ const Sch: React.FC<{t: number; clean: boolean}> = ({t, clean}) => {
       </Layer>
       {/* 21 — «грудь ушла вместе с моим молоком»: the before photo in a card, the words above */}
       <Layer t={t} a={S.gone} b={end('gone')} tr="zoom">
-        <CardFrame t={t} p={1} oy={330}><Cam t={t} a={S.gone} d={4} s0={1.0} s1={1.08} ox={540} oy={760}><Photo f="ph_3668.jpg" /></Cam></CardFrame>
+        <CardFrame body t={t} p={1} oy={330}><Cam t={t} a={S.gone} d={4} s0={1.0} s1={1.08} ox={540} oy={760}><Photo f="ph_3668.jpg" /></Cam></CardFrame>
         {T && <Stack t={t} a={S.gone + 0.05} b={end('gone') + 0.2} y={262} align="center" lines={[{text: 'ГРУДЬ УШЛА', size: 140}, {text: 'ВМЕСТЕ С *МОЛОКОМ*', size: 104, a: S.gone + 0.5}]} />}
       </Layer>
       {/* 25 — «И я очень хотела себе красивую грудь…»: the before video, turning; then the three-quarter photo */}
       <Layer t={t} a={S.want} b={end('want')} tr="slide">
-        <CardFrame t={t} p={1} oy={300}><Cam t={t} a={S.want} d={3.2} s0={1.0} s1={1.06} ox={540} oy={700}><Clip file="v4617.mp4" a={S.want} from={1.0} /></Cam></CardFrame>
+        <CardFrame body t={t} p={1} oy={300}><Cam t={t} a={S.want} d={3.2} s0={1.0} s1={1.06} ox={540} oy={700}><Clip file="v4617.mp4" a={S.want} from={1.0} /></Cam></CardFrame>
         {T && <Stack t={t} a={S.want + 1.45} b={end('want') + 0.2} y={262} align="center" lines={[{text: 'КРАСИВУЮ ГРУДЬ,', size: 140}]} />}
       </Layer>
       <Layer t={t} a={S.prenatal} b={end('prenatal')} tr="zoom">
-        <CardFrame t={t} p={1} oy={330}><Cam t={t} a={S.prenatal} d={2.4} s0={1.0} s1={1.06} ox={560} oy={760}><Photo f="ph_3669.jpg" /></Cam></CardFrame>
+        <CardFrame body t={t} p={1} oy={330}><Cam t={t} a={S.prenatal} d={2.4} s0={1.0} s1={1.06} ox={560} oy={760}><Photo f="ph_3669.jpg" /></Cam></CardFrame>
         {T && <>
           <Stack t={t} a={S.prenatal + 0.05} b={end('prenatal') + 0.2} y={250} align="center" lines={[{text: 'КАК *ДО РОДОВ*', size: 140}]} />
           <Note t={t} a={S.prenatal + 0.6} b={end('prenatal') + 0.2} text="Двое детей, после завершения кормления" y={405} size={34} center />
@@ -299,7 +308,7 @@ const Sch: React.FC<{t: number; clean: boolean}> = ({t, clean}) => {
       </Layer>
       {/* 36 — the honest moment: the scars, the care, ticked; «Я довольна результатом… естественная грудь» */}
       <Layer t={t} a={S.scars} b={end('scars')} tr="slide">
-        <CardFrame t={t} p={1} oy={360}><Cam t={t} a={S.scar_w - 0.2} d={1.2} s0={1.0} s1={1.12} ox={500} oy={900}>
+        <CardFrame body t={t} p={1} oy={360}><Cam t={t} a={S.scar_w - 0.2} d={1.2} s0={1.0} s1={1.12} ox={500} oy={900}>
           <AbsoluteFill style={{transform: `scale(${lerp(1, 1 / 1.12, io(t, S.work, 1.0))})`, transformOrigin: '500px 900px'}}><Sync f="IMG_4737" a={S.scars} /></AbsoluteFill>
         </Cam></CardFrame>
         {T && <>
@@ -312,7 +321,7 @@ const Sch: React.FC<{t: number; clean: boolean}> = ({t, clean}) => {
       </Layer>
       {/* 51 — «Грудь мягкая, податливая…»: the result on video, in the card; the words above, then ticked */}
       <Layer t={t} a={S.final} b={end('final')} tr="slide">
-        <CardFrame t={t} p={1} oy={330}><Cam t={t} a={S.final} d={7.5} s0={1.0} s1={1.08} ox={540} oy={760}><Clip file="v4737.mp4" a={S.final} from={30.3} /></Cam></CardFrame>
+        <CardFrame body t={t} p={1} oy={330}><Cam t={t} a={S.final} d={7.5} s0={1.0} s1={1.08} ox={540} oy={760}><Clip file="v4737.mp4" a={S.final} from={30.3} /></Cam></CardFrame>
         {T && <>
           <Hit t={t} a={S.soft} b={S.nopain} text="МЯГКАЯ," y={262} size={130} rot={-3} align="center" x={72} />
           <Hit t={t} a={S.pliant} b={S.nopain} text="ПОДАТЛИВАЯ" y={380} size={130} pink rot={2} align="center" x={72} />
